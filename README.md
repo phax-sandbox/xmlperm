@@ -127,13 +127,15 @@ Notes:
 
 ## Serialisation
 
-Documents are parsed once into a DOM and written with the JDK built-in identity transformer. The
-output is UTF-8 with the declaration `<?xml version="1.0" encoding="UTF-8"?>`, and every top-level
-node on its own line. Everything inside the root element - including indentation - is kept, except
-what the DOM does not preserve: attribute quotes become double quotes, attributes may be reordered,
-empty elements are written as `<x/>`, character and entity references are written as characters
-(escaped where needed), and an empty CDATA section is not written. A `DOCTYPE` is not allowed in the
-input.
+Documents are parsed once into a DOM and written with an own serialiser that writes the DOM
+directly as UTF-8. Its output is the same as the one of the JDK identity transformer, at about twice
+the speed. The output is UTF-8 with the declaration `<?xml version="1.0" encoding="UTF-8"?>`, and
+every top-level node on its own line. Everything inside the root element - including indentation -
+is kept, except what the DOM does not preserve: attribute quotes become double quotes, attributes
+may be reordered, empty elements are written as `<x/>`, character and entity references are written
+as characters (escaped where needed; U+007F to U+009F and characters outside the BMP as decimal
+character references), and an empty CDATA section is not written. Missing namespace declarations of
+mutated nodes are added. A `DOCTYPE` is not allowed in the input.
 
 ## Usage
 
@@ -315,6 +317,7 @@ v1.0.0 - work in progress
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)
 * Command line client with the commands `generate`, `check` and `mutators`, and a JSON manifest of each run
+* Own DOM serialiser, about twice as fast as the JDK identity transformer with the same output
 
 ---
 

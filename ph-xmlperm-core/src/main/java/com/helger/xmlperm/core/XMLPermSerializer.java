@@ -20,23 +20,14 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerConfigurationException;
-import javax.xml.transform.TransformerException;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
-
 import org.jspecify.annotations.NonNull;
 import org.w3c.dom.Document;
-import org.w3c.dom.Node;
 
 import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayOutputStream;
 
 /**
- * Serialises generated documents with the JDK built-in identity transformer.
+ * Serialises generated documents.
  * <p>
  * The output is UTF-8 encoded, starts with the XML declaration
  * <code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;</code> and puts each top-level node
@@ -45,47 +36,16 @@ import com.helger.base.io.nonblocking.NonBlockingByteArrayOutputStream;
  * the original indentation is kept. Things the DOM does not preserve are normalised: attribute
  * quotes become double quotes, empty elements are written as <code>&lt;x/&gt;</code>, entity and
  * character references are written as the character they stand for (where needed escaped), and
- * attributes may be reordered.
- * <p>
- * Each thread uses its own transformer, which is created on first use, so serialising is cheap and
- * thread-safe.
+ * attributes may be reordered. Missing namespace declarations of mutated nodes are added. See
+ * {@link XMLPermDOMWriter} for the details.
  *
  * @author Philip Helger
  */
 @ThreadSafe
 public final class XMLPermSerializer
 {
-  private static final byte [] XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n".getBytes (StandardCharsets.US_ASCII);
-  private static final byte [] NEWLINE = { '\n' };
-
-  // TransformerFactory instances are not guaranteed to be thread-safe, so each thread gets its own
-  // transformer from a synchronized factory
-  private static final TransformerFactory TRANSFORMER_FACTORY = TransformerFactory.newDefaultInstance ();
-  private static final ThreadLocal <Transformer> TRANSFORMER = ThreadLocal.withInitial (XMLPermSerializer::_createTransformer);
-
   private XMLPermSerializer ()
   {}
-
-  @NonNull
-  private static Transformer _createTransformer ()
-  {
-    try
-    {
-      final Transformer ret;
-      synchronized (TRANSFORMER_FACTORY)
-      {
-        ret = TRANSFORMER_FACTORY.newTransformer ();
-      }
-      ret.setOutputProperty (OutputKeys.OMIT_XML_DECLARATION, "yes");
-      ret.setOutputProperty (OutputKeys.ENCODING, StandardCharsets.UTF_8.name ());
-      ret.setOutputProperty (OutputKeys.INDENT, "no");
-      return ret;
-    }
-    catch (final TransformerConfigurationException ex)
-    {
-      throw new IllegalStateException ("Failed to create the JDK identity transformer", ex);
-    }
-  }
 
   /**
    * Write a document to an output stream. The stream is not closed.
@@ -95,30 +55,11 @@ public final class XMLPermSerializer
    * @param aOS
    *        The stream to write to. May not be <code>null</code>.
    * @throws IOException
-   *         in case of a write or serialisation error
+   *         in case of a write error
    */
   public static void write (@NonNull final Document aDoc, @NonNull final OutputStream aOS) throws IOException
   {
-    final Transformer aTransformer = TRANSFORMER.get ();
-    aOS.write (XML_DECLARATION);
-    for (Node aChild = aDoc.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
-    {
-      // The DOM does not keep whitespace outside the root element, so each top-level node goes on
-      // its own line
-      if (aChild.getNodeType () != Node.DOCUMENT_TYPE_NODE)
-      {
-        try
-        {
-          aTransformer.transform (new DOMSource (aChild), new StreamResult (aOS));
-        }
-        catch (final TransformerException ex)
-        {
-          throw new IOException ("Failed to serialise the XML document", ex);
-        }
-        aOS.write (NEWLINE);
-      }
-    }
-    aOS.flush ();
+    new XMLPermDOMWriter (aOS).write (aDoc);
   }
 
   /**

@@ -45,9 +45,15 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
 - **Variant contract:** variants are created from the original DOM but applied to a clone, so they must never
   hold references to original nodes - only precomputed values (strings, indices, parsed fragments from a
   separate document).
-- `XMLPermSerializer` uses the JDK identity transformer (`TransformerFactory.newDefaultInstance`, one per
-  thread), writes its own XML declaration and each top-level node on its own line. ph-commons `XMLWriter` was
-  rejected because it reorders namespace declarations and writes `<x />`.
+- `XMLPermSerializer` writes with the own `XMLPermDOMWriter` (DOM straight to UTF-8 bytes): about twice as fast as
+  the JDK identity transformer it replaced (2026-11-20, ~70-100 us vs ~160 us per 220 KB e-invoice) and byte-identical
+  to it - escaping, C1/non-BMP character references, namespace order (document element's namespace first), empty
+  CDATA omitted - except where the JDK output is wrong (a prefix rebound although an attribute of the element still
+  uses it; the writer then uses a new `ns<n>` prefix). It was checked with a differential fuzz test against the JDK
+  (35,000 mutated documents, outputs re-parsed and compared namespace-aware). Hot path: `_writeEscaped` encodes the
+  string once and copies runs of bytes found via a `boolean[256]` safe table - keep it that way. ph-commons
+  `XMLWriter` is not used: it reorders namespace declarations, writes `<x />` and was 7x slower (3.8x after the
+  `StringReplace`/`XMLCharHelper` fixes in ph-commons 12.7.2).
 - Mutators live in `com.helger.xmlperm.core.mutator` and are registered in
   `META-INF/services/com.helger.xmlperm.api.IMutatorSPI`. Character content mutators extend
   `AbstractCharacterDataMutator` and only compute new strings. "Unit" of an element (moved by `move`/`reorder`)
