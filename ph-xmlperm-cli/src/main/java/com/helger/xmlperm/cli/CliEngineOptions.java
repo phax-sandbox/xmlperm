@@ -1,0 +1,71 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.cli;
+
+import org.jspecify.annotations.NonNull;
+
+import com.helger.xmlperm.core.XMLPermSettings;
+
+import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.Option;
+import picocli.CommandLine.ParameterException;
+
+/**
+ * The options that control which documents are created.
+ *
+ * @author Philip Helger
+ */
+final class CliEngineOptions
+{
+  /** The seed for random values. */
+  @Option (names = "--seed",
+           paramLabel = "NUMBER",
+           description = "The seed for random values (default: ${DEFAULT-VALUE}). The same seed creates the same documents.")
+  long m_nSeed = XMLPermSettings.DEFAULT_SEED;
+
+  /** <code>true</code> for combine mode. */
+  @Option (names = "--combine",
+           description = "Create the cartesian product of the variants of all declarations, instead of one document per variant.")
+  boolean m_bCombine = XMLPermSettings.DEFAULT_COMBINE;
+
+  /** The maximum number of documents in combine mode. */
+  @Option (names = "--max-combinations",
+           paramLabel = "NUMBER",
+           description = "The maximum number of documents per input in combine mode (default: ${DEFAULT-VALUE}).")
+  long m_nMaxCombinations = XMLPermSettings.DEFAULT_MAX_COMBINATIONS;
+
+  /** Constructor. Called by picocli. */
+  CliEngineOptions ()
+  {}
+
+  /**
+   * Create the engine settings from these options.
+   *
+   * @param aSpec
+   *        The command, for usage errors. May not be <code>null</code>.
+   * @return New settings. Never <code>null</code>.
+   * @throws ParameterException
+   *         if an option value is invalid
+   */
+  @NonNull
+  XMLPermSettings createSettings (@NonNull final CommandSpec aSpec)
+  {
+    if (m_nMaxCombinations <= 0)
+      throw new ParameterException (aSpec.commandLine (), "The value of --max-combinations must be greater than 0");
+    return new XMLPermSettings ().setSeed (m_nSeed).setCombine (m_bCombine).setMaxCombinations (m_nMaxCombinations);
+  }
+}

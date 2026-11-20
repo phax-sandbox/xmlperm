@@ -119,6 +119,35 @@ public final class XMLPermAnalysis
     return ret;
   }
 
+  /**
+   * @return The product of the variant counts of all declarations that have at least one variant.
+   *         This is the number of documents created in combine mode. 0 if no declaration has a
+   *         variant, {@link Long#MAX_VALUE} if the product does not fit into a long.
+   */
+  public long getCombinationCount ()
+  {
+    long ret = 0;
+    for (final MutationDeclaration aDecl : m_aDeclarations)
+    {
+      final int nCount = aDecl.getVariantCount ();
+      if (nCount > 0)
+      {
+        if (ret == 0)
+          ret = nCount;
+        else
+          try
+          {
+            ret = Math.multiplyExact (ret, nCount);
+          }
+          catch (final ArithmeticException ex)
+          {
+            return Long.MAX_VALUE;
+          }
+      }
+    }
+    return ret;
+  }
+
   @Override
   public String toString ()
   {

@@ -103,6 +103,29 @@ public final class MutationResult
   }
 
   /**
+   * Get the expected XML Schema validation result of this document. With a single mutation it is
+   * the expectation of its declaration. With several mutations (combine mode) the document is
+   * expected to be invalid if at least one declaration expects invalid, valid if all declarations
+   * expect valid, and unspecified otherwise.
+   *
+   * @return The expectation. Never <code>null</code>.
+   */
+  @NonNull
+  public EExpectedValidity getSchemaExpectation ()
+  {
+    boolean bAllValid = true;
+    for (final AppliedMutation aApplied : m_aAppliedMutations)
+    {
+      final EExpectedValidity eExpected = aApplied.declaration ().getSchemaExpectation ();
+      if (eExpected == EExpectedValidity.INVALID)
+        return EExpectedValidity.INVALID;
+      if (eExpected != EExpectedValidity.VALID)
+        bAllValid = false;
+    }
+    return bAllValid && m_aAppliedMutations.isNotEmpty () ? EExpectedValidity.VALID : EExpectedValidity.UNSPECIFIED;
+  }
+
+  /**
    * @return The generated document. Never <code>null</code>.
    */
   @NonNull

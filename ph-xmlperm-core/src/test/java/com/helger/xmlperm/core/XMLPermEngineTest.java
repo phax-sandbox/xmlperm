@@ -250,4 +250,57 @@ public final class XMLPermEngineTest
     // Sorted by name
     assertEquals ("alternative", aRegistry.getAllMutators ().getFirstOrNull ().getName ());
   }
+
+  @Test
+  public void testSchemaExpectation ()
+  {
+    final String sXML = "<r>" +
+                        "<?xmute mutator=\"values\" values=\"x,y\" schema-valid?><a/>" +
+                        "<?xmute mutator=\"remove\" schema-invalid?><b/>" +
+                        "<?xmute mutator=\"identity\"?><c/>" +
+                        "</r>";
+    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze (sXML, new XMLPermSettings ());
+    assertFalse (aAnalysis.hasErrors ());
+    final ICommonsList <MutationDeclaration> aDecls = aAnalysis.getAllDeclarations ();
+    assertEquals (EExpectedValidity.VALID, aDecls.get (0).getSchemaExpectation ());
+    assertEquals (EExpectedValidity.INVALID, aDecls.get (1).getSchemaExpectation ());
+    assertEquals (EExpectedValidity.UNSPECIFIED, aDecls.get (2).getSchemaExpectation ());
+    assertEquals (4, aAnalysis.getTotalVariantCount ());
+    assertEquals (2, aAnalysis.getCombinationCount ());
+
+    // Single mode: the expectation of the one declaration
+    final ICommonsList <EExpectedValidity> aExpected = new CommonsArrayList <> ();
+    new XMLPermEngine ().generate (aAnalysis, x -> aExpected.add (x.getSchemaExpectation ()));
+    assertEquals (new CommonsArrayList <> (EExpectedValidity.VALID,
+                                           EExpectedValidity.VALID,
+                                           EExpectedValidity.INVALID,
+                                           EExpectedValidity.UNSPECIFIED),
+                  aExpected);
+
+    // Combine mode: one "invalid" makes the document invalid
+    aExpected.clear ();
+    final XMLPermSettings aCombine = new XMLPermSettings ().setCombine (true);
+    new XMLPermEngine (aCombine).generate (XMLPermTestHelper.analyze (sXML, aCombine),
+                                           x -> aExpected.add (x.getSchemaExpectation ()));
+    assertEquals (new CommonsArrayList <> (EExpectedValidity.INVALID, EExpectedValidity.INVALID), aExpected);
+
+    // Combine mode: "valid" and unspecified is unspecified, all "valid" is valid
+    aExpected.clear ();
+    final String sXML2 = "<r>" +
+                         "<?xmute mutator=\"values\" values=\"x\" schema-valid?><a/>" +
+                         "<?xmute mutator=\"identity\"?><c/>" +
+                         "</r>";
+    new XMLPermEngine (aCombine).generate (XMLPermTestHelper.analyze (sXML2, aCombine),
+                                           x -> aExpected.add (x.getSchemaExpectation ()));
+    assertEquals (new CommonsArrayList <> (EExpectedValidity.UNSPECIFIED), aExpected);
+
+    aExpected.clear ();
+    final String sXML3 = "<r>" +
+                         "<?xmute mutator=\"values\" values=\"x\" schema-valid?><a/>" +
+                         "<?xmute mutator=\"identity\" schema-valid?><c/>" +
+                         "</r>";
+    new XMLPermEngine (aCombine).generate (XMLPermTestHelper.analyze (sXML3, aCombine),
+                                           x -> aExpected.add (x.getSchemaExpectation ()));
+    assertEquals (new CommonsArrayList <> (EExpectedValidity.VALID), aExpected);
+  }
 }

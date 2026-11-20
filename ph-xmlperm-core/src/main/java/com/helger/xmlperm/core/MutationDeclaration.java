@@ -189,6 +189,24 @@ public final class MutationDeclaration
   }
 
   /**
+   * @return The expected XML Schema validation result of a document with this mutation, from the
+   *         flags <code>schema-valid</code> and <code>schema-invalid</code>. Never
+   *         <code>null</code>.
+   */
+  @NonNull
+  public EExpectedValidity getSchemaExpectation ()
+  {
+    if (m_aParams != null)
+    {
+      if (m_aParams.has (CXMLPerm.KEY_SCHEMA_VALID))
+        return EExpectedValidity.VALID;
+      if (m_aParams.has (CXMLPerm.KEY_SCHEMA_INVALID))
+        return EExpectedValidity.INVALID;
+    }
+    return EExpectedValidity.UNSPECIFIED;
+  }
+
+  /**
    * @return The resolved mutator, or <code>null</code> if it is unknown.
    */
   @Nullable

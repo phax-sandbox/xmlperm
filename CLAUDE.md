@@ -20,9 +20,8 @@ The project is "XMLPerm" (XML permutations). GitHub repository `phax/xmlperm`, M
 
 ## Architecture
 
-**Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core`. A picocli CLI (`ph-xmlperm-cli`, modelled on
-`../ph-scuba`) and a validation module (XSD/Schematron expectations) are planned; the expectation keys
-are already parsed but not evaluated.
+**Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd` <- `ph-xmlperm-cli`. Schematron
+expectations (`schematron-valid`/`-invalid`) are parsed and written to the manifest, but not evaluated yet.
 
 ### ph-xmlperm-bom
 BOM of all library modules. Add new library modules here; a CLI module is deliberately not part of it.
@@ -53,6 +52,24 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
   `META-INF/services/com.helger.xmlperm.api.IMutatorSPI`. Character content mutators extend
   `AbstractCharacterDataMutator` and only compute new strings. "Unit" of an element (moved by `move`/`reorder`)
   = the element plus directly preceding whitespace-only text, comments and PIs (`XMLPermDOMHelper.getUnit`).
+
+### ph-xmlperm-xsd
+`XMLPermXsdValidator` validates generated documents with the native validator of phoxtrot (`phoxtrot-xsd`,
+`../phoxtrot`; `XsdSchema.compileFiles` + `validateText`, thread-safe, schema compiled once; `EXsdVersion` is in
+`phoxtrot-xpath`) and compares the verdict (`EXsdVerdict`: valid, invalid, no-verdict for
+`XsdUnsupportedException`) with the expectation (`EExpectedValidity` in core:
+`MutationDeclaration.getSchemaExpectation`, `MutationResult.getSchemaExpectation` combines several declarations:
+any invalid -> invalid, all valid -> valid, else unspecified). Validation works on the serialised text, so it judges
+exactly the written bytes; error lines refer to the generated document.
+
+### ph-xmlperm-cli
+picocli client (`com.helger.xmlperm.cli.XMLPermCli`, shaded JAR), structure copied from `../ph-scuba` (`CliLogOptions`,
+`CliLogHandler`, headline via method, `isVerboseRequested` before any logger exists, exception handler -> exit 3).
+Commands `generate` and `check` share `AbstractInputCommand` (mixins `CliEngineOptions`, `CliXsdOptions`) and
+`InputProcessor` (analyse, generate only if writing or validating, serialise once for writing and validating,
+collect manifest JSON); `mutators` lists the registry. The manifest (`xmlperm-manifest.json`, ph-json) is built by
+`ManifestHelper`; its field names are documented in the README - keep both in sync. Exit codes in `XMLPermCli` (0 ok,
+1 failure, 2 usage, 3 technical). Tests run in-process via `CliRunner`.
 
 ### Tests
 Mutator tests use inline documents and exact expected output via `XMLPermTestHelper.assertResults` (XML

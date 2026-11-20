@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Doc xmlns="urn:test">
+  <ID>1</ID>
+  <?xmute mutator="values" values="EUR, USD" attribute="currencyID" schema-valid?>
+  <?xmute mutator="values" values="XXX" attribute="currencyID" schema-invalid?>
+  <?xmute mutator="values" values="abc" description="Not a decimal - wrongly declared as valid" schema-valid?>
+  <Amount currencyID="EUR">100.00</Amount>
+  <?xmute mutator="remove" schema-valid?>
+  <Note>Hello</Note>
+</Doc>

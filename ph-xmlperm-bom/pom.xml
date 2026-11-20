@@ -64,6 +64,11 @@
         <artifactId>ph-xmlperm-core</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>com.helger.xmlperm</groupId>
+        <artifactId>ph-xmlperm-xsd</artifactId>
+        <version>${project.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 </project>

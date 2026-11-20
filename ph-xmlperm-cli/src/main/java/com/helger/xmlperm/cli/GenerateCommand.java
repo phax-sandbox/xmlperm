@@ -1,0 +1,110 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.cli;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.jspecify.annotations.NonNull;
+
+import com.helger.base.log.ILogHandler;
+import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.ICommonsMap;
+import com.helger.json.IJsonObject;
+import com.helger.json.serialize.JsonWriter;
+import com.helger.json.serialize.JsonWriterSettings;
+
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
+import picocli.CommandLine.ParameterException;
+
+/**
+ * The command <code>generate</code>: create the mutated documents of the inputs, write them to a
+ * directory together with a manifest, and optionally validate them against an XML Schema.
+ *
+ * @author Philip Helger
+ */
+@Command (name = "generate",
+          mixinStandardHelpOptions = true,
+          description = { "Create the mutated documents of the inputs and write them to a directory, together with the manifest '" +
+                          ManifestHelper.MANIFEST_FILENAME +
+                          "'.",
+                          "The documents are named <input>-<declaration>-<variant>.xml, in combine mode <input>-c<index>.xml." })
+public final class GenerateCommand extends AbstractInputCommand
+{
+  /** The output directory. */
+  @Option (names = { "-o", "--output-dir" },
+           required = true,
+           paramLabel = "DIR",
+           description = "The directory to write the documents to. It is created if needed; existing files are overwritten.")
+  File m_aOutputDir;
+
+  /** <code>true</code> to not write the manifest. */
+  @Option (names = "--no-manifest", description = "Do not write the manifest.")
+  boolean m_bNoManifest;
+
+  /** Constructor. Called by picocli. */
+  public GenerateCommand ()
+  {}
+
+  @Override
+  protected void checkArguments ()
+  {
+    // All documents go into one directory, so the inputs must have different base names
+    final ICommonsMap <String, File> aBaseNames = new CommonsHashMap <> ();
+    for (final File aFile : m_aFiles)
+    {
+      final File aOther = aBaseNames.put (getBaseName (aFile), aFile);
+      if (aOther != null)
+        throw new ParameterException (m_aSpec.commandLine (),
+                                      "The inputs '" +
+                                                              aOther.getPath () +
+                                                              "' and '" +
+                                                              aFile.getPath () +
+                                                              "' have the same base name - their documents would overwrite each other");
+    }
+  }
+
+  @Override
+  protected boolean isListDeclarations ()
+  {
+    return false;
+  }
+
+  @Override
+  @NonNull
+  protected Path prepareOutputDir (@NonNull final ILogHandler aLog) throws IOException
+  {
+    return Files.createDirectories (m_aOutputDir.toPath ());
+  }
+
+  @Override
+  protected void onFinished (@NonNull final ILogHandler aLog, @NonNull final IJsonObject aManifest) throws IOException
+  {
+    if (!m_bNoManifest)
+    {
+      final Path aManifestFile = m_aOutputDir.toPath ().resolve (ManifestHelper.MANIFEST_FILENAME);
+      final String sJson = new JsonWriter (new JsonWriterSettings ().setIndentEnabled (true)
+                                                                    .setWriteNewlineAtEnd (true)).writeAsString (aManifest);
+      Files.writeString (aManifestFile, sJson, StandardCharsets.UTF_8);
+      aLog.info ("Wrote the manifest '" + aManifestFile + "'");
+    }
+  }
+}

@@ -28,8 +28,8 @@ Each generated document contains exactly one mutation and none of the declaratio
 * **`ph-xmlperm-bom`** - the Bill of Materials (BOM) that contains the versions of all XMLPerm artifacts for use in `<dependencyManagement>`.
 * **`ph-xmlperm-api`** - the mutation model and the mutator SPI (`IMutatorSPI`, `IMutationTarget`, `IMutationVariant`, `IMutationContext`, `MutationParameters`).
 * **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XMLPermEngine`).
-
-A command line client is planned.
+* **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XMLPermXsdValidator`).
+* **`ph-xmlperm-cli`** - the command line client (an executable JAR, not part of the BOM).
 
 ## Declaration notation
 
@@ -56,7 +56,7 @@ Common keys, valid for every mutator:
 | `xpath` | XPath 1.0 expression selecting the targets (see below) |
 | `node` | Kind of the next sibling to select: `element` (default), `text`, `cdata` or `comment` |
 | `attribute` | Attribute name(s) on the selected element(s). May be repeated |
-| `schema-valid`, `schema-invalid` | Expectation flags (parsed, not yet evaluated) |
+| `schema-valid`, `schema-invalid` | Expected XML Schema validation result (see "XML Schema validation") |
 | `schematron-valid`, `schematron-invalid` | Expected Schematron rule IDs (parsed, not yet evaluated) |
 
 ### Target selection
@@ -157,6 +157,119 @@ the applied mutation(s). The consumer can write them, validate them or keep the 
 Custom mutators implement `IMutatorSPI` and are registered via
 `META-INF/services/com.helger.xmlperm.api.IMutatorSPI`.
 
+## XML Schema validation
+
+The flags `schema-valid` and `schema-invalid` declare whether a document with this mutation is
+expected to be valid against the XML Schema. A declaration without either flag has no expectation.
+In combine mode a document is expected to be invalid if at least one of its declarations expects
+invalid, valid if all of its declarations expect valid, and has no expectation otherwise.
+
+The module `ph-xmlperm-xsd` validates each generated document - exactly the serialised bytes that are
+written - with the native validator of phoxtrot (XSD 1.0 or 1.1, all errors reported) and compares
+the result with the expectation:
+
+```java
+final XMLPermXsdValidator aValidator = XMLPermXsdValidator.createFromFiles (List.of (Path.of ("invoice.xsd")),
+                                                                           EXsdVersion.V10);
+aEngine.generate (aAnalysis, aResult -> {
+  final XsdCheckResult aCheck = aValidator.check (aResult);
+  if (!aCheck.isExpectationMet ())
+    System.err.println (aResult.getSuggestedFilename ("invoice") + ": " + aCheck.verdict () + " " + aCheck.errors ());
+});
+```
+
+The validator is thread-safe and compiles the schema once. Referenced schema documents
+(`xs:include`, `xs:import`) are read from local files only; `xsi:schemaLocation` hints of the
+documents are ignored. If the validator cannot decide because a construct is not implemented, the
+verdict is `NO_VERDICT`, which only meets an unspecified expectation. `checkBaseDocument` validates
+the input without mutations (and without declarations), which is expected to be valid.
+
+Schematron expectations (`schematron-valid`, `schematron-invalid`) are parsed and written to the
+manifest, but not yet evaluated.
+
+## Command line client
+
+`ph-xmlperm-cli` builds an executable JAR (`ph-xmlperm-cli-x.y.z-shaded.jar`, Java 21):
+
+```
+java -jar ph-xmlperm-cli-x.y.z-shaded.jar <command> [options]
+```
+
+| Command | Description |
+|---------|-------------|
+| `generate -o DIR FILE...` | Create the documents of all inputs in `DIR` (created if needed, existing files are overwritten) together with the manifest `xmlperm-manifest.json`. Inputs must have different base names |
+| `check FILE...` | Check the declarations and list them with their variant counts, without writing anything. With `--xsd` the documents are created in memory and validated |
+| `mutators [NAME...]` | List all or the named mutators with their targets and parameters |
+| `help [COMMAND]` | Show the help of a command |
+| `generate-completion` | Create a bash/zsh completion script |
+
+Options of `generate` and `check`:
+
+| Option | Description |
+|--------|-------------|
+| `--seed NUMBER` | The seed for random values (default 0) |
+| `--combine` | Combine mode (cartesian product of the variants of all declarations) |
+| `--max-combinations NUMBER` | The maximum number of documents per input in combine mode (default 10000) |
+| `--xsd FILE` | Validate every document against this XML Schema and compare the result with the expectation. May be repeated |
+| `--xsd-version VERSION` | `1.0` (default) or `1.1` |
+| `--no-manifest` | (`generate` only) Do not write the manifest |
+| `-q`, `--quiet` | Only print warnings and errors |
+| `-v`, `--verbose` | Also print debug messages (e.g. every met expectation), the info messages of the libraries and stack traces |
+
+Exit codes: `0` success, `1` an input has errors in its declarations or a document does not meet its
+XML Schema expectation, `2` invalid command line, `3` technical error (I/O, unusable XML Schema).
+A schema validation error is reported with its line and column in the generated document.
+
+### Manifest
+
+`generate` writes `xmlperm-manifest.json` into the output directory (excerpt of a run over the test
+file `ph-xmlperm-cli/src/test/resources/external/simple.xml` with `--xsd simple.xsd`). It records what was created,
+so that test harnesses can pick the documents and their expectations without parsing the
+declarations again, and so that a run can be reviewed afterwards. It contains no timestamp, so
+repeated runs with the same seed create the same manifest.
+
+```json
+{
+  "xmlperm": "1.0.0",
+  "settings": { "seed": 0, "combine": false, "xsd": [ "simple.xsd" ], "xsdVersion": "1.0" },
+  "inputs": [ {
+    "file": "simple.xml",
+    "baseName": "simple",
+    "declarations": [ ..., {
+      "index": 2, "line": 5, "pi": "xmute", "mutator": "values", "schemaExpectation": "invalid",
+      "parameters": [ { "key": "mutator", "value": "values" }, { "key": "values", "value": "XXX" },
+                      { "key": "attribute", "value": "currencyID" }, { "key": "schema-invalid" } ],
+      "targets": [ { "node": "attribute 'currencyID' of element 'Amount'", "variants": 1 } ],
+      "variants": 1
+    }, ... ],
+    "baseDocument": { "xsd": { "expected": "valid", "verdict": "valid", "expectationMet": true } },
+    "documents": [ ..., {
+      "file": "simple-2-1.xml",
+      "mutations": [ { "declaration": 2, "variant": 1, "name": "value 'XXX'" } ],
+      "schemaExpectation": "invalid",
+      "xsd": { "expected": "invalid", "verdict": "invalid", "expectationMet": true,
+               "errors": [ { "line": 4, "column": 28, "code": "cvc-enumeration-valid",
+                             "message": "value \"XXX\" is not in the enumeration", "path": "/Doc[1]/Amount[1]" } ] }
+    }, ... ]
+  } ]
+}
+```
+
+* `file` - the input path as given on the command line; `baseName` the prefix of its documents.
+* `declarations` - every declaration of the input with its 1-based index (the number in the file
+  names), the line of the processing instruction, all key/value pairs as written (flags have no
+  `value`), the resolved targets and the number of variants. `id` and `description` are copied
+  to the top level if present.
+* `messages` - the warnings and errors of the analysis, if any. An input with errors has no
+  `documents`.
+* `baseDocument` - only with `--xsd`: the validation of the input without mutations.
+* `documents` - every created document with its file name (relative to the output directory),
+  the applied mutation(s) (several in combine mode), the expectation and, with `--xsd`, the
+  validation result. `verdict` is `valid`, `invalid` or `no-verdict`; `line` and `column` of an
+  error refer to the generated document.
+
+Fields without a value are omitted.
+
 ## Maven Usage
 
 Add the following to your `pom.xml`, replacing `x.y.z` with the latest version:
@@ -200,6 +313,8 @@ v1.0.0 - work in progress
 * 20 built-in mutators for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
+* Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)
+* Command line client with the commands `generate`, `check` and `mutators`, and a JSON manifest of each run
 
 ---
 

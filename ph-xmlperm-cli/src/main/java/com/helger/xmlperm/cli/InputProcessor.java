@@ -1,0 +1,282 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.cli;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+
+import com.helger.annotation.concurrent.NotThreadSafe;
+import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.log.ILogHandler;
+import com.helger.json.IJsonArray;
+import com.helger.json.IJsonObject;
+import com.helger.json.JsonArray;
+import com.helger.json.JsonObject;
+import com.helger.phoxtrot.xsd.XsdError;
+import com.helger.xmlperm.core.EExpectedValidity;
+import com.helger.xmlperm.core.MutationDeclaration;
+import com.helger.xmlperm.core.MutationResult;
+import com.helger.xmlperm.core.XMLPermAnalysis;
+import com.helger.xmlperm.core.XMLPermEngine;
+import com.helger.xmlperm.xsd.EXsdVerdict;
+import com.helger.xmlperm.xsd.XMLPermXsdValidator;
+import com.helger.xmlperm.xsd.XsdCheckResult;
+
+/**
+ * Processes the inputs of a command: analyse each input, create its documents, optionally write
+ * and validate them, log the findings and collect the manifest entries.
+ *
+ * @author Philip Helger
+ */
+@NotThreadSafe
+final class InputProcessor
+{
+  private final ILogHandler m_aLog;
+  private final XMLPermEngine m_aEngine;
+  private final XMLPermXsdValidator m_aValidator;
+  private final Path m_aOutputDir;
+  private final boolean m_bListDeclarations;
+
+  private int m_nFailedInputs;
+  private long m_nDocuments;
+  private long m_nUnmetExpectations;
+
+  /**
+   * Constructor.
+   *
+   * @param aLog
+   *        The log handler. May not be <code>null</code>.
+   * @param aEngine
+   *        The engine to use. May not be <code>null</code>.
+   * @param aValidator
+   *        The XML Schema validator. May be <code>null</code> to not validate.
+   * @param aOutputDir
+   *        The directory to write the documents to. Must exist. May be <code>null</code> to not
+   *        write them.
+   * @param bListDeclarations
+   *        <code>true</code> to log each declaration with its variant count.
+   */
+  InputProcessor (@NonNull final ILogHandler aLog,
+                  @NonNull final XMLPermEngine aEngine,
+                  @Nullable final XMLPermXsdValidator aValidator,
+                  @Nullable final Path aOutputDir,
+                  final boolean bListDeclarations)
+  {
+    ValueEnforcer.notNull (aLog, "Log");
+    ValueEnforcer.notNull (aEngine, "Engine");
+    m_aLog = aLog;
+    m_aEngine = aEngine;
+    m_aValidator = aValidator;
+    m_aOutputDir = aOutputDir;
+    m_bListDeclarations = bListDeclarations;
+  }
+
+  private void _logDeclaration (@NonNull final MutationDeclaration aDecl)
+  {
+    final StringBuilder aSB = new StringBuilder ("  Declaration ").append (aDecl.getIndex ())
+                                                                  .append (" (line ")
+                                                                  .append (aDecl.getLineNumber ())
+                                                                  .append (", mutator '")
+                                                                  .append (aDecl.getMutatorName ())
+                                                                  .append ("'): ")
+                                                                  .append (aDecl.getVariantCount ())
+                                                                  .append (aDecl.getVariantCount () == 1 ? " variant"
+                                                                                                         : " variants");
+    if (aDecl.getSchemaExpectation () != EExpectedValidity.UNSPECIFIED)
+      aSB.append (", schema ").append (aDecl.getSchemaExpectation ().getID ());
+    if (aDecl.getDescription () != null)
+      aSB.append (" - ").append (aDecl.getDescription ());
+    m_aLog.info (aSB.toString ());
+  }
+
+  private void _logXsdErrors (@NonNull final XsdCheckResult aCheck, final boolean bAsError)
+  {
+    for (final XsdError aError : aCheck.errors ())
+    {
+      final String sText = "  " + CliHelper.getXsdErrorText (aError);
+      if (bAsError)
+        m_aLog.error (sText);
+      else
+        m_aLog.warn (sText);
+    }
+  }
+
+  private void _checkBaseDocument (@NonNull final File aFile,
+                                   @NonNull final XMLPermAnalysis aAnalysis,
+                                   @NonNull final IJsonObject aInputJson)
+  {
+    final XsdCheckResult aCheck = m_aValidator.checkBaseDocument (aAnalysis);
+    aInputJson.add ("baseDocument", new JsonObject ().add ("xsd", ManifestHelper.getXsdCheckJson (aCheck)));
+    if (aCheck.verdict () == EXsdVerdict.INVALID)
+    {
+      // Not a failure: the mutations may still be meaningful, but expectations of "valid" will fail
+      m_aLog.warn ("The document '" + aFile.getPath () + "' without mutations is not valid against the XML Schema");
+      _logXsdErrors (aCheck, false);
+    }
+    else
+      if (aCheck.verdict () == EXsdVerdict.NO_VERDICT)
+      {
+        m_aLog.warn ("The XML Schema validator cannot decide about the document '" +
+                     aFile.getPath () +
+                     "' without mutations");
+        _logXsdErrors (aCheck, false);
+      }
+  }
+
+  @Nullable
+  private XsdCheckResult _checkDocument (@NonNull final MutationResult aResult,
+                                         final byte @NonNull [] aBytes,
+                                         @NonNull final String sFilename)
+  {
+    if (m_aValidator == null)
+      return null;
+
+    final XsdCheckResult aCheck = m_aValidator.check (new String (aBytes, StandardCharsets.UTF_8),
+                                                      aResult.getSchemaExpectation ());
+    if (!aCheck.isExpectationMet ())
+    {
+      m_nUnmetExpectations++;
+      if (aCheck.verdict () == EXsdVerdict.NO_VERDICT)
+        m_aLog.error ("'" +
+                      sFilename +
+                      "' is expected to be " +
+                      aCheck.expected ().getID () +
+                      ", but the XML Schema validator cannot decide");
+      else
+        m_aLog.error ("'" +
+                      sFilename +
+                      "' is expected to be " +
+                      aCheck.expected ().getID () +
+                      ", but it is " +
+                      aCheck.verdict ().getID ());
+      _logXsdErrors (aCheck, true);
+    }
+    else
+      if (aCheck.verdict () == EXsdVerdict.NO_VERDICT)
+        m_aLog.warn ("The XML Schema validator cannot decide about '" + sFilename + "'");
+      else
+        m_aLog.debug ("'" + sFilename + "' is " + aCheck.verdict ().getID () + " as expected");
+    return aCheck;
+  }
+
+  /**
+   * Process a single input.
+   *
+   * @param aFile
+   *        The input file. Must exist. May not be <code>null</code>.
+   * @param sBaseName
+   *        The base name of the created documents. May not be <code>null</code>.
+   * @return The manifest entry of this input. Never <code>null</code>.
+   * @throws IOException
+   *         if reading the input or writing a document fails
+   */
+  @NonNull
+  IJsonObject process (@NonNull final File aFile, @NonNull final String sBaseName) throws IOException
+  {
+    final IJsonObject ret = new JsonObject ().add ("file", aFile.getPath ()).add ("baseName", sBaseName);
+
+    final XMLPermAnalysis aAnalysis = m_aEngine.analyze (aFile.toPath ());
+    CliHelper.logErrors (m_aLog, aAnalysis.getErrorList ());
+    if (!aAnalysis.getErrorList ().isEmpty ())
+      ret.add ("messages", ManifestHelper.getErrorsJson (aAnalysis.getErrorList ()));
+
+    final IJsonArray aDeclsJson = new JsonArray ();
+    for (final MutationDeclaration aDecl : aAnalysis.getAllDeclarations ())
+      aDeclsJson.add (ManifestHelper.getDeclarationJson (aDecl));
+    ret.add ("declarations", aDeclsJson);
+
+    if (aAnalysis.hasErrors ())
+    {
+      m_aLog.error ("The input '" + aFile.getPath () + "' has errors - no documents are created");
+      m_nFailedInputs++;
+      return ret;
+    }
+
+    final long nExpected = m_aEngine.getSettings ().isCombine () ? aAnalysis.getCombinationCount ()
+                                                                 : aAnalysis.getTotalVariantCount ();
+    m_aLog.info ("Analysed '" +
+                 aFile.getPath () +
+                 "': " +
+                 aAnalysis.getAllDeclarations ().size () +
+                 " declaration(s), " +
+                 nExpected +
+                 " document(s)");
+    if (m_bListDeclarations)
+      for (final MutationDeclaration aDecl : aAnalysis.getAllDeclarations ())
+        _logDeclaration (aDecl);
+
+    if (m_aValidator != null)
+      _checkBaseDocument (aFile, aAnalysis, ret);
+
+    // Creating documents is only needed to write or to validate them
+    final IJsonArray aDocsJson = new JsonArray ();
+    if (m_aOutputDir != null || m_aValidator != null)
+    {
+      final long nUnmetBefore = m_nUnmetExpectations;
+      final long nCreated = m_aEngine.generate (aAnalysis, aResult -> {
+        final String sFilename = aResult.getSuggestedFilename (sBaseName);
+        // Serialise once - the written bytes are the validated bytes
+        final byte [] aBytes = aResult.getAsBytes ();
+        if (m_aOutputDir != null)
+          Files.write (m_aOutputDir.resolve (sFilename), aBytes);
+        final XsdCheckResult aCheck = _checkDocument (aResult, aBytes, sFilename);
+        aDocsJson.add (ManifestHelper.getDocumentJson (aResult, sFilename, aCheck));
+      });
+      m_nDocuments += nCreated;
+
+      if (m_aOutputDir != null)
+        m_aLog.info ("Wrote " + nCreated + " document(s) of '" + aFile.getPath () + "' to '" + m_aOutputDir + "'");
+      if (m_aValidator != null)
+      {
+        final long nUnmet = m_nUnmetExpectations - nUnmetBefore;
+        if (nUnmet == 0)
+          m_aLog.info ("All " + nCreated + " document(s) of '" + aFile.getPath () + "' meet their XML Schema expectation");
+        else
+          m_aLog.error (nUnmet +
+                        " of " +
+                        nCreated +
+                        " document(s) of '" +
+                        aFile.getPath () +
+                        "' do not meet their XML Schema expectation");
+      }
+    }
+    ret.add ("documents", aDocsJson);
+    return ret;
+  }
+
+  /**
+   * @return <code>true</code> if an input had errors or a document did not meet its expectation.
+   */
+  boolean hasFailures ()
+  {
+    return m_nFailedInputs > 0 || m_nUnmetExpectations > 0;
+  }
+
+  /**
+   * @return The number of created documents of all inputs.
+   */
+  long getDocumentCount ()
+  {
+    return m_nDocuments;
+  }
+}
