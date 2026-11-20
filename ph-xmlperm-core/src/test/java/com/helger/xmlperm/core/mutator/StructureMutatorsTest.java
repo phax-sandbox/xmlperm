@@ -1,0 +1,125 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.core.mutator;
+
+import static com.helger.xmlperm.core.XMLPermTestHelper.assertResults;
+import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import com.helger.collection.commons.CommonsHashSet;
+import com.helger.collection.commons.ICommonsList;
+import com.helger.diagnostics.error.IError;
+import com.helger.xmlperm.core.XMLPermAnalysis;
+import com.helger.xmlperm.core.XMLPermSettings;
+import com.helger.xmlperm.core.XMLPermTestHelper;
+
+/**
+ * Test class for {@link DuplicateMutator}, {@link MoveMutator} and {@link ReorderMutator}.
+ *
+ * @author Philip Helger
+ */
+public final class StructureMutatorsTest
+{
+  private static final String ABC = "<r>\n  <a/>\n  <b/>\n  <c/>\n</r>";
+  private static final String ACB = "<r>\n  <a/>\n  <c/>\n  <b/>\n</r>";
+  private static final String BAC = "<r>\n  <b/>\n  <a/>\n  <c/>\n</r>";
+  private static final String BCA = "<r>\n  <b/>\n  <c/>\n  <a/>\n</r>";
+  private static final String CAB = "<r>\n  <c/>\n  <a/>\n  <b/>\n</r>";
+  private static final String CBA = "<r>\n  <c/>\n  <b/>\n  <a/>\n</r>";
+
+  @Test
+  public void testDuplicate ()
+  {
+    assertResults ("<r>\n  <?xmute mutator=\"duplicate\" count=\"1,2\"?>\n  <a x=\"1\"><b/></a>\n</r>",
+                   "<r>\n  <a x=\"1\"><b/></a>\n  <a x=\"1\"><b/></a>\n</r>",
+                   "<r>\n  <a x=\"1\"><b/></a>\n  <a x=\"1\"><b/></a>\n  <a x=\"1\"><b/></a>\n</r>");
+    assertResults ("<r><?xmute mutator=\"duplicate\" node=\"comment\"?><!--c--><a/></r>", "<r><!--c--><!--c--><a/></r>");
+    assertSingleError ("<?xmute mutator=\"duplicate\"?><r/>", "root element cannot be duplicated");
+    assertSingleError ("<r><?xmute mutator=\"duplicate\" count=\"0\"?><a/></r>", "An integer >= 1 is required");
+  }
+
+  @Test
+  public void testMove ()
+  {
+    // All positions for the middle element
+    assertResults ("<r>\n  <a/>\n  <?xmute mutator=\"move\"?>\n  <b/>\n  <c/>\n</r>", BAC, ACB, BAC, ACB);
+    // Only the applicable positions for the first element
+    assertResults ("<r>\n  <?xmute mutator=\"move\"?>\n  <a/>\n  <b/>\n  <c/>\n</r>", BCA, BAC);
+    assertResults ("<r>\n  <a/>\n  <b/>\n  <?xmute mutator=\"move\" position=\"first\"?>\n  <c/>\n</r>", CAB);
+    // A comment directly before the element moves with it
+    assertResults ("<r>\n  <a/>\n  <!-- about b -->\n  <?xmute mutator=\"move\" position=\"first\"?>\n  <b/>\n</r>",
+                   "<r>\n  <!-- about b -->\n  <b/>\n  <a/>\n</r>");
+    // Text between elements stays in place
+    assertResults ("<r>A<a/>B<?xmute mutator=\"move\" position=\"after-next\"?><b/>C<c/>D</r>", "<r>A<a/>BC<c/><b/>D</r>");
+    assertSingleError ("<r>\n  <?xmute mutator=\"move\" position=\"first\"?>\n  <a/>\n  <b/>\n</r>",
+                       "does not change the position");
+    assertSingleError ("<r><?xmute mutator=\"move\"?><a/></r>", "has no sibling elements");
+  }
+
+  @Test
+  public void testReorderAll ()
+  {
+    // All permutations in lexicographic order without the original order
+    assertResults ("<?xmute mutator=\"reorder\"?>\n" + ABC, ACB, BAC, BCA, CAB, CBA);
+    assertResults ("<?xmute mutator=\"reorder\" mode=\"reverse\"?>\n" + ABC, CBA);
+    // Nested element with comments
+    assertResults ("<r><?xmute mutator=\"reorder\"?><p><!--1--><a/><!--2--><b/><!--end--></p></r>",
+                   "<r><p><!--2--><b/><!--1--><a/><!--end--></p></r>");
+  }
+
+  @Test
+  public void testReorderMax ()
+  {
+    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze ("<?xmute mutator=\"reorder\" max=\"2\"?>\n" + ABC,
+                                                                 new XMLPermSettings ());
+    assertEquals (2, aAnalysis.getTotalVariantCount ());
+    final IError aWarning = aAnalysis.getErrorList ().getFirstOrNull ();
+    assertTrue (aWarning.toString (), aWarning.getErrorText (null).contains ("Only the first 2 of 5 permutations"));
+    assertResults ("<?xmute mutator=\"reorder\" max=\"2\"?>\n" + ABC, ACB, BAC);
+  }
+
+  @Test
+  public void testReorderRandom ()
+  {
+    final String sXML = "<?xmute mutator=\"reorder\" mode=\"random\" count=\"4\"?>\n" +
+                        "<r><a/><b/><c/><d/><e/></r>";
+    final ICommonsList <String> aResults = XMLPermTestHelper.generate (sXML);
+    assertEquals (4, aResults.size ());
+    assertEquals (4, new CommonsHashSet <> (aResults).size ());
+    assertTrue (!aResults.contains ("<r><a/><b/><c/><d/><e/></r>"));
+    // Reproducible
+    assertEquals (aResults, XMLPermTestHelper.generate (sXML));
+    assertNotEquals (aResults, XMLPermTestHelper.generate (sXML, new XMLPermSettings ().setSeed (1)));
+
+    // Asking for more than possible creates all
+    assertEquals (5,
+                  XMLPermTestHelper.generate ("<?xmute mutator=\"reorder\" mode=\"random\" count=\"50\"?>\n" + ABC)
+                                   .size ());
+  }
+
+  @Test
+  public void testReorderErrors ()
+  {
+    assertSingleError ("<?xmute mutator=\"reorder\"?><r>x<a/><b/></r>", "has mixed content");
+    assertSingleError ("<?xmute mutator=\"reorder\"?><r><a/></r>", "less than 2 child elements");
+    assertSingleError ("<?xmute mutator=\"reorder\" mode=\"all,reverse\"?><r><a/><b/></r>", "exactly one value");
+  }
+}

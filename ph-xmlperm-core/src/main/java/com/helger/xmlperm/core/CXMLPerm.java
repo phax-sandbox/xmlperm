@@ -1,0 +1,115 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.core;
+
+import org.jspecify.annotations.Nullable;
+
+import com.helger.annotation.concurrent.Immutable;
+import com.helger.collection.commons.CommonsHashSet;
+import com.helger.collection.commons.ICommonsSet;
+
+/**
+ * Constants of the XMLPerm mutation declaration notation.
+ * <p>
+ * A mutation declaration is a processing instruction with the target {@value #PI_TARGET_XMUTE} or
+ * {@value #PI_TARGET_XMLPERM}, whose data is a list of <code>key="value"</code> pairs and bare
+ * flag keys:
+ *
+ * <pre>
+ * &lt;?xmute mutator="empty" description="Empty name" schema-valid schematron-invalid="BR-DE-5"?&gt;
+ * &lt;cbc:Name&gt;Seller&lt;/cbc:Name&gt;
+ * </pre>
+ *
+ * @author Philip Helger
+ */
+@Immutable
+public final class CXMLPerm
+{
+  /** Processing instruction target compatible with xml-mutate */
+  public static final String PI_TARGET_XMUTE = "xmute";
+  /** XMLPerm specific processing instruction target with the same syntax */
+  public static final String PI_TARGET_XMLPERM = "xmlperm";
+
+  /** The required key with the name of the mutator */
+  public static final String KEY_MUTATOR = "mutator";
+  /** Optional user defined ID of the declaration */
+  public static final String KEY_ID = "id";
+  /** Optional description of the declaration */
+  public static final String KEY_DESCRIPTION = "description";
+  /** Optional tags of the declaration */
+  public static final String KEY_TAGS = "tags";
+  /**
+   * Optional XPath 1.0 expression selecting the target nodes. The context node is the parent of
+   * the declaration, the variable <code>$pi</code> refers to the declaration itself.
+   */
+  public static final String KEY_XPATH = "xpath";
+  /** Optional attribute name(s) on the selected element(s) */
+  public static final String KEY_ATTRIBUTE = "attribute";
+  /**
+   * Optional kind of the next sibling to select: <code>element</code> (default), <code>text</code>,
+   * <code>cdata</code> or <code>comment</code>
+   */
+  public static final String KEY_NODE = "node";
+  /** Expectation flag: the result is valid according to the XML Schema */
+  public static final String KEY_SCHEMA_VALID = "schema-valid";
+  /** Expectation flag: the result is invalid according to the XML Schema */
+  public static final String KEY_SCHEMA_INVALID = "schema-invalid";
+  /** Expectation: the listed Schematron rules do not fire */
+  public static final String KEY_SCHEMATRON_VALID = "schematron-valid";
+  /** Expectation: the listed Schematron rules fire */
+  public static final String KEY_SCHEMATRON_INVALID = "schematron-invalid";
+
+  private static final ICommonsSet <String> COMMON_KEYS = new CommonsHashSet <> (KEY_MUTATOR,
+                                                                                 KEY_ID,
+                                                                                 KEY_DESCRIPTION,
+                                                                                 KEY_TAGS,
+                                                                                 KEY_XPATH,
+                                                                                 KEY_ATTRIBUTE,
+                                                                                 KEY_NODE,
+                                                                                 KEY_SCHEMA_VALID,
+                                                                                 KEY_SCHEMA_INVALID,
+                                                                                 KEY_SCHEMATRON_VALID,
+                                                                                 KEY_SCHEMATRON_INVALID);
+
+  private CXMLPerm ()
+  {}
+
+  /**
+   * Check if a processing instruction target denotes a mutation declaration.
+   *
+   * @param sPITarget
+   *        The processing instruction target. May be <code>null</code>.
+   * @return <code>true</code> if it is {@value #PI_TARGET_XMUTE} or {@value #PI_TARGET_XMLPERM}.
+   *         The check is case sensitive, like all XML names.
+   */
+  public static boolean isDeclarationPITarget (@Nullable final String sPITarget)
+  {
+    return PI_TARGET_XMUTE.equals (sPITarget) || PI_TARGET_XMLPERM.equals (sPITarget);
+  }
+
+  /**
+   * Check if a key is one of the common keys, that are valid for every mutator.
+   *
+   * @param sKey
+   *        The lower case key. May be <code>null</code>.
+   * @return <code>true</code> if it is a common key.
+   */
+  public static boolean isCommonKey (@Nullable final String sKey)
+  {
+    return sKey != null && COMMON_KEYS.contains (sKey);
+  }
+}

@@ -1,0 +1,160 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.core;
+
+import org.jspecify.annotations.NonNull;
+
+import com.helger.annotation.Nonnegative;
+import com.helger.annotation.concurrent.NotThreadSafe;
+import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.tostring.ToStringGenerator;
+
+/**
+ * Settings for {@link XMLPermEngine}.
+ *
+ * @author Philip Helger
+ */
+@NotThreadSafe
+public class XMLPermSettings
+{
+  /** The default seed for random values */
+  public static final long DEFAULT_SEED = 0;
+  /** By default each generated document contains exactly one mutation */
+  public static final boolean DEFAULT_COMBINE = false;
+  /** The default maximum number of documents in combine mode */
+  public static final long DEFAULT_MAX_COMBINATIONS = 10_000;
+
+  private long m_nSeed = DEFAULT_SEED;
+  private boolean m_bCombine = DEFAULT_COMBINE;
+  private long m_nMaxCombinations = DEFAULT_MAX_COMBINATIONS;
+  private MutatorRegistry m_aMutatorRegistry = MutatorRegistry.getDefaultInstance ();
+
+  /**
+   * Create settings with all default values.
+   */
+  public XMLPermSettings ()
+  {}
+
+  /**
+   * @return The seed for all random values. Runs with the same seed over the same input create the
+   *         same documents.
+   */
+  public long getSeed ()
+  {
+    return m_nSeed;
+  }
+
+  /**
+   * @param nSeed
+   *        The seed for all random values.
+   * @return this for chaining
+   */
+  @NonNull
+  public XMLPermSettings setSeed (final long nSeed)
+  {
+    m_nSeed = nSeed;
+    return this;
+  }
+
+  /**
+   * @return <code>true</code> to create the cartesian product of the variants of all declarations
+   *         (each document contains one variant of every declaration), <code>false</code> to create
+   *         one document per variant (each document contains exactly one mutation).
+   */
+  public boolean isCombine ()
+  {
+    return m_bCombine;
+  }
+
+  /**
+   * @param bCombine
+   *        <code>true</code> to enable combine mode.
+   * @return this for chaining
+   */
+  @NonNull
+  public XMLPermSettings setCombine (final boolean bCombine)
+  {
+    m_bCombine = bCombine;
+    return this;
+  }
+
+  /**
+   * @return The maximum number of documents in combine mode. A larger product is reported as an
+   *         error during the analysis.
+   */
+  @Nonnegative
+  public long getMaxCombinations ()
+  {
+    return m_nMaxCombinations;
+  }
+
+  /**
+   * @param nMaxCombinations
+   *        The maximum number of documents in combine mode. Must be &gt; 0.
+   * @return this for chaining
+   */
+  @NonNull
+  public XMLPermSettings setMaxCombinations (@Nonnegative final long nMaxCombinations)
+  {
+    ValueEnforcer.isGT0 (nMaxCombinations, "MaxCombinations");
+    m_nMaxCombinations = nMaxCombinations;
+    return this;
+  }
+
+  /**
+   * @return The registry used to look up mutators by name. Never <code>null</code>.
+   */
+  @NonNull
+  public MutatorRegistry getMutatorRegistry ()
+  {
+    return m_aMutatorRegistry;
+  }
+
+  /**
+   * @param aMutatorRegistry
+   *        The registry used to look up mutators by name. May not be <code>null</code>.
+   * @return this for chaining
+   */
+  @NonNull
+  public XMLPermSettings setMutatorRegistry (@NonNull final MutatorRegistry aMutatorRegistry)
+  {
+    ValueEnforcer.notNull (aMutatorRegistry, "MutatorRegistry");
+    m_aMutatorRegistry = aMutatorRegistry;
+    return this;
+  }
+
+  /**
+   * @return A copy of these settings. Never <code>null</code>.
+   */
+  @NonNull
+  public XMLPermSettings getClone ()
+  {
+    return new XMLPermSettings ().setSeed (m_nSeed)
+                                 .setCombine (m_bCombine)
+                                 .setMaxCombinations (m_nMaxCombinations)
+                                 .setMutatorRegistry (m_aMutatorRegistry);
+  }
+
+  @Override
+  public String toString ()
+  {
+    return new ToStringGenerator (null).append ("Seed", m_nSeed)
+                                       .append ("Combine", m_bCombine)
+                                       .append ("MaxCombinations", m_nMaxCombinations)
+                                       .getToString ();
+  }
+}

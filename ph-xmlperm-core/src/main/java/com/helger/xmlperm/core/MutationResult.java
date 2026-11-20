@@ -1,0 +1,163 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.core;
+
+import java.io.IOException;
+import java.io.OutputStream;
+
+import org.jspecify.annotations.NonNull;
+import org.w3c.dom.Document;
+
+import com.helger.annotation.Nonempty;
+import com.helger.annotation.Nonnegative;
+import com.helger.annotation.concurrent.Immutable;
+import com.helger.annotation.style.ReturnsMutableCopy;
+import com.helger.base.tostring.ToStringGenerator;
+import com.helger.collection.commons.ICommonsList;
+
+/**
+ * A single generated document. In single mode it contains exactly one applied mutation, in combine
+ * mode one per declaration.
+ * <p>
+ * The document is owned by the result and not shared with any other result, so a consumer may keep
+ * or modify it.
+ *
+ * @author Philip Helger
+ */
+@Immutable
+public final class MutationResult
+{
+  /**
+   * A mutation that was applied to create the result document.
+   *
+   * @param declaration
+   *        The declaration. Never <code>null</code>.
+   * @param variantIndex
+   *        The 1-based index of the variant within all variants of the declaration (counted over
+   *        all targets).
+   * @param variantName
+   *        The name of the variant. Never <code>null</code>.
+   * @author Philip Helger
+   */
+  public record AppliedMutation (@NonNull MutationDeclaration declaration,
+                                 @Nonnegative int variantIndex,
+                                 @NonNull @Nonempty String variantName)
+  {}
+
+  private final int m_nIndex;
+  private final boolean m_bCombined;
+  private final ICommonsList <AppliedMutation> m_aAppliedMutations;
+  private final Document m_aDoc;
+
+  MutationResult (@Nonnegative final int nIndex,
+                  final boolean bCombined,
+                  @NonNull final ICommonsList <AppliedMutation> aAppliedMutations,
+                  @NonNull final Document aDoc)
+  {
+    m_nIndex = nIndex;
+    m_bCombined = bCombined;
+    m_aAppliedMutations = aAppliedMutations;
+    m_aDoc = aDoc;
+  }
+
+  /**
+   * @return The 1-based index of this result within all results of the same input document.
+   */
+  @Nonnegative
+  public int getIndex ()
+  {
+    return m_nIndex;
+  }
+
+  /**
+   * @return <code>true</code> if this result was created in combine mode.
+   */
+  public boolean isCombined ()
+  {
+    return m_bCombined;
+  }
+
+  /**
+   * @return The applied mutations, in declaration order. Exactly one in single mode. Never
+   *         <code>null</code>.
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsList <AppliedMutation> getAllAppliedMutations ()
+  {
+    return m_aAppliedMutations.getClone ();
+  }
+
+  /**
+   * @return The generated document. Never <code>null</code>.
+   */
+  @NonNull
+  public Document getDocument ()
+  {
+    return m_aDoc;
+  }
+
+  /**
+   * Get the suggested file name of this result. In single mode it is
+   * <code>&lt;base&gt;-&lt;declaration&gt;-&lt;variant&gt;.xml</code>, in combine mode
+   * <code>&lt;base&gt;-c&lt;index&gt;.xml</code>, with 1-based numbers.
+   *
+   * @param sBaseName
+   *        The base name, usually the input file name without extension. May neither be
+   *        <code>null</code> nor empty.
+   * @return The file name. Never <code>null</code>.
+   */
+  @NonNull
+  @Nonempty
+  public String getSuggestedFilename (@NonNull @Nonempty final String sBaseName)
+  {
+    if (m_bCombined)
+      return sBaseName + "-c" + m_nIndex + ".xml";
+    final AppliedMutation aApplied = m_aAppliedMutations.getFirstOrNull ();
+    return sBaseName + "-" + aApplied.declaration ().getIndex () + "-" + aApplied.variantIndex () + ".xml";
+  }
+
+  /**
+   * Serialise the document to a stream with {@link XMLPermSerializer}. The stream is not closed.
+   *
+   * @param aOS
+   *        The stream to write to. May not be <code>null</code>.
+   * @throws IOException
+   *         in case of a write error
+   */
+  public void writeTo (@NonNull final OutputStream aOS) throws IOException
+  {
+    XMLPermSerializer.write (m_aDoc, aOS);
+  }
+
+  /**
+   * @return The document serialised with {@link XMLPermSerializer}. Never <code>null</code>.
+   */
+  public byte @NonNull [] getAsBytes ()
+  {
+    return XMLPermSerializer.getAsBytes (m_aDoc);
+  }
+
+  @Override
+  public String toString ()
+  {
+    return new ToStringGenerator (null).append ("Index", m_nIndex)
+                                       .append ("Combined", m_bCombined)
+                                       .append ("AppliedMutations", m_aAppliedMutations)
+                                       .getToString ();
+  }
+}

@@ -1,0 +1,163 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.core.mutator;
+
+import static com.helger.xmlperm.core.XMLPermTestHelper.assertResults;
+import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import com.helger.collection.commons.ICommonsList;
+import com.helger.xmlperm.core.XMLPermSettings;
+import com.helger.xmlperm.core.XMLPermTestHelper;
+
+/**
+ * Test class for the character data mutators.
+ *
+ * @author Philip Helger
+ */
+public final class CharacterDataMutatorsTest
+{
+  @Test
+  public void testValues ()
+  {
+    assertResults ("<r><?xmute mutator=\"values\" values=\"A, B ,C\"?><a>x</a></r>",
+                   "<r><a>A</a></r>",
+                   "<r><a>B</a></r>",
+                   "<r><a>C</a></r>");
+    assertResults ("<r><?xmute mutator=\"values\" values=\"A|B,C\" separator=\"|\"?><a>x</a></r>",
+                   "<r><a>A</a></r>",
+                   "<r><a>B,C</a></r>");
+    assertResults ("<r><?xmute mutator=\"values\" values=\" A,B\" trim=\"false\"?><a>x</a></r>",
+                   "<r><a> A</a></r>",
+                   "<r><a>B</a></r>");
+    // Repeated key
+    assertResults ("<r><?xmute mutator=\"values\" values=\"A\" values=\"B\"?><a/></r>",
+                   "<r><a>A</a></r>",
+                   "<r><a>B</a></r>");
+    // Alias and attribute target
+    assertResults ("<r><?xmute mutator=\"code\" attribute=\"c\" values=\"1,2\"?><a c=\"0\"/></r>",
+                   "<r><a c=\"1\"/></r>",
+                   "<r><a c=\"2\"/></r>");
+    // Special characters are escaped
+    assertResults ("<r><?xmute mutator=\"text\" values=\"<&>\"?><a>x</a></r>", "<r><a>&lt;&amp;&gt;</a></r>");
+    // A CDATA content stays CDATA
+    assertResults ("<r><?xmute mutator=\"values\" values=\"A\"?><a><![CDATA[x]]></a></r>",
+                   "<r><a><![CDATA[A]]></a></r>");
+    // Comments inside the element are kept, the text goes to the position of the first text node
+    assertResults ("<r><?xmute mutator=\"values\" values=\"Z\"?><a>x<!--c-->y</a></r>", "<r><a>Z<!--c--></a></r>");
+    // Comment target
+    assertResults ("<r><?xmute mutator=\"values\" values=\"new\" node=\"comment\"?><!--old--></r>",
+                   "<r><!--new--></r>");
+    // Text node target in mixed content
+    assertResults ("<r><p>A<?xmute mutator=\"values\" values=\"Z\" node=\"text\"?>B<b/>C</p></r>",
+                   "<r><p>AZ<b/>C</p></r>");
+
+    assertSingleError ("<r><?xmute mutator=\"values\" values=\"A\"?><a><b/></a></r>", "has child elements");
+    assertSingleError ("<r><?xmute mutator=\"values\" values=\"a--b\" node=\"comment\"?><!--x--></r>",
+                       "may not contain '--'");
+    assertSingleError ("<r><?xmute mutator=\"values\"?><a/></r>", "requires the key 'values'");
+    assertSingleError ("<r><?xmute mutator=\"values\" values=\",\"?><a/></r>", "contains no value");
+  }
+
+  @Test
+  public void testWhitespace ()
+  {
+    assertResults ("<r><?xmute mutator=\"whitespace\"?><a>x</a></r>",
+                   "<r><a> \t\n \tx</a></r>",
+                   "<r><a>x \t\n \t</a></r>",
+                   "<r><a> \t\n \t</a></r>");
+    assertResults ("<r><?xmute mutator=\"whitespace\" position=\"suffix\" list=\"tab\" length=\"2\" attribute=\"c\"?><a c=\"v\"/></r>",
+                   "<r><a c=\"v&#9;&#9;\"/></r>");
+    assertResults ("<r><?xmute mutator=\"whitespace\" position=\"replace, prefix\" list=\"space\" length=\"1\"?><a>x</a></r>",
+                   "<r><a> </a></r>",
+                   "<r><a> x</a></r>");
+    assertSingleError ("<r><?xmute mutator=\"whitespace\" position=\"middle\"?><a>x</a></r>", "Invalid value 'middle'");
+    assertSingleError ("<r><?xmute mutator=\"whitespace\" length=\"0\"?><a>x</a></r>", "An integer >= 1 is required");
+  }
+
+  @Test
+  public void testLength ()
+  {
+    ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"length\" lengths=\"0,3\"?><a>x</a></r>");
+    assertEquals (2, aResults.size ());
+    assertEquals ("<r><a/></r>", aResults.get (0));
+    assertTrue (aResults.get (1), aResults.get (1).matches ("<r><a>[A-Za-z0-9]{3}</a></r>"));
+
+    aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"length\" min-length=\"2\" max-length=\"4\" charset=\"numeric\"?><a>x</a></r>");
+    assertEquals (4, aResults.size ());
+    assertTrue (aResults.get (0), aResults.get (0).matches ("<r><a>[0-9]{1}</a></r>"));
+    assertTrue (aResults.get (1), aResults.get (1).matches ("<r><a>[0-9]{2}</a></r>"));
+    assertTrue (aResults.get (2), aResults.get (2).matches ("<r><a>[0-9]{4}</a></r>"));
+    assertTrue (aResults.get (3), aResults.get (3).matches ("<r><a>[0-9]{5}</a></r>"));
+
+    // Minimum 0 creates no -1, duplicates are removed
+    aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"length\" min-length=\"0\" lengths=\"0\" charset=\"alpha\" attribute=\"c\"?><a c=\"v\"/></r>");
+    assertEquals (1, aResults.size ());
+    assertEquals ("<r><a c=\"\"/></r>", aResults.get (0));
+
+    // Reproducible with the same seed, different with another seed
+    final String sXML = "<r><?xmute mutator=\"length\" lengths=\"20\"?><a>x</a></r>";
+    assertEquals (XMLPermTestHelper.generate (sXML), XMLPermTestHelper.generate (sXML));
+    assertNotEquals (XMLPermTestHelper.generate (sXML),
+                     XMLPermTestHelper.generate (sXML, new XMLPermSettings ().setSeed (4711)));
+
+    assertSingleError ("<r><?xmute mutator=\"length\"?><a>x</a></r>", "At least one of the keys");
+    assertSingleError ("<r><?xmute mutator=\"length\" min-length=\"5\" max-length=\"4\"?><a>x</a></r>",
+                       "is larger than");
+  }
+
+  @Test
+  public void testCase ()
+  {
+    assertResults ("<r><?xmute mutator=\"case\"?><a>Hello</a></r>", "<r><a>HELLO</a></r>", "<r><a>hello</a></r>");
+    assertResults ("<r><?xmute mutator=\"case\" mode=\"lower\" attribute=\"c\"?><a c=\"AbC\"/></r>",
+                   "<r><a c=\"abc\"/></r>");
+  }
+
+  @Test
+  public void testChars ()
+  {
+    assertResults ("<r><?xmute mutator=\"chars\" set=\"amp,lt\"?><a>x</a></r>",
+                   "<r><a>x&amp;</a></r>",
+                   "<r><a>x&lt;</a></r>");
+    assertResults ("<r><?xmute mutator=\"chars\" set=\"quot\" position=\"prefix,replace\" attribute=\"c\"?><a c=\"v\"/></r>",
+                   "<r><a c=\"&quot;v\"/></r>",
+                   "<r><a c=\"&quot;\"/></r>");
+    assertResults ("<r><?xmute mutator=\"chars\" set=\"latin1,combining\"?><a>x</a></r>",
+                   "<r><a>xäöüß</a></r>",
+                   "<r><a>xé</a></r>");
+    // The default creates one variant per set
+    assertEquals (CharsMutator.getAllSetNames ().size (),
+                  XMLPermTestHelper.generate ("<r><?xmute mutator=\"chars\"?><a>x</a></r>").size ());
+    assertSingleError ("<r><?xmute mutator=\"chars\" set=\"klingon\"?><a>x</a></r>", "Invalid value 'klingon'");
+  }
+
+  @Test
+  public void testCharsOutsideBMP ()
+  {
+    final ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"chars\" set=\"emoji\"?><a>x</a></r>");
+    assertEquals (1, aResults.size ());
+    // Either written directly or as character reference - both are the same character
+    assertTrue (aResults.get (0),
+                aResults.get (0).equals ("<r><a>x😀</a></r>") ||
+                                  aResults.get (0).equals ("<r><a>x&#128512;</a></r>"));
+  }
+}

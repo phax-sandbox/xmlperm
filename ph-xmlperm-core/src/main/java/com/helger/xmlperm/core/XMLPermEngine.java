@@ -1,0 +1,524 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.core;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Random;
+
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
+
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.w3c.dom.Document;
+import org.w3c.dom.Node;
+import org.w3c.dom.ProcessingInstruction;
+
+import com.helger.annotation.Nonnegative;
+import com.helger.annotation.concurrent.ThreadSafe;
+import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.functional.IThrowingConsumer;
+import com.helger.base.io.nonblocking.NonBlockingByteArrayInputStream;
+import com.helger.base.location.SimpleLocation;
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.ICommonsList;
+import com.helger.diagnostics.error.SingleError;
+import com.helger.diagnostics.error.list.ErrorList;
+import com.helger.xml.namespace.MapBasedNamespaceContext;
+import com.helger.xml.sax.InputSourceFactory;
+import com.helger.xmlperm.api.EMutationTargetType;
+import com.helger.xmlperm.api.IMutationVariant;
+import com.helger.xmlperm.api.IMutatorSPI;
+import com.helger.xmlperm.api.MutationParameters;
+import com.helger.xmlperm.api.MutatorParam;
+
+/**
+ * The XMLPerm engine. It works in two steps:
+ * <ol>
+ * <li>{@link #analyze(byte[], String)} parses a document, finds all mutation declarations,
+ * resolves their targets and lets the mutators create the variants. All problems are collected in
+ * the error list of the returned {@link XMLPermAnalysis}.</li>
+ * <li>{@link #generate(XMLPermAnalysis, IThrowingConsumer)} creates the mutated documents one by
+ * one and passes them to a consumer, which may write them to disk, validate them or keep them in
+ * memory.</li>
+ * </ol>
+ * The input is parsed only once. Each generated document is a deep copy of the analysed document
+ * (from which the declarations were removed) with the mutations applied, so no re-parsing or
+ * re-serialising is needed between documents.
+ *
+ * @author Philip Helger
+ */
+@ThreadSafe
+public final class XMLPermEngine
+{
+  /**
+   * A single variant of a declaration, with its 1-based index over all targets of the declaration.
+   */
+  private record DeclarationVariant (MutationDeclaration.@NonNull Target target,
+                                     @Nonnegative int variantIndex,
+                                     @NonNull IMutationVariant variant)
+  {}
+
+  private final XMLPermSettings m_aSettings;
+
+  /**
+   * Create an engine with default settings.
+   */
+  public XMLPermEngine ()
+  {
+    this (new XMLPermSettings ());
+  }
+
+  /**
+   * Create an engine with the passed settings.
+   *
+   * @param aSettings
+   *        The settings to use. May not be <code>null</code>. They are copied, so later changes have
+   *        no effect.
+   */
+  public XMLPermEngine (@NonNull final XMLPermSettings aSettings)
+  {
+    ValueEnforcer.notNull (aSettings, "Settings");
+    m_aSettings = aSettings.getClone ();
+  }
+
+  /**
+   * @return A copy of the settings of this engine. Never <code>null</code>.
+   */
+  @NonNull
+  public XMLPermSettings getSettings ()
+  {
+    return m_aSettings.getClone ();
+  }
+
+  private static void _collectDeclarationPIsRecursive (@NonNull final Node aParent,
+                                                       @NonNull final ICommonsList <ProcessingInstruction> aTarget)
+  {
+    for (Node aChild = aParent.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
+    {
+      if (XMLPermDOMHelper.isDeclarationPI (aChild))
+        aTarget.add ((ProcessingInstruction) aChild);
+      else
+        if (aChild.getNodeType () == Node.ELEMENT_NODE)
+          _collectDeclarationPIsRecursive (aChild, aTarget);
+    }
+  }
+
+  private static int _countNewlines (@NonNull final String s)
+  {
+    int ret = 0;
+    for (int i = 0; i < s.length (); ++i)
+      if (s.charAt (i) == '\n')
+        ret++;
+    return ret;
+  }
+
+  /**
+   * The DOM has no line numbers, so a second, streaming pass determines the start line of each
+   * declaration. Both passes see the processing instructions in document order.
+   */
+  @NonNull
+  private static ICommonsList <Integer> _readDeclarationLines (final byte @NonNull [] aXML)
+  {
+    final ICommonsList <Integer> ret = new CommonsArrayList <> ();
+    final XMLInputFactory aFactory = XMLInputFactory.newDefaultFactory ();
+    aFactory.setProperty (XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+    aFactory.setProperty (XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+    try
+    {
+      final XMLStreamReader aReader = aFactory.createXMLStreamReader (new NonBlockingByteArrayInputStream (aXML));
+      try
+      {
+        while (aReader.hasNext ())
+          if (aReader.next () == XMLStreamConstants.PROCESSING_INSTRUCTION &&
+              CXMLPerm.isDeclarationPITarget (aReader.getPITarget ()))
+          {
+            // The location is the end of the processing instruction
+            final String sData = aReader.getPIData ();
+            final int nEndLine = aReader.getLocation ().getLineNumber ();
+            ret.add (Integer.valueOf (nEndLine < 0 ? -1 : nEndLine - _countNewlines (sData == null ? "" : sData)));
+          }
+      }
+      finally
+      {
+        aReader.close ();
+      }
+    }
+    catch (final XMLStreamException ex)
+    {
+      // Ignore - the DOM parser already accepted the document; lines stay unknown
+    }
+    return ret;
+  }
+
+  private static void _validateKeys (@NonNull final MutationParameters aParams,
+                                     @NonNull final IMutatorSPI aMutator,
+                                     @NonNull final MutationContext aCtx)
+  {
+    // Common keys that may occur only once
+    for (final String sKey : new String [] { CXMLPerm.KEY_MUTATOR,
+                                             CXMLPerm.KEY_ID,
+                                             CXMLPerm.KEY_DESCRIPTION,
+                                             CXMLPerm.KEY_TAGS,
+                                             CXMLPerm.KEY_XPATH,
+                                             CXMLPerm.KEY_NODE,
+                                             CXMLPerm.KEY_SCHEMA_VALID,
+                                             CXMLPerm.KEY_SCHEMA_INVALID,
+                                             CXMLPerm.KEY_SCHEMATRON_VALID,
+                                             CXMLPerm.KEY_SCHEMATRON_INVALID })
+      if (aParams.getCount (sKey) > 1)
+        aCtx.error ("The key '" + sKey + "' may only be used once");
+
+    // Expectation flags
+    for (final String sKey : new String [] { CXMLPerm.KEY_SCHEMA_VALID, CXMLPerm.KEY_SCHEMA_INVALID })
+      if (aParams.getAll (sKey).isNotEmpty ())
+        aCtx.error ("The key '" + sKey + "' is a flag and may not have a value");
+    if (aParams.has (CXMLPerm.KEY_SCHEMA_VALID) && aParams.has (CXMLPerm.KEY_SCHEMA_INVALID))
+      aCtx.error ("The keys '" + CXMLPerm.KEY_SCHEMA_VALID + "' and '" + CXMLPerm.KEY_SCHEMA_INVALID +
+                  "' cannot be combined");
+
+    // Keys with a value
+    for (final String sKey : new String [] { CXMLPerm.KEY_XPATH, CXMLPerm.KEY_NODE, CXMLPerm.KEY_ATTRIBUTE })
+      if (aParams.has (sKey) && aParams.getAll (sKey).size () != aParams.getCount (sKey))
+        aCtx.error ("The key '" + sKey + "' requires a value");
+
+    // Mutator specific keys
+    final ICommonsList <MutatorParam> aMutatorParams = aMutator.getAllParams ();
+    for (final String sKey : aParams.getAllKeys ())
+      if (!CXMLPerm.isCommonKey (sKey))
+      {
+        final MutatorParam aParam = aMutatorParams.findFirst (x -> x.name ().equals (sKey));
+        if (aParam == null)
+          aCtx.error ("The key '" + sKey + "' is not supported by mutator '" + aMutator.getName () + "'");
+        else
+          if (!aParam.repeatable () && aParams.getCount (sKey) > 1)
+            aCtx.error ("The key '" + sKey + "' may only be used once");
+      }
+    for (final MutatorParam aParam : aMutatorParams)
+      if (aParam.required () && !aParams.has (aParam.name ()))
+        aCtx.error ("The mutator '" + aMutator.getName () + "' requires the key '" + aParam.name () + "'");
+  }
+
+  /**
+   * Process a single declaration: parse it, find the mutator, resolve the targets and create the
+   * variants.
+   */
+  private void _processDeclaration (@NonNull final ProcessingInstruction aPI,
+                                    @NonNull final MutationDeclaration aDecl,
+                                    @NonNull final MutationContext aCtx,
+                                    @NonNull final MutationParameters aParams)
+  {
+    final String sMutatorName = aParams.getFirst (CXMLPerm.KEY_MUTATOR);
+    if (sMutatorName == null || sMutatorName.isEmpty ())
+    {
+      aCtx.error ("The key '" + CXMLPerm.KEY_MUTATOR + "' with the name of the mutator is missing");
+      return;
+    }
+    final IMutatorSPI aMutator = m_aSettings.getMutatorRegistry ().getMutatorOfName (sMutatorName);
+    if (aMutator == null)
+    {
+      aCtx.error ("Unknown mutator '" + sMutatorName + "'");
+      return;
+    }
+    aDecl.setMutator (aMutator);
+
+    _validateKeys (aParams, aMutator, aCtx);
+    if (aDecl.hasErrors ())
+      return;
+
+    final ICommonsList <MutationTarget> aTargets = TargetResolver.resolve (aPI,
+                                                                            aParams,
+                                                                            aCtx.getNamespaceContext (),
+                                                                            aCtx::error);
+    if (aTargets == null)
+      return;
+
+    for (final MutationTarget aTarget : aTargets)
+    {
+      if (!aMutator.getAllSupportedTargetTypes ().contains (aTarget.getType ()))
+      {
+        aCtx.error ("The mutator '" + aMutator.getName () + "' cannot be applied to " + aTarget.getDisplayName ());
+        continue;
+      }
+      if (!aTarget.exists () && !aMutator.isSupportingAbsentAttribute ())
+      {
+        aCtx.error ("The " + aTarget.getDisplayName () + " does not exist");
+        continue;
+      }
+      final ICommonsList <IMutationVariant> aVariants = aMutator.createVariants (aCtx, aTarget);
+      if (aVariants.isEmpty () && !aDecl.hasErrors ())
+        aCtx.warn ("The mutator '" + aMutator.getName () + "' created no variant for " + aTarget.getDisplayName ());
+      aDecl.addTarget (new MutationDeclaration.Target (aTarget, aVariants));
+    }
+  }
+
+  /**
+   * Analyse a document. The bytes are parsed once into a DOM, which is then used to create all
+   * documents.
+   *
+   * @param aXML
+   *        The XML document. May not be <code>null</code>.
+   * @param sResourceID
+   *        An ID of the document used in error locations, e.g. the file name. May be
+   *        <code>null</code>.
+   * @return The analysis. Never <code>null</code>. Check {@link XMLPermAnalysis#hasErrors()}
+   *         before generating.
+   */
+  @NonNull
+  public XMLPermAnalysis analyze (final byte @NonNull [] aXML, @Nullable final String sResourceID)
+  {
+    ValueEnforcer.notNull (aXML, "XML");
+
+    final ErrorList aErrorList = new ErrorList ();
+    final Document aDoc = XMLPermDOMReader.read (InputSourceFactory.create (aXML), aErrorList);
+    final ICommonsList <MutationDeclaration> aDecls = new CommonsArrayList <> ();
+    if (aDoc == null)
+      return new XMLPermAnalysis (sResourceID, null, aDecls, aErrorList);
+
+    final ICommonsList <ProcessingInstruction> aPIs = new CommonsArrayList <> ();
+    _collectDeclarationPIsRecursive (aDoc, aPIs);
+    if (aPIs.isEmpty ())
+      aErrorList.add (SingleError.builderWarn ()
+                                 .errorLocation (new SimpleLocation (sResourceID))
+                                 .errorText ("The document contains no mutation declaration")
+                                 .build ());
+    final ICommonsList <Integer> aLines = _readDeclarationLines (aXML);
+
+    for (int i = 0; i < aPIs.size (); ++i)
+    {
+      final ProcessingInstruction aPI = aPIs.get (i);
+      final int nLine = i < aLines.size () ? aLines.get (i).intValue () : -1;
+      final MutationDeclaration aDecl = new MutationDeclaration (i + 1, aPI.getTarget (), nLine);
+      aDecls.add (aDecl);
+
+      final SimpleLocation aLocation = new SimpleLocation (sResourceID, nLine, -1);
+      final String sPrefix = "Declaration " + aDecl.getIndex () + ": ";
+      final MutationParameters aParams = DeclarationParser.parse (aPI.getData (), sErrorText -> {
+        aDecl.setHasErrors ();
+        aErrorList.add (SingleError.builderError ().errorLocation (aLocation).errorText (sPrefix + sErrorText).build ());
+      });
+      if (aParams == null)
+        continue;
+      aDecl.setParameters (aParams);
+
+      // Each declaration gets its own random generator, so that the values of one declaration do not
+      // depend on the other declarations
+      final Random aRandom = new Random (m_aSettings.getSeed () * 31 + aDecl.getIndex ());
+      final MapBasedNamespaceContext aNSCtx = XMLPermDOMHelper.getInScopeNamespaceContext (aPI);
+      final MutationContext aCtx = new MutationContext (aParams, aNSCtx, aRandom, sErrorText -> {
+        aDecl.setHasErrors ();
+        aErrorList.add (SingleError.builderError ().errorLocation (aLocation).errorText (sPrefix + sErrorText).build ());
+      }, sWarningText -> aErrorList.add (SingleError.builderWarn ()
+                                                    .errorLocation (aLocation)
+                                                    .errorText (sPrefix + sWarningText)
+                                                    .build ()));
+      _processDeclaration (aPI, aDecl, aCtx, aParams);
+    }
+
+    if (m_aSettings.isCombine () && !aErrorList.containsAtLeastOneError ())
+    {
+      long nProduct = 1;
+      for (final MutationDeclaration aDecl : aDecls)
+      {
+        final int nCount = aDecl.getVariantCount ();
+        if (nCount > 0)
+        {
+          nProduct = nProduct > m_aSettings.getMaxCombinations () ? nProduct : nProduct * nCount;
+        }
+      }
+      if (nProduct > m_aSettings.getMaxCombinations ())
+        aErrorList.add (SingleError.builderError ()
+                                   .errorLocation (new SimpleLocation (sResourceID))
+                                   .errorText ("Combine mode would create more than " +
+                                               m_aSettings.getMaxCombinations () +
+                                               " documents")
+                                   .build ());
+    }
+
+    if (!aErrorList.containsAtLeastOneError ())
+    {
+      // Remove the declarations, then remember where the targets are. The variants keep no
+      // references to the document, so they stay valid.
+      XMLPermDOMHelper.removeAllDeclarationPIs (aDoc);
+      for (final MutationDeclaration aDecl : aDecls)
+        for (final MutationDeclaration.Target aTarget : aDecl.targets ())
+          aTarget.setLocator (TargetLocator.create (aTarget.getTarget ()));
+    }
+    return new XMLPermAnalysis (sResourceID, aDoc, aDecls, aErrorList);
+  }
+
+  /**
+   * Analyse a document from a file.
+   *
+   * @param aPath
+   *        The file to read. May not be <code>null</code>. Its file name is used as resource ID.
+   * @return The analysis. Never <code>null</code>.
+   * @throws IOException
+   *         if the file cannot be read
+   * @see #analyze(byte[], String)
+   */
+  @NonNull
+  public XMLPermAnalysis analyze (@NonNull final Path aPath) throws IOException
+  {
+    ValueEnforcer.notNull (aPath, "Path");
+    return analyze (Files.readAllBytes (aPath), aPath.toString ());
+  }
+
+  @NonNull
+  private static ICommonsList <DeclarationVariant> _getAllVariants (@NonNull final MutationDeclaration aDecl)
+  {
+    final ICommonsList <DeclarationVariant> ret = new CommonsArrayList <> ();
+    int nVariantIndex = 0;
+    for (final MutationDeclaration.Target aTarget : aDecl.targets ())
+      for (int i = 0; i < aTarget.getVariantCount (); ++i)
+        ret.add (new DeclarationVariant (aTarget, ++nVariantIndex, aTarget.getVariantAt (i)));
+    return ret;
+  }
+
+  private static <EX extends Exception> long _generateSingle (@NonNull final XMLPermAnalysis aAnalysis,
+                                                              @NonNull final IThrowingConsumer <? super MutationResult, EX> aConsumer) throws EX
+  {
+    final Document aBaseDoc = aAnalysis.getDocument ();
+    int nIndex = 0;
+    for (final MutationDeclaration aDecl : aAnalysis.declarations ())
+      for (final DeclarationVariant aDV : _getAllVariants (aDecl))
+      {
+        final Document aCopy = (Document) aBaseDoc.cloneNode (true);
+        aDV.variant ().apply (aDV.target ().getLocator ().resolve (aCopy));
+        aConsumer.accept (new MutationResult (++nIndex,
+                                              false,
+                                              new CommonsArrayList <> (new MutationResult.AppliedMutation (aDecl,
+                                                                                                           aDV.variantIndex (),
+                                                                                                           aDV.variant ()
+                                                                                                              .getName ())),
+                                              aCopy));
+      }
+    return nIndex;
+  }
+
+  private static <EX extends Exception> long _generateCombined (@NonNull final XMLPermAnalysis aAnalysis,
+                                                                @NonNull final IThrowingConsumer <? super MutationResult, EX> aConsumer) throws EX
+  {
+    final Document aBaseDoc = aAnalysis.getDocument ();
+    final ICommonsList <MutationDeclaration> aDecls = new CommonsArrayList <> ();
+    final ICommonsList <ICommonsList <DeclarationVariant>> aAllVariants = new CommonsArrayList <> ();
+    for (final MutationDeclaration aDecl : aAnalysis.declarations ())
+    {
+      final ICommonsList <DeclarationVariant> aVariants = _getAllVariants (aDecl);
+      // Declarations without variants (only warnings) do not take part
+      if (aVariants.isNotEmpty ())
+      {
+        aDecls.add (aDecl);
+        aAllVariants.add (aVariants);
+      }
+    }
+    if (aDecls.isEmpty ())
+      return 0;
+
+    // Odometer over all variant combinations; the last declaration changes fastest
+    final int nDecls = aDecls.size ();
+    final int [] aPos = new int [nDecls];
+    int nIndex = 0;
+    while (true)
+    {
+      final Document aCopy = (Document) aBaseDoc.cloneNode (true);
+
+      // Resolve all targets before the first mutation changes the structure
+      final ICommonsList <MutationTarget> aTargets = new CommonsArrayList <> (nDecls);
+      for (int i = 0; i < nDecls; ++i)
+        aTargets.add (aAllVariants.get (i).get (aPos[i]).target ().getLocator ().resolve (aCopy));
+
+      final ICommonsList <MutationResult.AppliedMutation> aApplied = new CommonsArrayList <> (nDecls);
+      for (int i = 0; i < nDecls; ++i)
+      {
+        final DeclarationVariant aDV = aAllVariants.get (i).get (aPos[i]);
+        aDV.variant ().apply (aTargets.get (i));
+        aApplied.add (new MutationResult.AppliedMutation (aDecls.get (i), aDV.variantIndex (), aDV.variant ().getName ()));
+      }
+      aConsumer.accept (new MutationResult (++nIndex, true, aApplied, aCopy));
+
+      // Advance
+      int i = nDecls - 1;
+      while (i >= 0)
+      {
+        aPos[i]++;
+        if (aPos[i] < aAllVariants.get (i).size ())
+          break;
+        aPos[i] = 0;
+        i--;
+      }
+      if (i < 0)
+        break;
+    }
+    return nIndex;
+  }
+
+  /**
+   * Generate all documents of an analysis and pass them one by one to a consumer. Only one document
+   * is created at a time, so memory usage does not depend on the number of documents unless the
+   * consumer keeps them.
+   *
+   * @param <EX>
+   *        The exception type the consumer may throw.
+   * @param aAnalysis
+   *        The analysis created by this engine. May not be <code>null</code> and must not contain
+   *        errors.
+   * @param aConsumer
+   *        The consumer of the generated documents. May not be <code>null</code>.
+   * @return The number of generated documents.
+   * @throws EX
+   *         if the consumer throws it. Generation stops in that case.
+   * @throws IllegalArgumentException
+   *         if the analysis contains errors
+   */
+  public <EX extends Exception> long generate (@NonNull final XMLPermAnalysis aAnalysis,
+                                               @NonNull final IThrowingConsumer <? super MutationResult, EX> aConsumer) throws EX
+  {
+    ValueEnforcer.notNull (aAnalysis, "Analysis");
+    ValueEnforcer.notNull (aConsumer, "Consumer");
+    ValueEnforcer.isFalse (aAnalysis.hasErrors (), "The analysis contains errors");
+
+    return m_aSettings.isCombine () ? _generateCombined (aAnalysis, aConsumer) : _generateSingle (aAnalysis, aConsumer);
+  }
+
+  /**
+   * Analyse a document and generate all mutated documents into a list. This is a convenience
+   * method for small inputs and tests.
+   *
+   * @param aXML
+   *        The XML document. May not be <code>null</code>.
+   * @param sResourceID
+   *        The resource ID for error locations. May be <code>null</code>.
+   * @return The generated documents. Never <code>null</code>.
+   * @throws IllegalArgumentException
+   *         if the analysis contains errors
+   */
+  @NonNull
+  public ICommonsList <MutationResult> generateAll (final byte @NonNull [] aXML, @Nullable final String sResourceID)
+  {
+    final XMLPermAnalysis aAnalysis = analyze (aXML, sResourceID);
+    if (aAnalysis.hasErrors ())
+      throw new IllegalArgumentException ("The analysis of '" + sResourceID + "' failed: " + aAnalysis.getErrorList ());
+    final ICommonsList <MutationResult> ret = new CommonsArrayList <> ();
+    generate (aAnalysis, ret::add);
+    return ret;
+  }
+}
