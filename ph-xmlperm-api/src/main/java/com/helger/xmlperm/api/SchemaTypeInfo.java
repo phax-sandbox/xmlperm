@@ -55,6 +55,15 @@ import com.helger.collection.commons.ICommonsList;
  *        The pattern facets (XSD regular expressions): one entry per restriction step, nearest
  *        first. A value must match every entry, and within an entry one of its alternatives. Empty
  *        if not restricted. Never <code>null</code>.
+ * @param variety
+ *        <code>atomic</code>, <code>list</code> or <code>union</code>. For a list,
+ *        {@link #builtinType()} is the one of the item type, and the length facets count items.
+ * @param length
+ *        The length facet, <code>null</code> if not set.
+ * @param minLength
+ *        The minLength facet, <code>null</code> if not set.
+ * @param maxLength
+ *        The maxLength facet, <code>null</code> if not set.
  * @author Philip Helger
  */
 public record SchemaTypeInfo (@NonNull @Nonempty String builtinType,
@@ -67,5 +76,20 @@ public record SchemaTypeInfo (@NonNull @Nonempty String builtinType,
                               @Nullable Integer fractionDigits,
                               @NonNull ICommonsList <String> enumeration,
                               @Nullable String explicitTimezone,
-                              @NonNull ICommonsList <ICommonsList <String>> patterns)
-{}
+                              @NonNull ICommonsList <ICommonsList <String>> patterns,
+                              @NonNull @Nonempty String variety,
+                              @Nullable Integer length,
+                              @Nullable Integer minLength,
+                              @Nullable Integer maxLength)
+{
+  /** The variety of an atomic type */
+  public static final String VARIETY_ATOMIC = "atomic";
+
+  /**
+   * @return <code>true</code> if the variety is atomic.
+   */
+  public boolean isAtomic ()
+  {
+    return VARIETY_ATOMIC.equals (variety);
+  }
+}

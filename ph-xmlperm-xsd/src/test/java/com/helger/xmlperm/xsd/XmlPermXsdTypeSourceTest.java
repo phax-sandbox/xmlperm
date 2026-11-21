@@ -434,6 +434,45 @@ public final class XmlPermXsdTypeSourceTest
   }
 
   @Test
+  public void testLengthFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence>" +
+                           "<xs:element name='s'><xs:simpleType><xs:restriction base='xs:string'>" +
+                           "<xs:minLength value='2'/><xs:maxLength value='5'/></xs:restriction></xs:simpleType></xs:element>" +
+                           "<xs:element name='t'><xs:simpleType><xs:restriction base='xs:token'>" +
+                           "<xs:length value='3'/></xs:restriction></xs:simpleType></xs:element>" +
+                           "<xs:element name='l'><xs:simpleType><xs:restriction><xs:simpleType><xs:list itemType='xs:string'/></xs:simpleType>" +
+                           "<xs:length value='2'/></xs:restriction></xs:simpleType></xs:element>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XmlPermXsdValidator aValidator = new XmlPermXsdValidator (aSchema);
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aSchema)));
+    final XmlPermAnalysis aAnalysis = aEngine.analyze (("<r><?xmute mutator=\"length\"?><s>abc</s>" +
+                                                        "<?xmute mutator=\"length\"?><t>abc</t><l>a b</l></r>").getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    // s: 1 (invalid), 2, 5, 6 (invalid); t: 2 (invalid), 3, 4 (invalid)
+    assertEquals (4, aAnalysis.getAllDeclarations ().get (0).getVariantCount ());
+    assertEquals (3, aAnalysis.getAllDeclarations ().get (1).getVariantCount ());
+    final ICommonsList <String> aDerived = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (x.getAllAppliedMutations ().toString () + ": " + aCheck, aCheck.isExpectationMet ());
+      if (x.isSchemaExpectationDerived ())
+        aDerived.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName ());
+    });
+    assertEquals (new CommonsArrayList <> ("length 1", "length 6", "length 2", "length 4"), aDerived);
+
+    // The length of a list counts items: not used
+    assertTrue (aEngine.analyze ("<r><s>ab</s><t>abc</t><?xmute mutator=\"length\"?><l>a b</l></r>".getBytes (StandardCharsets.UTF_8),
+                                 "test.xml")
+                       .hasErrors ());
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),

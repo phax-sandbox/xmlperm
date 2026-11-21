@@ -194,7 +194,11 @@ public final class NumberMutatorTest
                                                                                                                                              Integer.valueOf (0),
                                                                                                                                              new CommonsArrayList <> (),
                                                                                                                                              null,
-                                                                                                                                             new CommonsArrayList <> ())
+                                                                                                                                             new CommonsArrayList <> (),
+                                                                                                                                             SchemaTypeInfo.VARIETY_ATOMIC,
+                                                                                                                                             null,
+                                                                                                                                             null,
+                                                                                                                                             null)
                                                                                                                        : null);
     // A text node target uses the type of its parent element
     assertEquals (new CommonsArrayList <> ("<r><b/><a>1</a></r>",

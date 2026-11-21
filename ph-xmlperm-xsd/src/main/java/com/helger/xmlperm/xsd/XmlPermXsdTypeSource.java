@@ -146,7 +146,11 @@ public final class XmlPermXsdTypeSource implements ISchemaTypeSource
                                aFacets.fractionDigits (),
                                new CommonsArrayList <> (aType.getEnumeration ()),
                                aFacets.explicitTimezone ().isEmpty () ? null : aFacets.explicitTimezone (),
-                               aFacets.patterns ());
+                               aFacets.patterns (),
+                               aType.getVariety ().getID (),
+                               aFacets.length (),
+                               aFacets.minLength (),
+                               aFacets.maxLength ());
   }
 
   /**

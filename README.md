@@ -143,7 +143,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `empty` | all | `remove-attributes` | All children of an element are removed (optionally its attributes too); other targets get empty content |
 | `values` (`code`, `text`) | character content | `values` (required), `separator` (default `,`), `trim` (default `true`) | One per value |
 | `whitespace` | character content | `position` (`prefix`, `suffix`, `replace`, `mix` = all, default), `list` (`space`, `tab`, `newline`; default all), `length` (default 5) | One per position |
-| `length` | character content | `lengths`, `min-length`, `max-length`, `charset` (`alpha`, `alnum` default, `numeric`) | Random text of each length, plus min-1, min, max, max+1 |
+| `length` | character content | `lengths`, `min-length`, `max-length` (default: the length facets of an atomic string schema type), `charset` (`alpha`, `alnum` default, `numeric`) | Random text of each length, plus min-1, min, max, max+1 |
 | `number` | character content | `mode` (`boundary`, `precision`, `lexical`, `invalid`, `relative`; default all applicable), `type` (`decimal` default, `integer`, `double`), `min-inclusive`, `max-inclusive`, `min-exclusive`, `max-exclusive`, `total-digits`, `fraction-digits` | See below |
 | `regex` | character content | `expression` (required, repeatable): `/pattern/replacement/flags` | One per expression that matches (see below) |
 | `pattern` (in `ph-xmlperm-xsd`) | character content | `pattern` (repeatable, alternatives; default: the pattern facets of the schema type), `mode` (`match`, `violate`; default both) | Values matching and violating XSD patterns (see below) |

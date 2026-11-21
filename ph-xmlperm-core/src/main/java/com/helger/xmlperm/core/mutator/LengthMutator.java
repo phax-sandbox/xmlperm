@@ -31,12 +31,15 @@ import com.helger.collection.commons.ICommonsSet;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.MutatorParam;
+import com.helger.xmlperm.api.SchemaTypeInfo;
 
 /**
  * Mutator <code>length</code>: replaces the character content with random text of certain
  * lengths. The lengths are taken from <code>lengths</code>, plus the boundary values around
  * <code>min-length</code> (min - 1 and min) and <code>max-length</code> (max and max + 1). Duplicate
- * lengths create only one variant. The random text is reproducible via the seed.
+ * lengths create only one variant. The random text is reproducible via the seed. Without any of
+ * these keys, the length facets of the schema type of the target are used (atomic string types
+ * only).
  *
  * @author Philip Helger
  */
@@ -57,6 +60,19 @@ public final class LengthMutator extends AbstractCharacterDataMutator
 
   private static final String CHARS_ALPHA = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
   private static final String CHARS_NUMERIC = "0123456789";
+
+  /** Built-in types whose length facets count characters */
+  private static final ICommonsSet <String> STRING_TYPES = new CommonsHashSet <> ("string",
+                                                                                 "normalizedString",
+                                                                                 "token",
+                                                                                 "language",
+                                                                                 "NMTOKEN",
+                                                                                 "Name",
+                                                                                 "NCName",
+                                                                                 "ID",
+                                                                                 "IDREF",
+                                                                                 "ENTITY",
+                                                                                 "anyURI");
 
   /**
    * Constructor
@@ -92,10 +108,39 @@ public final class LengthMutator extends AbstractCharacterDataMutator
                                                   @NonNull final String sCurrentValue)
   {
     final ICommonsList <Integer> aExplicit = getIntegers (aCtx, PARAM_LENGTHS, 0);
-    final boolean bHasMin = aCtx.getParameters ().has (PARAM_MIN_LENGTH);
-    final boolean bHasMax = aCtx.getParameters ().has (PARAM_MAX_LENGTH);
-    final Integer aMin = getInteger (aCtx, PARAM_MIN_LENGTH, 0, 0);
-    final Integer aMax = getInteger (aCtx, PARAM_MAX_LENGTH, 0, 0);
+    boolean bHasMin = aCtx.getParameters ().has (PARAM_MIN_LENGTH);
+    boolean bHasMax = aCtx.getParameters ().has (PARAM_MAX_LENGTH);
+    Integer aMin = getInteger (aCtx, PARAM_MIN_LENGTH, 0, 0);
+    Integer aMax = getInteger (aCtx, PARAM_MAX_LENGTH, 0, 0);
+    if (aExplicit != null && aExplicit.isEmpty () && !bHasMin && !bHasMax)
+    {
+      // Without parameters the length facets of an atomic string schema type are used; for list types
+      // they count items and for binary types octets, so those are not used
+      final SchemaTypeInfo aSchema = aCtx.getSchemaTypeInfo (aTarget);
+      if (aSchema != null && aSchema.isAtomic () && STRING_TYPES.contains (aSchema.builtinType ()))
+      {
+        if (aSchema.length () != null)
+        {
+          aMin = aSchema.length ();
+          aMax = aSchema.length ();
+          bHasMin = true;
+          bHasMax = true;
+        }
+        else
+        {
+          if (aSchema.minLength () != null)
+          {
+            aMin = aSchema.minLength ();
+            bHasMin = true;
+          }
+          if (aSchema.maxLength () != null)
+          {
+            aMax = aSchema.maxLength ();
+            bHasMax = true;
+          }
+        }
+      }
+    }
     final ICommonsList <String> aCharset = getKeywords (aCtx,
                                                         PARAM_CHARSET,
                                                         new CommonsArrayList <> (CHARSET_ALPHA,
@@ -112,7 +157,7 @@ public final class LengthMutator extends AbstractCharacterDataMutator
     if (aExplicit.isEmpty () && !bHasMin && !bHasMax)
     {
       aCtx.error ("At least one of the keys '" + PARAM_LENGTHS + "', '" + PARAM_MIN_LENGTH + "' and '" +
-                  PARAM_MAX_LENGTH + "' is required");
+                  PARAM_MAX_LENGTH + "', or a string schema type with length facets, is required");
       return null;
     }
     if (bHasMin && bHasMax && aMin.intValue () > aMax.intValue ())
