@@ -136,7 +136,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `boolean` | character content | `mode` (`lexical`, `negated`, `invalid`; default all) | The other spelling of the value (`true`/`1`), the negated value in the same spelling, and invalid values (`TRUE`, `yes`, `on`, `t`, `01`, `2`, empty, ...), which are known to be invalid unless the schema type is not boolean |
 | `enumeration` (`codelist`) | character content | `codes` (default: the enumeration of the schema type), `separator` (default `,`), `mode` (`valid`, `invalid`; default both), `max` (default 10) | Other codes of the code list (up to `max`: the first, the last and random ones), and values derived from a code that are not in the list (other case, one character changed, truncated, extended, empty, a placeholder) - known to be invalid for string based types |
 | `fixed-default` | element, attribute (may be absent) | `fixed`, `default` (default: from the schema) | For a fixed value: the fixed value, another value (known to be invalid) and the value left out; for a default value: the default value and the value left out, so that the default applies |
-| `datetime` | character content | `mode` (`boundary`, `lexical`, `invalid`, `relative`; default all applicable), `type` (`date`, `dateTime`, `time`, `gYear`, `gYearMonth`; default: schema type, else guessed), `min-inclusive`, `max-inclusive`, `min-exclusive`, `max-exclusive` | See below |
+| `datetime` | character content | `mode` (`boundary`, `lexical`, `timezone`, `invalid`, `relative`; default all applicable), `type` (`date`, `dateTime`, `time`, `gYear`, `gYearMonth`; default: schema type, else guessed), `min-inclusive`, `max-inclusive`, `min-exclusive`, `max-exclusive`, `explicit-timezone` (`required`, `prohibited`, `optional`; default: from the schema) | See below |
 | `case` | character content | `mode` (`upper`, `lower`; default both) | One per mode |
 | `chars` | character content | `set` (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`, `zwsp`, `bom`, `rtl`, `combining`, `latin1`, `cjk`, `emoji`; default all), `position` (`prefix`, `suffix` default, `replace`) | One per set and position |
 | `to-cdata` | element, text | - | The text becomes a CDATA section |
@@ -186,7 +186,9 @@ Notes:
   `boundary` - each limit and the next value beyond (inclusive) or inside (exclusive) it, one day,
   second, year or month away, with the timezone form of the limit; `lexical` - the same value
   spelled differently (`Z` and `+00:00`, fractional seconds `.0`/`.000` or trailing zeros, midnight
-  as `T24:00:00` of the previous day); `invalid` - impossible dates (`2023-02-29`), out of range
+  as `T24:00:00` of the previous day); `timezone` - the value without its timezone, or with `Z`,
+  `+01:00`, `-05:00`, `+14:00` and `-14:00` added (with the XSD 1.1 facet `explicitTimezone` the
+  forbidden form is known to be invalid); `invalid` - impossible dates (`2023-02-29`), out of range
   parts, missing leading zeros, other separators and formats, timezones without colon or beyond
   14:00; `relative` - plus/minus one day or second, plus one month or year, end of month, leap day,
   midnight. The type and limits come from the parameters or the schema type; without them the type

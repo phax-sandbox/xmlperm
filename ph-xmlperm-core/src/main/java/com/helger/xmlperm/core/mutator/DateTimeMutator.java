@@ -43,7 +43,9 @@ import com.helger.xmlperm.api.SchemaTypeInfo;
  * Mutator <code>datetime</code>: replaces date and time character content
  * (<code>xs:date</code>, <code>xs:dateTime</code>, <code>xs:time</code>, <code>xs:gYear</code>,
  * <code>xs:gYearMonth</code>) with values around the limits (<code>boundary</code>), other
- * spellings of the same value (<code>lexical</code>), values that are no value of the type
+ * spellings of the same value (<code>lexical</code>), the value with and without a timezone
+ * (<code>timezone</code>; with the XSD 1.1 facet explicitTimezone the forbidden form is known to be
+ * invalid), values that are no value of the type
  * (<code>invalid</code>) and values derived from the current value (<code>relative</code>). The
  * type and limits come from the parameters or the schema type of the target; without either, the
  * type is guessed from the current value and the invalid values are not known to be invalid.
@@ -62,15 +64,25 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
   private static final String PARAM_MAX_INCLUSIVE = "max-inclusive";
   private static final String PARAM_MIN_EXCLUSIVE = "min-exclusive";
   private static final String PARAM_MAX_EXCLUSIVE = "max-exclusive";
+  private static final String PARAM_EXPLICIT_TIMEZONE = "explicit-timezone";
+
+  private static final String TZ_REQUIRED = "required";
+  private static final String TZ_PROHIBITED = "prohibited";
+  private static final String TZ_OPTIONAL = "optional";
 
   private static final String MODE_BOUNDARY = "boundary";
   private static final String MODE_LEXICAL = "lexical";
   private static final String MODE_INVALID = "invalid";
   private static final String MODE_RELATIVE = "relative";
+  private static final String MODE_TIMEZONE = "timezone";
   private static final ICommonsList <String> ALL_MODES = new CommonsArrayList <> (MODE_BOUNDARY,
                                                                                  MODE_LEXICAL,
+                                                                                 MODE_TIMEZONE,
                                                                                  MODE_INVALID,
                                                                                  MODE_RELATIVE);
+
+  /** The timezones added to a value without one: UTC, both directions, and the extremes */
+  private static final String [] ADDED_TIMEZONES = { "Z", "+01:00", "-05:00", "+14:00", "-14:00" };
 
   /** The supported types with their XML Schema names */
   private enum EType
@@ -162,13 +174,15 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
            new CommonsArrayList <> (),
            "Replaces date and time character content with boundary, lexical, invalid and relative values",
            new CommonsArrayList <> (MutatorParam.optionalRepeatable (PARAM_MODE,
-                                                                     "Comma separated variant kinds: boundary, lexical, invalid, relative (default: all applicable)"),
+                                                                     "Comma separated variant kinds: boundary, lexical, timezone, invalid, relative (default: all applicable)"),
                                     MutatorParam.optional (PARAM_TYPE,
                                                            "The type: date, dateTime, time, gYear or gYearMonth (default: from the schema, else guessed from the current value)"),
                                     MutatorParam.optional (PARAM_MIN_INCLUSIVE, "The inclusive lower limit"),
                                     MutatorParam.optional (PARAM_MAX_INCLUSIVE, "The inclusive upper limit"),
                                     MutatorParam.optional (PARAM_MIN_EXCLUSIVE, "The exclusive lower limit"),
-                                    MutatorParam.optional (PARAM_MAX_EXCLUSIVE, "The exclusive upper limit")));
+                                    MutatorParam.optional (PARAM_MAX_EXCLUSIVE, "The exclusive upper limit"),
+                                    MutatorParam.optional (PARAM_EXPLICIT_TIMEZONE,
+                                                           "required, prohibited or optional, like the XSD 1.1 facet explicitTimezone (default: from the schema)")));
   }
 
   @Nullable
@@ -364,6 +378,20 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
     }
   }
 
+  private static void _addTimezone (@NonNull final ICommonsList <NewValue> aValues,
+                                    @NonNull final Value aValue,
+                                    @Nullable final String sExplicitTimezone)
+  {
+    if (aValue.tz ().isEmpty ())
+    {
+      final boolean bProhibited = TZ_PROHIBITED.equals (sExplicitTimezone);
+      for (final String sTZ : ADDED_TIMEZONES)
+        aValues.add (new NewValue ("timezone " + sTZ, _format (aValue.withTZ (sTZ)), bProhibited));
+    }
+    else
+      aValues.add (new NewValue ("without timezone", _format (aValue.withTZ ("")), TZ_REQUIRED.equals (sExplicitTimezone)));
+  }
+
   @NonNull
   private static ICommonsList <String> _getInvalid (@NonNull final EType eType)
   {
@@ -554,7 +582,23 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
     }
 
     final Value aValue = _parse (eType, sCurrentValue);
-    if (aValue == null && (aModes.contains (MODE_LEXICAL) || aModes.contains (MODE_RELATIVE)))
+    // The explicitTimezone facet: parameter, else schema
+    String sExplicitTimezone = null;
+    if (aCtx.getParameters ().has (PARAM_EXPLICIT_TIMEZONE))
+    {
+      sExplicitTimezone = aCtx.getParameters ().getFirst (PARAM_EXPLICIT_TIMEZONE);
+      if (!TZ_REQUIRED.equals (sExplicitTimezone) && !TZ_PROHIBITED.equals (sExplicitTimezone) && !TZ_OPTIONAL.equals (sExplicitTimezone))
+      {
+        aCtx.error ("Invalid value '" + sExplicitTimezone + "' of key '" + PARAM_EXPLICIT_TIMEZONE + "'. Allowed are '" + TZ_REQUIRED +
+                    "', '" + TZ_PROHIBITED + "' and '" + TZ_OPTIONAL + "'");
+        return null;
+      }
+    }
+    else
+      if (aSchema != null)
+        sExplicitTimezone = aSchema.explicitTimezone ();
+
+    if (aValue == null && (aModes.contains (MODE_LEXICAL) || aModes.contains (MODE_RELATIVE) || aModes.contains (MODE_TIMEZONE)))
     {
       aCtx.error ("The current value '" + getDisplayValue (sCurrentValue) + "' of " + aTarget.getDisplayName () +
                   " is not a computable " + eType.getName () + ". Only the modes '" + MODE_BOUNDARY + "' and '" + MODE_INVALID + "' can be used");
@@ -567,6 +611,7 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
       {
         case MODE_BOUNDARY -> _addBoundary (aAll, aLimits);
         case MODE_LEXICAL -> _addLexical (aAll, aValue);
+        case MODE_TIMEZONE -> _addTimezone (aAll, aValue, sExplicitTimezone);
         case MODE_INVALID -> {
           for (final String sInvalid : _getInvalid (eType))
             aAll.add (new NewValue ("invalid '" + sInvalid + "'", sInvalid, bTypeStated));

@@ -93,6 +93,21 @@ public final class DateTimeMutatorTest
   }
 
   @Test
+  public void testTimezone ()
+  {
+    assertEquals (new CommonsArrayList <> ("2024-01-01Z", "2024-01-01+01:00", "2024-01-01-05:00", "2024-01-01+14:00", "2024-01-01-14:00"),
+                  _values ("mode=\"timezone\"", "2024-01-01"));
+    assertEquals (new CommonsArrayList <> ("2024-01-01T12:00:00"), _values ("mode=\"timezone\"", "2024-01-01T12:00:00+02:00"));
+    // explicitTimezone decides what is known invalid
+    assertEquals ("[false, false, false, false, false]", _knownInvalid ("mode=\"timezone\"", "12:00:00").toString ());
+    assertEquals ("[true, true, true, true, true]",
+                  _knownInvalid ("mode=\"timezone\" explicit-timezone=\"prohibited\"", "12:00:00").toString ());
+    assertEquals ("[true]", _knownInvalid ("mode=\"timezone\" explicit-timezone=\"required\"", "12:00:00Z").toString ());
+    assertSingleError ("<r><?xmute mutator=\"datetime\" explicit-timezone=\"never\"?><a>2024-01-01</a></r>",
+                       "Invalid value 'never' of key 'explicit-timezone'");
+  }
+
+  @Test
   public void testRelative ()
   {
     // plus one day, minus one day, plus one month (clamped), plus one year, end of month (= current, skipped), leap day

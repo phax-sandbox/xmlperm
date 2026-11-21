@@ -302,6 +302,37 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testExplicitTimezoneFromSchema ()
+  {
+    // XSD 1.1 facet explicitTimezone
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence>" +
+                           "<xs:element name='req'><xs:simpleType><xs:restriction base='xs:dateTime'>" +
+                           "<xs:explicitTimezone value='required'/></xs:restriction></xs:simpleType></xs:element>" +
+                           "<xs:element name='pro'><xs:simpleType><xs:restriction base='xs:date'>" +
+                           "<xs:explicitTimezone value='prohibited'/></xs:restriction></xs:simpleType></xs:element>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V11,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final XMLPermAnalysis aAnalysis = aEngine.analyze (("<r><?xmute mutator=\"datetime\" mode=\"timezone\"?><req>2024-01-01T12:00:00Z</req>" +
+                                                        "<?xmute mutator=\"datetime\" mode=\"timezone\"?><pro>2024-01-01</pro></r>").getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aDerived = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (x.getAllAppliedMutations ().toString () + ": " + aCheck, aCheck.isExpectationMet ());
+      if (x.isSchemaExpectationDerived ())
+        aDerived.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName ());
+    });
+    // Without the required timezone, and all five added timezones where they are prohibited
+    assertEquals (1 + 5, aDerived.size ());
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),
