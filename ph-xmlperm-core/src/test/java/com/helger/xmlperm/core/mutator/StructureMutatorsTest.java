@@ -198,6 +198,21 @@ public final class StructureMutatorsTest
   }
 
   @Test
+  public void testNesting ()
+  {
+    assertResults ("<r xmlns:p=\"urn:p\"><?xmute mutator=\"nesting\" depths=\"1,3\" name=\"p:n\"?><a/><b/></r>",
+                   "<r xmlns:p=\"urn:p\"><p:n><a/></p:n><b/></r>",
+                   "<r xmlns:p=\"urn:p\"><p:n><p:n><p:n><a/></p:n></p:n></p:n><b/></r>");
+    // The default depths, including 1000 levels
+    final ICommonsList <String> aResults = XmlPermTestHelper.generate ("<r><?xmute mutator=\"nesting\"?><a/></r>");
+    assertEquals (3, aResults.size ());
+    assertEquals (1000, aResults.get (2).split ("<nest>", -1).length - 1);
+    // The maximum depth can be cloned and written
+    assertEquals (1, XmlPermTestHelper.generate ("<r><?xmute mutator=\"nesting\" depths=\"2000\"?><a/></r>").size ());
+    assertSingleError ("<r><?xmute mutator=\"nesting\" depths=\"5000\"?><a/></r>", "larger than the maximum");
+  }
+
+  @Test
   public void testMove ()
   {
     // All positions for the middle element

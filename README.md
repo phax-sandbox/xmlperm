@@ -161,6 +161,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `insert` (`add`) | all | `xml`, `position` (`before`, `after` default, `first-child`, `last-child`), `value` | One per fragment and position; for a missing attribute one per value |
 | `replace` | element, text, CDATA, comment | `xml` (required) | The target replaced by each fragment |
 | `wrap` | element | `name` (required) | The element wrapped in a new element, one per name |
+| `nesting` | element | `depths` (default 10, 100, 1000; at most 2000), `name` (default `nest`) | The element wrapped in that many nested elements, to test depth limits |
 | `unwrap` | element | - | The element replaced by its content. Not for the root element |
 | `alternative` | element | - | The element replaced by the XML fragment in each of its child comments |
 
@@ -487,7 +488,8 @@ v1.0.0 - work in progress
 * The `attribute-order` mutator writes attributes in other orders
 * The `unicode-normalization` mutator for Unicode normalisation forms
 * The `xml-attributes` mutator for the attributes of the XML namespace
-* 38 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
+* The `nesting` mutator for deeply nested documents
+* 39 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)

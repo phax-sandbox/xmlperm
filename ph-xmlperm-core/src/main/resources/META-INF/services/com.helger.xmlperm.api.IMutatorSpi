@@ -16,6 +16,7 @@ com.helger.xmlperm.core.mutator.InsertMutator
 com.helger.xmlperm.core.mutator.LengthMutator
 com.helger.xmlperm.core.mutator.MoveMutator
 com.helger.xmlperm.core.mutator.NamespaceMutator
+com.helger.xmlperm.core.mutator.NestingMutator
 com.helger.xmlperm.core.mutator.NilMutator
 com.helger.xmlperm.core.mutator.NumberMutator
 com.helger.xmlperm.core.mutator.OccurrenceMutator
