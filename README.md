@@ -142,6 +142,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `to-cdata` | element, text | - | The text becomes a CDATA section |
 | `to-text` | element, CDATA | - | CDATA sections become text nodes |
 | `split-cdata` | element, CDATA | `at` (default: middle) | One CDATA section split into two, one per position |
+| `split-text` | element, text | `at` (default: middle), `with` (`comment`, `pi`, `cdata`; default all) | The text split in two parts by an empty comment, a processing instruction `<?split?>` or continued as CDATA section - same character content, same XML Schema verdict |
 | `duplicate` | element, comment | `count` (default 1) | Copies inserted after the target, one per count |
 | `occurrence` | element | `min`, `max` (number or `unbounded`; default: minOccurs/maxOccurs of the element from the schema), `counts` | The number of sibling elements with the name of the target changed to min - 1, min, max, max + 1 and each count: removed from the end, or copies of the last one added after it. Counts outside min/max are known to be invalid. Not for the root element |
 | `nil` | element | `nillable` (`true`/`false`; default: from the schema) | `xsi:nil="true"` without content, with the content kept (always invalid) and `xsi:nil="false"`; for a non-nillable element all are known to be invalid. The `xsi` namespace is declared if needed |
@@ -469,7 +470,8 @@ v1.0.0 - work in progress
 * The `fixed-default` mutator for fixed and default value constraints
 * The `datetime` mutator for date and time values
 * The `namespace` mutator for prefix and declaration variants that keep the infoset
-* 29 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
+* The `split-text` mutator for text interrupted by comments, processing instructions or CDATA sections
+* 30 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)

@@ -65,4 +65,19 @@ public final class CDATAMutatorsTest
                        "exactly one CDATA section");
     assertSingleError ("<r><?xmute mutator=\"split-cdata\"?><a><![CDATA[a]]></a></r>", "less than 2 characters");
   }
+
+  @Test
+  public void testSplitText ()
+  {
+    assertResults ("<r><?xmute mutator=\"split-text\"?><a>1234</a></r>",
+                   "<r><a>12<!---->34</a></r>",
+                   "<r><a>12<?split?>34</a></r>",
+                   "<r><a>12<![CDATA[34]]></a></r>");
+    assertResults ("<r><?xmute mutator=\"split-text\" at=\"1,3\" with=\"comment\"?><a>1234</a></r>",
+                   "<r><a>1<!---->234</a></r>",
+                   "<r><a>123<!---->4</a></r>");
+    assertSingleError ("<r><?xmute mutator=\"split-text\"?><a>1</a></r>", "less than 2 characters");
+    assertSingleError ("<r><?xmute mutator=\"split-text\"?><a><b/></a></r>", "contains no text node");
+    assertSingleError ("<r><?xmute mutator=\"split-text\" at=\"4\"?><a>1234</a></r>", "must be less than the text length 4");
+  }
 }

@@ -21,6 +21,7 @@ com.helger.xmlperm.core.mutator.RenameMutator
 com.helger.xmlperm.core.mutator.ReorderMutator
 com.helger.xmlperm.core.mutator.ReplaceMutator
 com.helger.xmlperm.core.mutator.SplitCDATAMutator
+com.helger.xmlperm.core.mutator.SplitTextMutator
 com.helger.xmlperm.core.mutator.ToCDATAMutator
 com.helger.xmlperm.core.mutator.ToTextMutator
 com.helger.xmlperm.core.mutator.UnwrapMutator

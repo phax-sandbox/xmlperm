@@ -360,6 +360,24 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testSplitTextKeepsValidity ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence><xs:element name='a' type='xs:decimal'/>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine ();
+    final XMLPermAnalysis aAnalysis = aEngine.analyze ("<r><?xmute mutator=\"split-text\"?><a>12.5</a></r>".getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    final ICommonsList <String> aVerdicts = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> aVerdicts.add (aValidator.check (x).verdict ().getID ()));
+    assertEquals (new CommonsArrayList <> ("valid", "valid", "valid"), aVerdicts);
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),
