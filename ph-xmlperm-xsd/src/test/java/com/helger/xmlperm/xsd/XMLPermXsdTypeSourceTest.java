@@ -404,6 +404,36 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testIdRefFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence>" +
+                           "<xs:element name='x' maxOccurs='unbounded'><xs:complexType>" +
+                           "<xs:attribute name='id' type='xs:ID'/><xs:attribute name='ref' type='xs:IDREF'/>" +
+                           "</xs:complexType></xs:element>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final XMLPermAnalysis aAnalysis = aEngine.analyze (("<r><x id='a1'/>" +
+                                                        "<?xmute mutator=\"id-ref\" attribute=\"id\"?><x id='b2'/>" +
+                                                        "<?xmute mutator=\"id-ref\" attribute=\"ref\"?><x ref='a1'/></r>").getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aDerived = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (x.getAllAppliedMutations ().toString () + ": " + aCheck, aCheck.isExpectationMet ());
+      if (x.isSchemaExpectationDerived ())
+        aDerived.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName ());
+    });
+    // duplicate ID + 4 non-NCNames, dangling reference + 4 non-NCNames
+    assertEquals (aDerived.toString (), 5 + 5, aDerived.size ());
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),

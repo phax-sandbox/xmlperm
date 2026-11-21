@@ -9,6 +9,7 @@ com.helger.xmlperm.core.mutator.EmptyMutator
 com.helger.xmlperm.core.mutator.EncodingMutator
 com.helger.xmlperm.core.mutator.EnumerationMutator
 com.helger.xmlperm.core.mutator.FixedDefaultMutator
+com.helger.xmlperm.core.mutator.IdRefMutator
 com.helger.xmlperm.core.mutator.IdentityMutator
 com.helger.xmlperm.core.mutator.InsertMutator
 com.helger.xmlperm.core.mutator.LengthMutator

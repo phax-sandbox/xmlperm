@@ -210,6 +210,26 @@ public final class CharacterDataMutatorsTest
   }
 
   @Test
+  public void testIdRef ()
+  {
+    // Kind id: the value of another attribute of the same name, then the non-NCNames
+    assertResults ("<r><x id=\"a1\"/><?xmute mutator=\"id-ref\" kind=\"id\" attribute=\"id\"?><y id=\"b2\"/></r>",
+                   "<r><x id=\"a1\"/><y id=\"a1\"/></r>",
+                   "<r><x id=\"a1\"/><y id=\"1abc\"/></r>",
+                   "<r><x id=\"a1\"/><y id=\"a b\"/></r>",
+                   "<r><x id=\"a1\"/><y id=\"a:b\"/></r>",
+                   "<r><x id=\"a1\"/><y id=\"\"/></r>");
+    // Kind idref: a dangling reference
+    assertResults ("<r><?xmute mutator=\"id-ref\" kind=\"idref\" attribute=\"ref\"?><y ref=\"a1\"/></r>",
+                   "<r><y ref=\"xmlperm-missing-id\"/></r>",
+                   "<r><y ref=\"1abc\"/></r>",
+                   "<r><y ref=\"a b\"/></r>",
+                   "<r><y ref=\"a:b\"/></r>",
+                   "<r><y ref=\"\"/></r>");
+    assertSingleError ("<r><?xmute mutator=\"id-ref\" kind=\"key\"?><a>x</a></r>", "Invalid value 'key'");
+  }
+
+  @Test
   public void testCase ()
   {
     assertResults ("<r><?xmute mutator=\"case\"?><a>Hello</a></r>", "<r><a>HELLO</a></r>", "<r><a>hello</a></r>");
