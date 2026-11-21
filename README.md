@@ -473,7 +473,7 @@ v1.0.0 - work in progress
 * The `namespace` mutator for prefix and declaration variants that keep the infoset
 * The `split-text` mutator for text interrupted by comments, processing instructions or CDATA sections
 * The `encoding` mutator writes documents in other character encodings
-* 31 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
+* 31 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)
