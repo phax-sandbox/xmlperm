@@ -98,6 +98,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `values` (`code`, `text`) | character content | `values` (required), `separator` (default `,`), `trim` (default `true`) | One per value |
 | `whitespace` | character content | `position` (`prefix`, `suffix`, `replace`, `mix` = all, default), `list` (`space`, `tab`, `newline`; default all), `length` (default 5) | One per position |
 | `length` | character content | `lengths`, `min-length`, `max-length`, `charset` (`alpha`, `alnum` default, `numeric`) | Random text of each length, plus min-1, min, max, max+1 |
+| `number` | character content | `mode` (`boundary`, `precision`, `lexical`, `invalid`, `relative`; default all applicable), `type` (`decimal` default, `integer`, `double`), `min-inclusive`, `max-inclusive`, `min-exclusive`, `max-exclusive`, `total-digits`, `fraction-digits` | See below |
 | `case` | character content | `mode` (`upper`, `lower`; default both) | One per mode |
 | `chars` | character content | `set` (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`, `zwsp`, `bom`, `rtl`, `combining`, `latin1`, `cjk`, `emoji`; default all), `position` (`prefix`, `suffix` default, `replace`) | One per set and position |
 | `to-cdata` | element, text | - | The text becomes a CDATA section |
@@ -119,6 +120,22 @@ Notes:
   processing instructions directly before it. `reorder` requires an element without text content.
 * `duplicate`, `insert` (`before`/`after`) copy the whitespace before the target, so that the
   indentation is kept.
+* `number` creates these variants, skipping values equal to the current content or to an earlier
+  variant:
+  * `boundary` (needs a limit): each limit and the next value beyond it (inclusive limits) or
+    inside it (exclusive limits), one unit of the last fraction digit away (`fraction-digits`, else
+    the scale of the limit); for `double` also `-INF`, `INF` and `NaN`
+  * `precision` (needs `total-digits` or `fraction-digits`): values with exactly the allowed and
+    with one more fraction digit and total digit
+  * `lexical`: the current value spelled differently - leading zeros, `+`, `-0`, trailing zeros,
+    `.5`, `5.`, and for `double` the exponent forms
+  * `invalid`: values that are no number of the type, e.g. `1,5`, `1,000`, `0x1A`, non-ASCII
+    digits, the empty string, and type specific ones such as `1E3` for `decimal`
+  * `relative`: the current value plus one, minus one, times ten, negated, and zero
+
+  `precision`, `lexical` and `relative` need a current value that is a number of the type
+  (surrounding whitespace is ignored); requesting `boundary` or `precision` without the keys they
+  need is an error, with the default modes they are skipped.
 * Qualified names in `name` (for `rename` and `wrap`) are resolved like in XML: a prefix must be
   bound at the declaration, an unprefixed element name is in the default namespace in scope, an
   unprefixed attribute name has no namespace.
@@ -312,7 +329,7 @@ v1.0.0 - work in progress
 * Initial version
 * Mutation declarations as `xmute` (xml-mutate compatible) and `xmlperm` processing instructions
 * Target selection via next sibling, `node`, `xpath` (with `$pi`) and `attribute`
-* 20 built-in mutators for elements, attributes, text, CDATA and comments
+* 21 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)

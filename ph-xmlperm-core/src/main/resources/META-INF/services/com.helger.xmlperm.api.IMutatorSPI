@@ -7,6 +7,7 @@ com.helger.xmlperm.core.mutator.IdentityMutator
 com.helger.xmlperm.core.mutator.InsertMutator
 com.helger.xmlperm.core.mutator.LengthMutator
 com.helger.xmlperm.core.mutator.MoveMutator
+com.helger.xmlperm.core.mutator.NumberMutator
 com.helger.xmlperm.core.mutator.RemoveMutator
 com.helger.xmlperm.core.mutator.RenameMutator
 com.helger.xmlperm.core.mutator.ReorderMutator
