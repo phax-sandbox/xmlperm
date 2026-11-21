@@ -57,6 +57,38 @@ public final class StructureMutatorsTest
   }
 
   @Test
+  public void testOccurrence ()
+  {
+    // Two of three siblings: min - 1, min, max, max + 1; other elements are not counted
+    final String sXML = "<r><?xmute mutator=\"occurrence\" min=\"1\" max=\"3\"?>\n  <a>1</a>\n  <a>2</a>\n  <b/>\n</r>";
+    assertResults (sXML,
+                   "<r>\n  <b/>\n</r>",
+                   "<r>\n  <a>1</a>\n  <b/>\n</r>",
+                   "<r>\n  <a>1</a>\n  <a>2</a>\n  <a>2</a>\n  <b/>\n</r>",
+                   "<r>\n  <a>1</a>\n  <a>2</a>\n  <a>2</a>\n  <a>2</a>\n  <b/>\n</r>");
+    // Counts outside min and max are known invalid
+    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze (sXML, new XMLPermSettings ());
+    final ICommonsList <Boolean> aKnownInvalid = aAnalysis.getAllDeclarations ()
+                                                          .getFirstOrNull ()
+                                                          .getAllTargets ()
+                                                          .getFirstOrNull ()
+                                                          .getAllVariants ()
+                                                          .getAllMapped (x -> Boolean.valueOf (x.isKnownInvalid ()));
+    assertEquals ("[true, false, false, true]", aKnownInvalid.toString ());
+
+    // Unbounded and explicit counts; the current count is skipped
+    assertResults ("<r><?xmute mutator=\"occurrence\" max=\"unbounded\" counts=\"1,2\"?><a/></r>", "<r><a/><a/></r>");
+    // Namespaces count
+    assertResults ("<r xmlns:p=\"urn:p\"><?xmute mutator=\"occurrence\" counts=\"0\"?><p:a/><a/></r>",
+                   "<r xmlns:p=\"urn:p\"><a/></r>");
+
+    assertSingleError ("<r><?xmute mutator=\"occurrence\"?><a/></r>", "At least one of the keys");
+    assertSingleError ("<r><?xmute mutator=\"occurrence\" max=\"0\"?><a/></r>", "An integer >= 1 or 'unbounded'");
+    assertSingleError ("<r><?xmute mutator=\"occurrence\" min=\"3\" max=\"2\"?><a/></r>", "is larger than");
+    assertSingleError ("<?xmute mutator=\"occurrence\" counts=\"2\"?><r/>", "root element");
+  }
+
+  @Test
   public void testMove ()
   {
     // All positions for the middle element
