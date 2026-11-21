@@ -52,8 +52,8 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
   uses it; the writer then uses a new `ns<n>` prefix). It was checked with a differential fuzz test against the JDK
   (35,000 mutated documents, outputs re-parsed and compared namespace-aware). Hot path: `_writeEscaped` encodes the
   string once and copies runs of bytes found via a `boolean[256]` safe table - keep it that way. ph-commons
-  `XMLWriter` is not used: it reorders namespace declarations, writes `<x />` and was 7x slower (3.8x after the
-  `StringReplace`/`XMLCharHelper` fixes in ph-commons 12.7.2).
+  `XMLWriter` is not used: it reorders namespace declarations, writes `<x />` and was 7x slower (still about 2x after
+  the `StringReplace`/`XMLCharHelper`/`XMLMaskHelper` fixes in ph-commons 12.7.2: ~170-200 us per 220 KB e-invoice).
 - Mutators live in `com.helger.xmlperm.core.mutator` and are registered in
   `META-INF/services/com.helger.xmlperm.api.IMutatorSPI`. Character content mutators extend
   `AbstractCharacterDataMutator` and only compute new strings. "Unit" of an element (moved by `move`/`reorder`)
