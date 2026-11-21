@@ -125,6 +125,34 @@ public final class CharacterDataMutatorsTest
   }
 
   @Test
+  public void testRegex ()
+  {
+    // First match only, all matches, groups, one variant per expression
+    assertResults ("<r><?xmute mutator=\"regex\" expression=\"/[0-9]+/X/\" expression=\"/[0-9]+/X/g\"?><a>a1b22c</a></r>",
+                   "<r><a>aXb22c</a></r>",
+                   "<r><a>aXbXc</a></r>");
+    assertResults ("<r><?xmute mutator=\"regex\" expression=\"#(\\w+)-(\\w+)#$2-$1#\"?><a>ab-cd</a></r>",
+                   "<r><a>cd-ab</a></r>");
+    // Escaped delimiter, ignore case, attribute target
+    assertResults ("<r><?xmute mutator=\"regex\" expression=\"/a\\/b/X/i\" attribute=\"c\"?><a c=\"A/B\"/></r>",
+                   "<r><a c=\"X\"/></r>");
+    // Other regex escapes stay as they are
+    assertResults ("<r><?xmute mutator=\"regex\" expression=\"|\\.|,|g\"?><a>1.000.5</a></r>",
+                   "<r><a>1,000,5</a></r>");
+    // No match: no variant, but a warning
+    final ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"regex\" expression=\"/z/X/\" expression=\"/a/X/\"?><a>a</a></r>");
+    assertEquals (1, aResults.size ());
+
+    assertSingleError ("<r><?xmute mutator=\"regex\" expression=\"x1x2x\"?><a>a</a></r>", "Invalid delimiter 'x'");
+    assertSingleError ("<r><?xmute mutator=\"regex\" expression=\"/a/b\"?><a>a</a></r>", "with exactly three delimiters");
+    assertSingleError ("<r><?xmute mutator=\"regex\" expression=\"/a/b/c/d\"?><a>a</a></r>", "with exactly three delimiters");
+    assertSingleError ("<r><?xmute mutator=\"regex\" expression=\"/a/b/x\"?><a>a</a></r>", "Invalid flag 'x'");
+    assertSingleError ("<r><?xmute mutator=\"regex\" expression=\"/(a/b/\"?><a>a</a></r>", "Invalid regular expression");
+    assertSingleError ("<r><?xmute mutator=\"regex\" expression=\"/a/$3/\"?><a>a</a></r>", "Invalid replacement");
+    assertSingleError ("<r><?xmute mutator=\"regex\"?><a>a</a></r>", "expression");
+  }
+
+  @Test
   public void testCase ()
   {
     assertResults ("<r><?xmute mutator=\"case\"?><a>Hello</a></r>", "<r><a>HELLO</a></r>", "<r><a>hello</a></r>");
