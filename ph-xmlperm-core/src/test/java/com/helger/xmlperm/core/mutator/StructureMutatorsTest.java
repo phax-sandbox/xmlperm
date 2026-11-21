@@ -123,6 +123,25 @@ public final class StructureMutatorsTest
   }
 
   @Test
+  public void testNamespace ()
+  {
+    assertResults ("<p:r xmlns:p=\"urn:p\" xmlns=\"urn:d\"><?xmute mutator=\"namespace\"?><p:a><b/><p:c/></p:a></p:r>",
+                   "<p:r xmlns:p=\"urn:p\" xmlns=\"urn:d\"><ns1:a xmlns:ns1=\"urn:p\"><b/><p:c/></ns1:a></p:r>",
+                   // Unprefixed descendants keep their namespace
+                   "<p:r xmlns:p=\"urn:p\" xmlns=\"urn:d\"><a xmlns=\"urn:p\"><b xmlns=\"urn:d\"/><p:c/></a></p:r>",
+                   "<p:r xmlns:p=\"urn:p\" xmlns=\"urn:d\"><p:a xmlns:p=\"urn:p/\"><b/><p:c xmlns:p=\"urn:p\"/></p:a></p:r>");
+    // A declaration on the element moves to the root. The old declaration stays where the prefix changes,
+    // because QName valued content (e.g. xsi:type) may still use it
+    assertResults ("<r><?xmute mutator=\"namespace\"?><x:a xmlns:x=\"urn:x\"/></r>",
+                   "<r><ns1:a xmlns:x=\"urn:x\" xmlns:ns1=\"urn:x\"/></r>",
+                   "<r><a xmlns:x=\"urn:x\" xmlns=\"urn:x\"/></r>",
+                   "<r xmlns:x=\"urn:x\"><x:a/></r>",
+                   "<r><x:a xmlns:x=\"urn:x/\"/></r>");
+    // No namespace: only the other namespace
+    assertResults ("<r><?xmute mutator=\"namespace\"?><a/></r>", "<r><a xmlns=\"urn:xmlperm:other\"/></r>");
+  }
+
+  @Test
   public void testMove ()
   {
     // All positions for the middle element

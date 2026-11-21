@@ -333,6 +333,33 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testNamespaceVariantsKeepValidity ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' targetNamespace='urn:t'" +
+                           " elementFormDefault='qualified'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence>" +
+                           "<xs:element name='a'><xs:complexType><xs:sequence><xs:element name='b' type='xs:string'/>" +
+                           "</xs:sequence></xs:complexType></xs:element>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine ();
+    final XMLPermAnalysis aAnalysis = aEngine.analyze ("<t:r xmlns:t='urn:t'><?xmute mutator=\"namespace\"?><t:a><t:b>x</t:b></t:a></t:r>".getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aVerdicts = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis,
+                      x -> aVerdicts.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName () +
+                                          "=" +
+                                          aValidator.check (x).verdict ().getID ()));
+    // The way of writing does not matter, another namespace does
+    assertEquals (new CommonsArrayList <> ("prefix 'ns1'=valid", "default namespace=valid", "other namespace 'urn:t/'=invalid"),
+                  aVerdicts);
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),
