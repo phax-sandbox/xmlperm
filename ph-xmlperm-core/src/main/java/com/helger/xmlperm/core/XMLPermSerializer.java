@@ -25,6 +25,7 @@ import org.jspecify.annotations.NonNull;
 import org.w3c.dom.Document;
 
 import com.helger.annotation.concurrent.ThreadSafe;
+import com.helger.base.charset.EUnicodeBOM;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayOutputStream;
 
 /**
@@ -106,9 +107,9 @@ public final class XMLPermSerializer
         aSB.append ("&#").append (c).append (';');
     });
     final byte [] aBytes = aSB.toString ().getBytes (aEncoding.charset ());
-    if (!aEncoding.bom ())
+    if (aEncoding.bom () == null)
       return aBytes;
-    final byte [] aBOM = "\uFEFF".getBytes (aEncoding.charset ());
+    final byte [] aBOM = aEncoding.bom ().getAllBytes ();
     final byte [] ret = new byte [aBOM.length + aBytes.length];
     System.arraycopy (aBOM, 0, ret, 0, aBOM.length);
     System.arraycopy (aBytes, 0, ret, aBOM.length, aBytes.length);
@@ -150,8 +151,12 @@ public final class XMLPermSerializer
   public static String getAsString (final byte @NonNull [] aBytes, @NonNull final Document aDoc)
   {
     final XMLPermEncoding aEncoding = XMLPermEncoding.getOfDocument (aDoc);
-    final String ret = new String (aBytes, aEncoding == null ? StandardCharsets.UTF_8 : aEncoding.charset ());
-    return ret.startsWith ("\uFEFF") ? ret.substring (1) : ret;
+    final EUnicodeBOM eBOM = EUnicodeBOM.getFromBytesOrNull (aBytes);
+    final int nOffset = eBOM == null ? 0 : eBOM.getByteCount ();
+    return new String (aBytes,
+                       nOffset,
+                       aBytes.length - nOffset,
+                       aEncoding == null ? StandardCharsets.UTF_8 : aEncoding.charset ());
   }
 
   /**

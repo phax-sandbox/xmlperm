@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Document;
 
 import com.helger.annotation.Nonempty;
+import com.helger.base.charset.EUnicodeBOM;
 
 /**
  * How a generated document is encoded, if not as UTF-8: the charset of the bytes, the name in the
@@ -35,10 +36,10 @@ import com.helger.annotation.Nonempty;
  * @param declaredEncoding
  *        The encoding name written in the XML declaration (may differ from the charset on purpose).
  * @param bom
- *        <code>true</code> to write a byte order mark (UTF-16 writes one itself).
+ *        The byte order mark to write before the document, <code>null</code> for none.
  * @author Philip Helger
  */
-public record XMLPermEncoding (@NonNull Charset charset, @NonNull @Nonempty String declaredEncoding, boolean bom)
+public record XMLPermEncoding (@NonNull Charset charset, @NonNull @Nonempty String declaredEncoding, @Nullable EUnicodeBOM bom)
 {
   /** The key of the user data of a document */
   private static final String USER_DATA_KEY = "xmlperm.encoding";

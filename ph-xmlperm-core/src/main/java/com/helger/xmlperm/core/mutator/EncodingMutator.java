@@ -28,6 +28,7 @@ import org.w3c.dom.Node;
 
 import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.annotation.style.ReturnsMutableCopy;
+import com.helger.base.charset.EUnicodeBOM;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.xmlperm.api.EMutationTargetType;
@@ -157,12 +158,12 @@ public final class EncodingMutator extends AbstractMutator
     {
       final XMLPermEncoding aEncoding = switch (sEncoding)
       {
-        case ENC_UTF16 -> new XMLPermEncoding (StandardCharsets.UTF_16, "UTF-16", false);
-        case ENC_UTF16LE -> new XMLPermEncoding (StandardCharsets.UTF_16LE, "UTF-16LE", false);
-        case ENC_UTF8_BOM -> new XMLPermEncoding (StandardCharsets.UTF_8, "UTF-8", true);
-        case ENC_ISO_8859_1 -> new XMLPermEncoding (StandardCharsets.ISO_8859_1, "ISO-8859-1", false);
-        case ENC_US_ASCII -> new XMLPermEncoding (StandardCharsets.US_ASCII, "US-ASCII", false);
-        default -> new XMLPermEncoding (StandardCharsets.UTF_8, "ISO-8859-1", false);
+        case ENC_UTF16 -> new XMLPermEncoding (StandardCharsets.UTF_16BE, "UTF-16", EUnicodeBOM.BOM_UTF_16_BIG_ENDIAN);
+        case ENC_UTF16LE -> new XMLPermEncoding (StandardCharsets.UTF_16LE, "UTF-16LE", null);
+        case ENC_UTF8_BOM -> new XMLPermEncoding (StandardCharsets.UTF_8, "UTF-8", EUnicodeBOM.BOM_UTF_8);
+        case ENC_ISO_8859_1 -> new XMLPermEncoding (StandardCharsets.ISO_8859_1, "ISO-8859-1", null);
+        case ENC_US_ASCII -> new XMLPermEncoding (StandardCharsets.US_ASCII, "US-ASCII", null);
+        default -> new XMLPermEncoding (StandardCharsets.UTF_8, "ISO-8859-1", null);
       };
       final Charset aCharset = aEncoding.charset ();
       if (!_canEncodeMarkupRecursive (aRoot, aCharset.newEncoder ()))
