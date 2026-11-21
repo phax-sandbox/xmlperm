@@ -172,6 +172,22 @@ public final class StructureMutatorsTest
   }
 
   @Test
+  public void testAttributeOrder ()
+  {
+    final ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"attribute-order\"?><a x=\"1\" y=\"2\" z=\"3\"/></r>");
+    assertEquals (2, aResults.size ());
+    assertEquals ("<r><a z=\"3\" y=\"2\" x=\"1\"/></r>", aResults.get (0));
+    // Random, but neither the original nor the reverse order
+    assertTrue (aResults.get (1), aResults.get (1).matches ("<r><a( [xyz]=\"[123]\"){3}/></r>"));
+    assertNotEquals ("<r><a x=\"1\" y=\"2\" z=\"3\"/></r>", aResults.get (1));
+    assertNotEquals (aResults.get (0), aResults.get (1));
+    // Two attributes: only the reverse order; namespace declarations keep their place
+    assertResults ("<r><?xmute mutator=\"attribute-order\"?><a xmlns:p=\"urn:p\" p:x=\"1\" y=\"2\"/></r>",
+                   "<r><a xmlns:p=\"urn:p\" y=\"2\" p:x=\"1\"/></r>");
+    assertSingleError ("<r><?xmute mutator=\"attribute-order\"?><a x=\"1\"/></r>", "needs at least 2 attributes");
+  }
+
+  @Test
   public void testMove ()
   {
     // All positions for the middle element

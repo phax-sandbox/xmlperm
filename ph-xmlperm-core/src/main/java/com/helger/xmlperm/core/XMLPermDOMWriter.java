@@ -126,6 +126,8 @@ final class XMLPermDOMWriter
   private String [] m_aTagAttrName = new String [16];
   private String [] m_aTagAttrValue = new String [16];
   private int m_nTagAttrCount;
+  // Only documents with an attribute order are checked for it, to keep the common path fast
+  private boolean m_bAttributeOrder;
 
   /**
    * Constructor.
@@ -409,9 +411,10 @@ final class XMLPermDOMWriter
     }
 
     // Then the other attributes, each with the declaration of its namespace if needed
-    for (int i = 0; i < nAttrs; ++i)
+    final int [] aOrder = m_bAttributeOrder ? XMLPermAttributeOrder.getOfElement (aElement) : null;
+    for (int j = 0; j < nAttrs; ++j)
     {
-      final Attr aAttr = (Attr) aAttrs.item (i);
+      final Attr aAttr = (Attr) aAttrs.item (aOrder == null ? j : aOrder[j]);
       final String sNS = aAttr.getNamespaceURI ();
       if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals (sNS))
         continue;
@@ -509,6 +512,7 @@ final class XMLPermDOMWriter
    */
   void write (@NonNull final Document aDoc) throws IOException
   {
+    m_bAttributeOrder = XMLPermAttributeOrder.isUsed (aDoc);
     _writeBytes (XML_DECLARATION);
     for (Node aChild = aDoc.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
       if (aChild.getNodeType () != Node.DOCUMENT_TYPE_NODE)
