@@ -30,6 +30,7 @@ import com.helger.json.JsonObject;
 import com.helger.phoxtrot.xsd.XsdError;
 import com.helger.xmlperm.api.CXMLPermVersion;
 import com.helger.xmlperm.api.MutationParameters;
+import com.helger.xmlperm.core.EExpectedValidity;
 import com.helger.xmlperm.core.MutationDeclaration;
 import com.helger.xmlperm.core.MutationResult;
 import com.helger.xmlperm.core.XMLPermSettings;
@@ -192,12 +193,20 @@ final class ManifestHelper
   {
     final IJsonArray aMutations = new JsonArray ();
     for (final MutationResult.AppliedMutation aApplied : aResult.getAllAppliedMutations ())
-      aMutations.add (new JsonObject ().add ("declaration", aApplied.declaration ().getIndex ())
-                                       .add ("variant", aApplied.variantIndex ())
-                                       .add ("name", aApplied.variantName ()));
+    {
+      final IJsonObject aMutation = new JsonObject ().add ("declaration", aApplied.declaration ().getIndex ())
+                                                     .add ("variant", aApplied.variantIndex ())
+                                                     .add ("name", aApplied.variantName ());
+      if (aApplied.knownInvalid ())
+        aMutation.add ("knownInvalid", true);
+      aMutations.add (aMutation);
+    }
+    final EExpectedValidity eExpected = aResult.getSchemaExpectation ();
     final IJsonObject ret = new JsonObject ().add ("file", sFilename)
                                              .add ("mutations", aMutations)
-                                             .add ("schemaExpectation", aResult.getSchemaExpectation ().getID ());
+                                             .add ("schemaExpectation", eExpected.getID ());
+    if (eExpected != EExpectedValidity.UNSPECIFIED)
+      ret.add ("schemaExpectationSource", aResult.isSchemaExpectationDerived () ? "derived" : "declared");
     if (aCheck != null)
       ret.add ("xsd", getXsdCheckJson (aCheck));
     return ret;

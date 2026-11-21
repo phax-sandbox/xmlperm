@@ -23,9 +23,11 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.CommonsHashSet;
 import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsOrderedSet;
+import com.helger.collection.commons.ICommonsSet;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.MutatorParam;
@@ -131,6 +133,12 @@ public final class LengthMutator extends AbstractCharacterDataMutator
       aLengths.add (aMax);
       aLengths.add (Integer.valueOf (aMax.intValue () + 1));
     }
+    // Lengths outside the stated minimum and maximum are known to be invalid
+    final ICommonsSet <Integer> aInvalid = new CommonsHashSet <> ();
+    if (bHasMin && aMin.intValue () > 0)
+      aInvalid.add (Integer.valueOf (aMin.intValue () - 1));
+    if (bHasMax)
+      aInvalid.add (Integer.valueOf (aMax.intValue () + 1));
 
     final String sChars = switch (aCharset.getFirstOrNull ())
     {
@@ -140,7 +148,9 @@ public final class LengthMutator extends AbstractCharacterDataMutator
     };
     final ICommonsList <NewValue> ret = new CommonsArrayList <> ();
     for (final Integer aLength : aLengths)
-      ret.add (new NewValue ("length " + aLength, _createRandomText (aCtx.getRandom (), sChars, aLength.intValue ())));
+      ret.add (new NewValue ("length " + aLength,
+                             _createRandomText (aCtx.getRandom (), sChars, aLength.intValue ()),
+                             aInvalid.contains (aLength)));
     return ret;
   }
 }

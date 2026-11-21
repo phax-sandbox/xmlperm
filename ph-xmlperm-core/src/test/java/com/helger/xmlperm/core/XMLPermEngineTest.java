@@ -311,6 +311,61 @@ public final class XMLPermEngineTest
     assertEquals ("alternative", aRegistry.getAllMutators ().getFirstOrNull ().getName ());
   }
 
+  /**
+   * Generate with default settings and return "expectation/source" per document, the source being
+   * "d" for derived, "-" otherwise.
+   */
+  private static ICommonsList <String> _expectations (final String sXML, final XMLPermSettings aSettings)
+  {
+    final ICommonsList <String> ret = new CommonsArrayList <> ();
+    new XMLPermEngine (aSettings).generate (XMLPermTestHelper.analyze (sXML, aSettings),
+                                            x -> ret.add (x.getSchemaExpectation ().getID () +
+                                                          (x.isSchemaExpectationDerived () ? "/d" : "/-")));
+    return ret;
+  }
+
+  @Test
+  public void testDerivedSchemaExpectation ()
+  {
+    // Values beyond an inclusive limit and an exclusive limit itself are known invalid
+    assertEquals (new CommonsArrayList <> ("unspecified/-", "invalid/d", "invalid/d", "unspecified/-"),
+                  _expectations ("<r><?xmute mutator=\"number\" mode=\"boundary\" min-inclusive=\"0\" max-exclusive=\"10\"?><a>5</a></r>",
+                                 new XMLPermSettings ()));
+    // A declared expectation wins
+    assertEquals (new CommonsArrayList <> ("valid/-", "valid/-", "valid/-", "valid/-"),
+                  _expectations ("<r><?xmute mutator=\"number\" mode=\"boundary\" min-inclusive=\"0\" max-exclusive=\"10\" schema-valid?><a>5</a></r>",
+                                 new XMLPermSettings ()));
+    // A value created twice is known invalid if one of its variants is: "5" violates max-exclusive
+    assertEquals (new CommonsArrayList <> ("invalid/d", "invalid/d"),
+                  _expectations ("<r><?xmute mutator=\"number\" mode=\"boundary\" min-inclusive=\"5\" max-exclusive=\"5\"?><a>7</a></r>",
+                                 new XMLPermSettings ()));
+    // Lexically invalid values only with a stated type
+    assertTrue (_expectations ("<r><?xmute mutator=\"number\" mode=\"invalid\"?><a>5</a></r>", new XMLPermSettings ())
+                  .containsOnly ("unspecified/-"::equals));
+    assertTrue (_expectations ("<r><?xmute mutator=\"number\" mode=\"invalid\" type=\"decimal\"?><a>5</a></r>",
+                               new XMLPermSettings ())
+                  .containsOnly ("invalid/d"::equals));
+    // Too many digits
+    assertEquals (new CommonsArrayList <> ("unspecified/-", "invalid/d", "unspecified/-", "invalid/d"),
+                  _expectations ("<r><?xmute mutator=\"number\" mode=\"precision\" total-digits=\"4\" fraction-digits=\"1\"?><a>5</a></r>",
+                                 new XMLPermSettings ()));
+    // Lengths outside the stated range
+    assertEquals (new CommonsArrayList <> ("invalid/d", "unspecified/-", "unspecified/-", "invalid/d"),
+                  _expectations ("<r><?xmute mutator=\"length\" min-length=\"2\" max-length=\"4\"?><a>x</a></r>",
+                                 new XMLPermSettings ()));
+
+    // Combine mode: a derived "invalid" makes the document invalid, a declared one is not derived
+    final XMLPermSettings aCombine = new XMLPermSettings ().setCombine (true);
+    assertEquals (new CommonsArrayList <> ("invalid/d", "unspecified/-"),
+                  _expectations ("<r><?xmute mutator=\"length\" lengths=\"5\" max-length=\"4\"?><a>x</a>" +
+                                 "<?xmute mutator=\"values\" values=\"y\" schema-valid?><b/></r>",
+                                 aCombine));
+    assertEquals (new CommonsArrayList <> ("invalid/-", "invalid/-"),
+                  _expectations ("<r><?xmute mutator=\"length\" lengths=\"5\" max-length=\"4\"?><a>x</a>" +
+                                 "<?xmute mutator=\"remove\" schema-invalid?><b/></r>",
+                                 aCombine));
+  }
+
   @Test
   public void testSchemaExpectation ()
   {

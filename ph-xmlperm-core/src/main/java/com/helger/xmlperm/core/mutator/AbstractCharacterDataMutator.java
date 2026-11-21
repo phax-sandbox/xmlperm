@@ -48,9 +48,25 @@ public abstract class AbstractCharacterDataMutator extends AbstractMutator
    *        The variant name. Never <code>null</code> nor empty.
    * @param value
    *        The new character content. Never <code>null</code>.
+   * @param knownInvalid
+   *        <code>true</code> if the value is known to violate a stated constraint, see
+   *        {@link IMutationVariant#isKnownInvalid()}.
    */
-  protected record NewValue (@NonNull @Nonempty String name, @NonNull String value)
-  {}
+  protected record NewValue (@NonNull @Nonempty String name, @NonNull String value, boolean knownInvalid)
+  {
+    /**
+     * Constructor for a value without known validity.
+     *
+     * @param name
+     *        The variant name. Never <code>null</code> nor empty.
+     * @param value
+     *        The new character content. Never <code>null</code>.
+     */
+    public NewValue (@NonNull @Nonempty final String name, @NonNull final String value)
+    {
+      this (name, value, false);
+    }
+  }
 
   /** All target types with character content */
   protected static final EnumSet <EMutationTargetType> CHARACTER_DATA_TYPES = EnumSet.allOf (EMutationTargetType.class);
@@ -116,7 +132,9 @@ public abstract class AbstractCharacterDataMutator extends AbstractMutator
           return ret;
         }
         final String sNewValue = aValue.value ();
-        ret.add (IMutationVariant.of (aValue.name (), t -> XMLPermDOMHelper.setCharacterContent (t, sNewValue)));
+        ret.add (IMutationVariant.of (aValue.name (),
+                                      aValue.knownInvalid (),
+                                      t -> XMLPermDOMHelper.setCharacterContent (t, sNewValue)));
       }
     return ret;
   }

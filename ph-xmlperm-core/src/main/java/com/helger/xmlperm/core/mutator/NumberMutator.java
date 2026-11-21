@@ -27,9 +27,9 @@ import com.helger.annotation.Nonempty;
 import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.base.string.XmlWhitespace;
 import com.helger.collection.commons.CommonsArrayList;
-import com.helger.collection.commons.CommonsHashSet;
+import com.helger.collection.commons.CommonsHashMap;
 import com.helger.collection.commons.ICommonsList;
-import com.helger.collection.commons.ICommonsSet;
+import com.helger.collection.commons.ICommonsMap;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.MutatorParam;
@@ -231,15 +231,17 @@ public final class NumberMutator extends AbstractCharacterDataMutator
       final BigDecimal aNext = aLimit.lower () == aLimit.inclusive () ? aLimit.value ().subtract (aUnit)
                                                                        : aLimit.value ().add (aUnit);
       final String sNextName = (aLimit.lower () == aLimit.inclusive () ? "below " : "above ") + aLimit.key ();
-      aValues.add (new NewValue (aLimit.key (), _format (aLimit.value ())));
-      aValues.add (new NewValue (sNextName, _format (aNext)));
+      // An exclusive limit itself and the value beyond an inclusive limit violate it
+      aValues.add (new NewValue (aLimit.key (), _format (aLimit.value ()), !aLimit.inclusive ()));
+      aValues.add (new NewValue (sNextName, _format (aNext), aLimit.inclusive ()));
     }
     if (TYPE_DOUBLE.equals (sType))
     {
       if (aLimits.containsAny (Limit::lower))
-        aValues.add (new NewValue ("negative infinity", "-INF"));
+        aValues.add (new NewValue ("negative infinity", "-INF", true));
       if (aLimits.containsAny (x -> !x.lower ()))
-        aValues.add (new NewValue ("positive infinity", "INF"));
+        aValues.add (new NewValue ("positive infinity", "INF", true));
+      // Whether NaN satisfies a bound differs between the XML Schema versions
       aValues.add (new NewValue ("not a number", "NaN"));
     }
   }
@@ -276,7 +278,7 @@ public final class NumberMutator extends AbstractCharacterDataMutator
     {
       final int f = aFractionDigits.intValue ();
       aValues.add (new NewValue ("fraction-digits " + f, _format (_withFractionDigits (aValue, f))));
-      aValues.add (new NewValue ("fraction-digits " + (f + 1), _format (_withFractionDigits (aValue, f + 1))));
+      aValues.add (new NewValue ("fraction-digits " + (f + 1), _format (_withFractionDigits (aValue, f + 1)), true));
     }
     if (aTotalDigits != null)
     {
@@ -284,8 +286,8 @@ public final class NumberMutator extends AbstractCharacterDataMutator
       // One more integer digit for the too long value, so that fraction-digits stays fulfilled
       aValues.add (new NewValue ("total-digits " + t, _withTotalDigits (aValue, t, aFractionDigits)));
       aValues.add (new NewValue ("total-digits " + (t + 1),
-                                 (aValue.signum () < 0 ? "-1" : "1") +
-                                                            _withTotalDigits (aValue.abs (), t, aFractionDigits)));
+                                 (aValue.signum () < 0 ? "-1" : "1") + _withTotalDigits (aValue.abs (), t, aFractionDigits),
+                                 true));
     }
   }
 
@@ -321,35 +323,41 @@ public final class NumberMutator extends AbstractCharacterDataMutator
     }
   }
 
-  private static void _addInvalid (@NonNull final ICommonsList <NewValue> aValues, @NonNull final String sType)
+  private static void _addInvalid (@NonNull final ICommonsList <NewValue> aValues,
+                                   @NonNull final String sType,
+                                   final boolean bTypeStated)
   {
-    aValues.add (new NewValue ("decimal comma", "1,5"));
-    aValues.add (new NewValue ("thousands separator", "1,000"));
-    aValues.add (new NewValue ("space separator", "1 000"));
-    aValues.add (new NewValue ("double sign", "+-1"));
-    aValues.add (new NewValue ("trailing sign", "1+"));
-    aValues.add (new NewValue ("letter", "1a"));
-    aValues.add (new NewValue ("hexadecimal", "0x1A"));
+    final ICommonsList <NewValue> aInvalid = new CommonsArrayList <> ();
+    aInvalid.add (new NewValue ("decimal comma", "1,5"));
+    aInvalid.add (new NewValue ("thousands separator", "1,000"));
+    aInvalid.add (new NewValue ("space separator", "1 000"));
+    aInvalid.add (new NewValue ("double sign", "+-1"));
+    aInvalid.add (new NewValue ("trailing sign", "1+"));
+    aInvalid.add (new NewValue ("letter", "1a"));
+    aInvalid.add (new NewValue ("hexadecimal", "0x1A"));
     // ARABIC-INDIC DIGIT ONE, TWO, THREE
-    aValues.add (new NewValue ("arabic-indic digits", "١٢٣"));
+    aInvalid.add (new NewValue ("arabic-indic digits", "\u0661\u0662\u0663"));
     // FULLWIDTH DIGIT ONE, TWO, THREE
-    aValues.add (new NewValue ("fullwidth digits", "１２３"));
-    aValues.add (new NewValue ("empty", ""));
+    aInvalid.add (new NewValue ("fullwidth digits", "\uFF11\uFF12\uFF13"));
+    aInvalid.add (new NewValue ("empty", ""));
     if (TYPE_DOUBLE.equals (sType))
     {
-      aValues.add (new NewValue ("incomplete exponent", "1E"));
-      aValues.add (new NewValue ("lower case infinity", "inf"));
-      aValues.add (new NewValue ("word infinity", "Infinity"));
-      aValues.add (new NewValue ("lower case not a number", "nan"));
+      aInvalid.add (new NewValue ("incomplete exponent", "1E"));
+      aInvalid.add (new NewValue ("lower case infinity", "inf"));
+      aInvalid.add (new NewValue ("word infinity", "Infinity"));
+      aInvalid.add (new NewValue ("lower case not a number", "nan"));
     }
     else
     {
-      aValues.add (new NewValue ("exponent", "1E3"));
-      aValues.add (new NewValue ("infinity", "INF"));
-      aValues.add (new NewValue ("not a number", "NaN"));
+      aInvalid.add (new NewValue ("exponent", "1E3"));
+      aInvalid.add (new NewValue ("infinity", "INF"));
+      aInvalid.add (new NewValue ("not a number", "NaN"));
       if (TYPE_INTEGER.equals (sType))
-        aValues.add (new NewValue ("decimal point", "1.0"));
+        aInvalid.add (new NewValue ("decimal point", "1.0"));
     }
+    // Only a stated type (parameter or schema) makes them certainly invalid, not the default one
+    for (final NewValue aValue : aInvalid)
+      aValues.add (new NewValue (aValue.name (), aValue.value (), bTypeStated));
   }
 
   private static void _addRelative (@NonNull final ICommonsList <NewValue> aValues, @NonNull final BigDecimal aValue)
@@ -400,6 +408,7 @@ public final class NumberMutator extends AbstractCharacterDataMutator
           sType = sSchemaType;
     }
 
+    final boolean bTypeStated = aCtx.getParameters ().has (PARAM_TYPE) || aSchema != null;
     final boolean bTotalDigitsParam = aCtx.getParameters ().has (PARAM_TOTAL_DIGITS);
     final boolean bFractionDigitsParam = aCtx.getParameters ().has (PARAM_FRACTION_DIGITS);
     Integer aTotalDigits = bTotalDigitsParam ? aTotalDigitsParam : aSchema != null ? aSchema.totalDigits () : null;
@@ -540,17 +549,30 @@ public final class NumberMutator extends AbstractCharacterDataMutator
                                                      aFractionDigits,
                                                      !TYPE_INTEGER.equals (sType));
         case MODE_LEXICAL -> _addLexical (aAll, sType, aValue);
-        case MODE_INVALID -> _addInvalid (aAll, sType);
+        case MODE_INVALID -> _addInvalid (aAll, sType, bTypeStated);
         case MODE_RELATIVE -> _addRelative (aAll, aValue);
         default -> throw new IllegalStateException ("Unexpected mode '" + sMode + "'");
       }
 
-    final ICommonsSet <String> aSeen = new CommonsHashSet <> ();
-    aSeen.add (sCurrentValue);
+    // The first variant of a value is kept; it is known to be invalid if any variant of the value is
+    final ICommonsMap <String, Integer> aSeen = new CommonsHashMap <> ();
     final ICommonsList <NewValue> ret = new CommonsArrayList <> ();
     for (final NewValue aNewValue : aAll)
-      if (aSeen.add (aNewValue.value ()))
-        ret.add (aNewValue);
+      if (!aNewValue.value ().equals (sCurrentValue))
+      {
+        final Integer aIndex = aSeen.get (aNewValue.value ());
+        if (aIndex == null)
+        {
+          aSeen.put (aNewValue.value (), Integer.valueOf (ret.size ()));
+          ret.add (aNewValue);
+        }
+        else
+          if (aNewValue.knownInvalid ())
+          {
+            final NewValue aFirst = ret.get (aIndex.intValue ());
+            ret.set (aIndex.intValue (), new NewValue (aFirst.name (), aFirst.value (), true));
+          }
+      }
     return ret;
   }
 }

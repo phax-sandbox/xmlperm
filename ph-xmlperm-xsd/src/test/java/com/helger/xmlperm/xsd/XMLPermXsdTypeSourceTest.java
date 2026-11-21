@@ -115,4 +115,43 @@ public final class XMLPermXsdTypeSourceTest
     // A parameter replaces the schema bound of its side only
     assertEquals (new CommonsArrayList <> ("0", "-0.01", "10", "10.01"), _values (aDocs, 8, 12, "<a3>([^<]*)</a3>"));
   }
+
+  @Test
+  public void testDerivedExpectationsAreMet ()
+  {
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    // Every mode on a schema typed amount, and the invalid mode on a string (where nothing is known)
+    final String sXML = "<doc xmlns='urn:t'>" +
+                        "<?xmute mutator=\"number\"?><a1>12.5</a1>" +
+                        "<?xmute mutator=\"number\" attribute=\"qty\"?><a2 qty=\"5\">1</a2>" +
+                        "<a3>3</a3>" +
+                        "<?xmute mutator=\"number\" mode=\"invalid\"?><note>x</note>" +
+                        "</doc>";
+    final XMLPermAnalysis aAnalysis = aEngine.analyze (sXML.getBytes (StandardCharsets.UTF_8), "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+
+    final ICommonsList <String> aDerivedInvalid = new CommonsArrayList <> ();
+    final ICommonsList <String> aNotMet = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      if (x.isSchemaExpectationDerived ())
+        aDerivedInvalid.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName ());
+      if (!aCheck.isExpectationMet ())
+        aNotMet.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName () + ": " + aCheck.verdict ());
+    });
+    // No derived expectation is wrong
+    assertTrue (aNotMet.toString (), aNotMet.isEmpty ());
+    // Bounds, digits and lexically invalid values of both numeric targets are derived
+    assertTrue (aDerivedInvalid.toString (), aDerivedInvalid.contains ("below min-inclusive"));
+    assertTrue (aDerivedInvalid.toString (), aDerivedInvalid.contains ("max-exclusive"));
+    assertTrue (aDerivedInvalid.toString (), aDerivedInvalid.contains ("fraction-digits 3"));
+    assertTrue (aDerivedInvalid.toString (), aDerivedInvalid.contains ("above max-inclusive"));
+    assertTrue (aDerivedInvalid.toString (), aDerivedInvalid.contains ("decimal point"));
+    // 2 + 1 + 13 for a1 (boundary, precision, invalid), 2 + 14 for qty (boundary, invalid), none for the string
+    assertEquals (aDerivedInvalid.toString (), 2 + 1 + 13 + 2 + 14, aDerivedInvalid.size ());
+  }
 }

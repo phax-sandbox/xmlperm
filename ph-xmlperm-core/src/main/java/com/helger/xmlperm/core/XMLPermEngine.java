@@ -605,7 +605,9 @@ public final class XMLPermEngine
                                               new CommonsArrayList <> (new MutationResult.AppliedMutation (aDecl,
                                                                                                            aDV.variantIndex (),
                                                                                                            aDV.variant ()
-                                                                                                              .getName ())),
+                                                                                                              .getName (),
+                                                                                                           aDV.variant ()
+                                                                                                              .isKnownInvalid ())),
                                               aCopy));
       }
     return nIndex;
@@ -648,7 +650,10 @@ public final class XMLPermEngine
       {
         final DeclarationVariant aDV = aAllVariants.get (i).get (aPos[i]);
         aDV.variant ().apply (aTargets.get (i));
-        aApplied.add (new MutationResult.AppliedMutation (aDecls.get (i), aDV.variantIndex (), aDV.variant ().getName ()));
+        aApplied.add (new MutationResult.AppliedMutation (aDecls.get (i),
+                                                          aDV.variantIndex (),
+                                                          aDV.variant ().getName (),
+                                                          aDV.variant ().isKnownInvalid ()));
       }
       aConsumer.accept (new MutationResult (++nIndex, true, aApplied, aCopy));
 

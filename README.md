@@ -210,9 +210,18 @@ Custom mutators implement `IMutatorSPI` and are registered via
 ## XML Schema validation
 
 The flags `schema-valid` and `schema-invalid` declare whether a document with this mutation is
-expected to be valid against the XML Schema. A declaration without either flag has no expectation.
-In combine mode a document is expected to be invalid if at least one of its declarations expects
-invalid, valid if all of its declarations expect valid, and has no expectation otherwise.
+expected to be valid against the XML Schema. They apply to all variants of the declaration.
+
+A declaration without either flag gets an expectation per variant where the mutator can prove one:
+"invalid" for a variant that violates a constraint the declaration states or the schema type of
+the target defines - `number` values beyond a bound, an exclusive bound itself, too many digits,
+lexically invalid values of a stated `type`; `length` values shorter than `min-length` or longer
+than `max-length`. Mutators never derive "valid", because constraints they do not know (patterns,
+enumerations, assertions) may still apply; all other variants have no expectation. So a single
+`number` declaration covers both sides of a bound, without splitting it.
+
+In combine mode a document is expected to be invalid if at least one of its mutations expects
+invalid, valid if all of its mutations expect valid, and has no expectation otherwise.
 
 The module `ph-xmlperm-xsd` validates each generated document - exactly the serialised bytes that are
 written - with the native validator of phoxtrot (XSD 1.0 or 1.1, all errors reported) and compares
@@ -297,7 +306,7 @@ repeated runs with the same seed create the same manifest.
     "documents": [ ..., {
       "file": "simple-2-1.xml",
       "mutations": [ { "declaration": 2, "variant": 1, "name": "value 'XXX'" } ],
-      "schemaExpectation": "invalid",
+      "schemaExpectation": "invalid", "schemaExpectationSource": "declared",
       "xsd": { "expected": "invalid", "verdict": "invalid", "expectationMet": true,
                "errors": [ { "line": 4, "column": 28, "code": "cvc-enumeration-valid",
                              "message": "value \"XXX\" is not in the enumeration", "path": "/Doc[1]/Amount[1]" } ] }
@@ -318,8 +327,9 @@ repeated runs with the same seed create the same manifest.
   `documents`.
 * `baseDocument` - only with `--xsd`: the validation of the input without mutations.
 * `documents` - every created document with its file name (relative to the output directory),
-  the applied mutation(s) (several in combine mode), the expectation and, with `--xsd`, the
-  validation result. `verdict` is `valid`, `invalid` or `no-verdict`; `line` and `column` of an
+  the applied mutation(s) (several in combine mode; `knownInvalid` marks a variant the mutator
+  knows to be invalid), the expectation with its source (`declared` or `derived`, only if there is
+  an expectation) and, with `--xsd`, the validation result. `verdict` is `valid`, `invalid` or `no-verdict`; `line` and `column` of an
   error refer to the generated document.
 
 Fields without a value are omitted.
@@ -365,6 +375,7 @@ v1.0.0 - work in progress
 * Mutation declarations as `xmute` (xml-mutate compatible) and `xmlperm` processing instructions
 * Target selection via next sibling, `node`, `xpath` (with `$pi`) and `attribute`
 * Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
+* XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
 * 21 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed

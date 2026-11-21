@@ -55,6 +55,20 @@ public interface IMutationVariant
   void apply (@NonNull IMutationTarget aTarget);
 
   /**
+   * @return <code>true</code> if the mutator knows that a document with this variant violates a
+   *         constraint that the declaration states (its parameters) or that the schema type of the
+   *         target defines, e.g. a value below a declared lower bound. It is used as XML Schema
+   *         expectation "invalid" if the declaration has no <code>schema-valid</code> or
+   *         <code>schema-invalid</code> flag. Mutators never derive "valid", because constraints
+   *         they do not know (patterns, enumerations, assertions) may still apply. Default is
+   *         <code>false</code>.
+   */
+  default boolean isKnownInvalid ()
+  {
+    return false;
+  }
+
+  /**
    * Create a variant from a name and a callback.
    *
    * @param sName
@@ -65,6 +79,26 @@ public interface IMutationVariant
    */
   @NonNull
   static IMutationVariant of (@NonNull @Nonempty final String sName, @NonNull final Consumer <IMutationTarget> aApplier)
+  {
+    return of (sName, false, aApplier);
+  }
+
+  /**
+   * Create a variant from a name, the knowledge whether it is invalid, and a callback.
+   *
+   * @param sName
+   *        The variant name. May neither be <code>null</code> nor empty.
+   * @param bKnownInvalid
+   *        <code>true</code> if the variant is known to violate a stated constraint, see
+   *        {@link #isKnownInvalid()}.
+   * @param aApplier
+   *        The callback applying the variant. May not be <code>null</code>.
+   * @return A new variant and never <code>null</code>.
+   */
+  @NonNull
+  static IMutationVariant of (@NonNull @Nonempty final String sName,
+                              final boolean bKnownInvalid,
+                              @NonNull final Consumer <IMutationTarget> aApplier)
   {
     ValueEnforcer.notEmpty (sName, "Name");
     ValueEnforcer.notNull (aApplier, "Applier");
@@ -80,6 +114,11 @@ public interface IMutationVariant
       public void apply (@NonNull final IMutationTarget aTarget)
       {
         aApplier.accept (aTarget);
+      }
+
+      public boolean isKnownInvalid ()
+      {
+        return bKnownInvalid;
       }
 
       @Override

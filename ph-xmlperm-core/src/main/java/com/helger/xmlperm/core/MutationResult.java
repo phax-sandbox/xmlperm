@@ -51,12 +51,37 @@ public final class MutationResult
    *        all targets).
    * @param variantName
    *        The name of the variant. Never <code>null</code>.
+   * @param knownInvalid
+   *        <code>true</code> if the mutator knows the variant to be invalid (see
+   *        {@link com.helger.xmlperm.api.IMutationVariant#isKnownInvalid()}).
    * @author Philip Helger
    */
   public record AppliedMutation (@NonNull MutationDeclaration declaration,
                                  @Nonnegative int variantIndex,
-                                 @NonNull @Nonempty String variantName)
-  {}
+                                 @NonNull @Nonempty String variantName,
+                                 boolean knownInvalid)
+  {
+    /**
+     * @return The expectation of the declaration if it has one, else "invalid" for a variant known
+     *         to be invalid, else unspecified. Never <code>null</code>.
+     */
+    @NonNull
+    public EExpectedValidity getSchemaExpectation ()
+    {
+      final EExpectedValidity eDeclared = declaration.getSchemaExpectation ();
+      if (eDeclared != EExpectedValidity.UNSPECIFIED)
+        return eDeclared;
+      return knownInvalid ? EExpectedValidity.INVALID : EExpectedValidity.UNSPECIFIED;
+    }
+
+    /**
+     * @return <code>true</code> if the expectation is derived from the variant, not declared.
+     */
+    public boolean isSchemaExpectationDerived ()
+    {
+      return knownInvalid && declaration.getSchemaExpectation () == EExpectedValidity.UNSPECIFIED;
+    }
+  }
 
   private final int m_nIndex;
   private final boolean m_bCombined;
@@ -104,9 +129,10 @@ public final class MutationResult
 
   /**
    * Get the expected XML Schema validation result of this document. With a single mutation it is
-   * the expectation of its declaration. With several mutations (combine mode) the document is
-   * expected to be invalid if at least one declaration expects invalid, valid if all declarations
-   * expect valid, and unspecified otherwise.
+   * the expectation of its declaration, or "invalid" if the declaration has none and the variant is
+   * known to be invalid (see {@link AppliedMutation#getSchemaExpectation()}). With several
+   * mutations (combine mode) the document is expected to be invalid if at least one mutation
+   * expects invalid, valid if all mutations expect valid, and unspecified otherwise.
    *
    * @return The expectation. Never <code>null</code>.
    */
@@ -116,13 +142,27 @@ public final class MutationResult
     boolean bAllValid = true;
     for (final AppliedMutation aApplied : m_aAppliedMutations)
     {
-      final EExpectedValidity eExpected = aApplied.declaration ().getSchemaExpectation ();
+      final EExpectedValidity eExpected = aApplied.getSchemaExpectation ();
       if (eExpected == EExpectedValidity.INVALID)
         return EExpectedValidity.INVALID;
       if (eExpected != EExpectedValidity.VALID)
         bAllValid = false;
     }
     return bAllValid && m_aAppliedMutations.isNotEmpty () ? EExpectedValidity.VALID : EExpectedValidity.UNSPECIFIED;
+  }
+
+  /**
+   * @return <code>true</code> if the expectation is "invalid" only because of variants known to be
+   *         invalid, without a declaration expecting invalid.
+   */
+  public boolean isSchemaExpectationDerived ()
+  {
+    if (getSchemaExpectation () != EExpectedValidity.INVALID)
+      return false;
+    for (final AppliedMutation aApplied : m_aAppliedMutations)
+      if (aApplied.declaration ().getSchemaExpectation () == EExpectedValidity.INVALID)
+        return false;
+    return true;
   }
 
   /**

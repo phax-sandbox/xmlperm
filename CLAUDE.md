@@ -68,8 +68,11 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
 `../phoxtrot`; `XsdSchema.compileFiles` + `validateText`, thread-safe, schema compiled once; `EXsdVersion` is in
 `phoxtrot-xpath`) and compares the verdict (`EXsdVerdict`: valid, invalid, no-verdict for
 `XsdUnsupportedException`) with the expectation (`EExpectedValidity` in core:
-`MutationDeclaration.getSchemaExpectation`, `MutationResult.getSchemaExpectation` combines several declarations:
-any invalid -> invalid, all valid -> valid, else unspecified). Validation works on the serialised text, so it judges
+`MutationDeclaration.getSchemaExpectation` from the flags; per variant `AppliedMutation.getSchemaExpectation`: the
+declared one, else "invalid" if `IMutationVariant.isKnownInvalid` - mutators only ever derive "invalid", never
+"valid", and only for constraints the declaration states or the schema type defines (`number`: `invalid` mode only with
+a stated `type` or schema type, not the default `decimal`); `MutationResult.getSchemaExpectation` combines the mutations:
+any invalid -> invalid, all valid -> valid, else unspecified; `isSchemaExpectationDerived` for the manifest). Validation works on the serialised text, so it judges
 exactly the written bytes; error lines refer to the generated document.
 `XMLPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
 declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
