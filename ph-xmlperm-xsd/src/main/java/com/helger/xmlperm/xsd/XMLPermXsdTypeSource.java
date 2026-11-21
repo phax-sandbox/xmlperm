@@ -120,7 +120,8 @@ public final class XMLPermXsdTypeSource implements ISchemaTypeSource
                                aFacets.maxExclusive (),
                                aFacets.totalDigits (),
                                aFacets.fractionDigits (),
-                               new CommonsArrayList <> (aType.getEnumeration ()));
+                               new CommonsArrayList <> (aType.getEnumeration ()),
+                               aFacets.patterns ());
   }
 
   @NonNull

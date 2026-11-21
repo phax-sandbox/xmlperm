@@ -132,6 +132,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `length` | character content | `lengths`, `min-length`, `max-length`, `charset` (`alpha`, `alnum` default, `numeric`) | Random text of each length, plus min-1, min, max, max+1 |
 | `number` | character content | `mode` (`boundary`, `precision`, `lexical`, `invalid`, `relative`; default all applicable), `type` (`decimal` default, `integer`, `double`), `min-inclusive`, `max-inclusive`, `min-exclusive`, `max-exclusive`, `total-digits`, `fraction-digits` | See below |
 | `regex` | character content | `expression` (required, repeatable): `/pattern/replacement/flags` | One per expression that matches (see below) |
+| `pattern` (in `ph-xmlperm-xsd`) | character content | `pattern` (repeatable, alternatives; default: the pattern facets of the schema type), `mode` (`match`, `violate`; default both) | Values matching and violating XSD patterns (see below) |
 | `case` | character content | `mode` (`upper`, `lower`; default both) | One per mode |
 | `chars` | character content | `set` (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`, `zwsp`, `bom`, `rtl`, `combining`, `latin1`, `cjk`, `emoji`; default all), `position` (`prefix`, `suffix` default, `replace`) | One per set and position |
 | `to-cdata` | element, text | - | The text becomes a CDATA section |
@@ -181,6 +182,16 @@ Notes:
   refers to a group). Flags: `g` replaces all matches (default: the first only), `i` ignores the
   case, `m` lets `^`/`$` match at line breaks, `s` lets `.` match line breaks. An expression that
   does not match the current content creates no variant and a warning.
+* `pattern` generates values from XSD regular expressions: matching ones (shortest, typical, longest:
+  repetitions at the minimum, random, at the maximum or minimum + 10) and violating ones (one
+  repetition too few or too many, a character outside a class, the empty value). Several `pattern`
+  keys are alternatives, like the patterns of one XSD restriction step; without the key the pattern
+  facets of the schema type of the target are used (all restriction steps). Every value is verified
+  with the XSD pattern matcher of phoxtrot, so violating values are known to be invalid - except
+  values that whitespace normalisation could change. Unicode categories and blocks are
+  approximated; a pattern whose characters cannot be found creates fewer values. The mutator is part
+  of `ph-xmlperm-xsd` and available whenever that module is on the class path (always in the
+  command line client).
 * Qualified names in `name` (for `rename` and `wrap`) are resolved like in XML: a prefix must be
   bound at the declaration, an unprefixed element name is in the default namespace in scope, an
   unprefixed attribute name has no namespace.
@@ -432,6 +443,7 @@ v1.0.0 - work in progress
 * Target selection via next sibling, `node`, `xpath` (with `$pi`; XPath 1.0, or XPath 3.1 with the default namespace via `xpath-version` in the document declaration) and `attribute`
 * Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
 * XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
+* The `pattern` mutator (`ph-xmlperm-xsd`) creates values matching and violating XSD pattern facets, from a parameter or the schema type
 * 22 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed

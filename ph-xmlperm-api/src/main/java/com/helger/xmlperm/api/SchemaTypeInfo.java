@@ -48,6 +48,10 @@ import com.helger.collection.commons.ICommonsList;
  *        The maximum number of fraction digits. May be <code>null</code>.
  * @param enumeration
  *        The allowed values, empty if not restricted. Never <code>null</code>.
+ * @param patterns
+ *        The pattern facets (XSD regular expressions): one entry per restriction step, nearest
+ *        first. A value must match every entry, and within an entry one of its alternatives. Empty
+ *        if not restricted. Never <code>null</code>.
  * @author Philip Helger
  */
 public record SchemaTypeInfo (@NonNull @Nonempty String builtinType,
@@ -58,5 +62,6 @@ public record SchemaTypeInfo (@NonNull @Nonempty String builtinType,
                               @Nullable String maxExclusive,
                               @Nullable Integer totalDigits,
                               @Nullable Integer fractionDigits,
-                              @NonNull ICommonsList <String> enumeration)
+                              @NonNull ICommonsList <String> enumeration,
+                              @NonNull ICommonsList <ICommonsList <String>> patterns)
 {}

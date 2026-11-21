@@ -27,6 +27,7 @@ import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.phoxtrot.xpath.context.EXsdVersion;
+import com.helger.phoxtrot.xsd.XsdCompileOptions;
 import com.helger.phoxtrot.xsd.XsdError;
 import com.helger.phoxtrot.xsd.XsdInvalidException;
 import com.helger.phoxtrot.xsd.XsdSchema;
@@ -160,7 +161,10 @@ public final class XMLPermXsdValidator
   {
     ValueEnforcer.notEmpty (aFiles, "Files");
     ValueEnforcer.notNull (eVersion, "Version");
-    return new XMLPermXsdValidator (XsdSchema.compileFiles (aFiles, eVersion, null));
+    // The sources of the pattern facets are kept, so that the pattern mutator can use them
+    return new XMLPermXsdValidator (XsdSchema.compileFiles (aFiles,
+                                                            eVersion,
+                                                            new XsdCompileOptions ().setKeepDocumentation (true)));
   }
 
   @Override

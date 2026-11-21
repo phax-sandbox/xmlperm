@@ -52,7 +52,7 @@ public abstract class AbstractCharacterDataMutator extends AbstractMutator
    *        <code>true</code> if the value is known to violate a stated constraint, see
    *        {@link IMutationVariant#isKnownInvalid()}.
    */
-  protected record NewValue (@NonNull @Nonempty String name, @NonNull String value, boolean knownInvalid)
+  public record NewValue (@NonNull @Nonempty String name, @NonNull String value, boolean knownInvalid)
   {
     /**
      * Constructor for a value without known validity.

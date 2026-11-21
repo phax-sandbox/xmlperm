@@ -81,6 +81,12 @@ exactly the written bytes; error lines refer to the generated document.
 `XMLPermXPath31Evaluator` implements the api `IXPathEvaluator` with phoxtrot (`DomToXdm.convertWithMapping` once per
 document plus a reverse identity map; default namespace in scope = default element namespace; the default resource
 resolver finds nothing, so `doc ()` cannot read files); the CLI always registers it.
+`PatternMutator` (mutator `pattern`, SPI file of this module, so it is only available with ph-xmlperm-xsd) generates
+values with the package-private `XsdRegexGenerator` (own XSD regex parser; char classes are predicates plus probe
+characters, categories/blocks approximated with the JDK) and verifies every value with phoxtrot `XsdPatternMatcher` -
+only verified non-matches are known invalid (and only if whitespace normalisation cannot change them). Schema patterns
+come from `SchemaTypeInfo.patterns` (one list per restriction step), which needs the schema compiled with
+`XsdCompileOptions.setKeepDocumentation (true)` - `XMLPermXsdValidator.createFromFiles` does that.
 `XMLPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
 declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
 node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to `SchemaTypeInfo` with

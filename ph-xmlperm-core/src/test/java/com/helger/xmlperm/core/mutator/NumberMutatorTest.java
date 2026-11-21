@@ -192,6 +192,7 @@ public final class NumberMutatorTest
                                                                                                                                              null,
                                                                                                                                              null,
                                                                                                                                              Integer.valueOf (0),
+                                                                                                                                             new CommonsArrayList <> (),
                                                                                                                                              new CommonsArrayList <> ())
                                                                                                                        : null);
     // A text node target uses the type of its parent element
