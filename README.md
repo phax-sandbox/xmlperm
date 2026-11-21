@@ -126,6 +126,7 @@ attribute, or the data of a text node, CDATA section or comment.
 |-------------------|---------|------------|----------|
 | `identity` (`noop`) | all | - | The unchanged document |
 | `doctype` | root element | `payloads` (`doctype`, `internal-subset`, `internal-entity`, `external-entity`, `external-dtd`, `parameter-entity`; default all) | A document type declaration, to test that consumers reject DTDs and do not resolve external entities. Static, harmless payloads: external identifiers are unresolvable `urn:xmlperm:...` URNs (no network access), no entity expansion bombs |
+| `xml-declaration` | root element | - | The XML declaration written differently: none, without encoding, with single quotes, `standalone="yes"`/`"no"`, `version="1.1"` |
 | `encoding` | root element | `encodings` (`utf-16`, `utf-16le`, `utf-8-bom`, `iso-8859-1`, `us-ascii`, `wrong-declaration`; default all) | The whole document in another encoding: UTF-16 with byte order mark, UTF-16LE without, UTF-8 with byte order mark, ISO-8859-1 and US-ASCII (other characters as character references), UTF-8 bytes declared as ISO-8859-1 (only with non-ASCII characters). An encoding that cannot represent a character of a name, comment, processing instruction or CDATA section is skipped |
 | `remove` | all | - | The target is removed (with the whitespace before it). Not for the root element |
 | `empty` | all | `remove-attributes` | All children of an element are removed (optionally its attributes too); other targets get empty content |
@@ -479,7 +480,8 @@ v1.0.0 - work in progress
 * The `doctype` mutator adds document type declarations with harmless DTD and entity payloads
 * The `xsi-type` mutator for type substitution
 * The `id-ref` mutator for duplicate IDs and dangling references
-* 34 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
+* The `xml-declaration` mutator for variants of the XML declaration
+* 35 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)

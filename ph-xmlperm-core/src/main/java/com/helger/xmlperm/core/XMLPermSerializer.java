@@ -97,6 +97,11 @@ public final class XMLPermSerializer
     String s = sUTF8Text;
     if (s.startsWith (UTF8_DECLARATION))
       s = UTF8_DECLARATION.replace ("UTF-8", aEncoding.declaredEncoding ()) + s.substring (UTF8_DECLARATION.length ());
+    return _toBytes (s, aEncoding);
+  }
+
+  private static byte @NonNull [] _toBytes (@NonNull final String s, @NonNull final XMLPermEncoding aEncoding)
+  {
     final CharsetEncoder aEncoder = aEncoding.charset ().newEncoder ();
     final StringBuilder aSB = new StringBuilder (s.length ());
     s.codePoints ().forEach (c -> {
@@ -130,11 +135,19 @@ public final class XMLPermSerializer
     final byte [] aUTF8 = _getAsUTF8Bytes (aDoc);
     final XMLPermDoctype aDoctype = XMLPermDoctype.getOfDocument (aDoc);
     final XMLPermEncoding aEncoding = XMLPermEncoding.getOfDocument (aDoc);
-    if (aDoctype == null && aEncoding == null)
+    final XMLPermXmlDeclaration aXmlDecl = XMLPermXmlDeclaration.getOfDocument (aDoc);
+    if (aDoctype == null && aEncoding == null && aXmlDecl == null)
       return aUTF8;
     String sText = new String (aUTF8, StandardCharsets.UTF_8);
     if (aDoctype != null)
       sText = _addDoctype (sText, aDoctype);
+    if (aXmlDecl != null && sText.startsWith (UTF8_DECLARATION))
+    {
+      // Written last, with the declared encoding
+      final String sEncoding = aEncoding == null ? "UTF-8" : aEncoding.declaredEncoding ();
+      sText = aXmlDecl.getAsString (sEncoding) + sText.substring (UTF8_DECLARATION.length () + 1);
+      return aEncoding == null ? sText.getBytes (StandardCharsets.UTF_8) : _toBytes (sText, aEncoding);
+    }
     return aEncoding == null ? sText.getBytes (StandardCharsets.UTF_8) : _encode (sText, aEncoding);
   }
 

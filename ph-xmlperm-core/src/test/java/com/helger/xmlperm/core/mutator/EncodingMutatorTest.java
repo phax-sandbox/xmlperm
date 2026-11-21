@@ -106,6 +106,30 @@ public final class EncodingMutatorTest
   }
 
   @Test
+  public void testXmlDeclaration ()
+  {
+    final ICommonsList <String> aTexts = new CommonsArrayList <> ();
+    for (final MutationResult aResult : _generate ("<?xmute mutator=\"xml-declaration\"?><r/>"))
+      aTexts.add (new String (aResult.getAsBytes (), StandardCharsets.UTF_8));
+    assertEquals (new CommonsArrayList <> ("<r/>\n",
+                                           "<?xml version=\"1.0\"?>\n<r/>\n",
+                                           "<?xml version='1.0' encoding='UTF-8'?>\n<r/>\n",
+                                           "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<r/>\n",
+                                           "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n<r/>\n",
+                                           "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n<r/>\n"),
+                  aTexts);
+
+    // Combined with an encoding, the declaration names that encoding
+    final XMLPermSettings aCombine = new XMLPermSettings ().setCombine (true);
+    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze ("<?xmute mutator=\"encoding\" encodings=\"iso-8859-1\"?>" +
+                                                                 "<?xmute mutator=\"xml-declaration\"?><r/>",
+                                                                 aCombine);
+    final ICommonsList <String> aCombined = new CommonsArrayList <> ();
+    new XMLPermEngine (aCombine).generate (aAnalysis, x -> aCombined.add (new String (x.getAsBytes (), StandardCharsets.ISO_8859_1)));
+    assertEquals ("<?xml version='1.0' encoding='ISO-8859-1'?>\n<r/>\n", aCombined.get (2));
+  }
+
+  @Test
   public void testSkipped ()
   {
     // A non-Latin-1 element name: no ISO-8859-1 and US-ASCII; only ASCII: no wrong declaration

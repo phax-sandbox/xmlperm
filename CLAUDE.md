@@ -62,7 +62,8 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
   string once and copies runs of bytes found via a `boolean[256]` safe table - keep it that way. ph-commons
   `XMLWriter` is not used: it reorders namespace declarations, writes `<x />` and was 7x slower (still about 2x after
   the `StringReplace`/`XMLCharHelper`/`XMLMaskHelper` fixes in ph-commons 12.7.2: ~170-200 us per 220 KB e-invoice).
-- Document level serialisation (mutators `encoding`, `doctype`): an `XMLPermDoctype` (written after the XML
+- Document level serialisation (mutators `encoding`, `doctype`, `xml-declaration`): an `XMLPermXmlDeclaration` (built
+  last, naming the declared encoding), an `XMLPermDoctype` (written after the XML
   declaration; an entity reference replaces the private-use `XMLPermDoctype.PLACEHOLDER` text) and/or an
   `XMLPermEncoding` are attached to the document copy as DOM user
   data; `XMLPermSerializer.getAsBytes` then writes UTF-8 with the fast writer and re-encodes (declaration replaced,
