@@ -44,6 +44,27 @@ xml-mutate) or `xmlperm` (same syntax). Its data is a list of `key="value"` pair
 * Values are enclosed in double or single quotes. There are no escape sequences - a value containing
   a double quote uses single quotes. Characters like `<` and `&` are written literally.
 * Whitespace around `=` is allowed.
+* List values (e.g. of `values`) are separated by commas. `values` has a `separator` key for values
+  that contain commas themselves: `values="1,5|2,5" separator="|"`.
+
+### Notation declaration
+
+A document may select one of the two processing instruction targets with a notation declaration
+before the root element:
+
+```xml
+<?xmlperm notation="xmute"?>
+<Invoice>
+  ...
+</Invoice>
+```
+
+* `notation` is `xmute` or `xmlperm`. Only declarations with that target are processed; processing
+  instructions with the other target stay unchanged in the generated documents. The notation
+  declaration itself is removed.
+* The notation declaration is optional. Without it, both targets are processed, but a document must
+  not use both.
+* It must be placed before the root element, contain only the key `notation` and appear at most once.
 
 Common keys, valid for every mutator:
 
@@ -329,6 +350,7 @@ v1.0.0 - work in progress
 * Initial version
 * Mutation declarations as `xmute` (xml-mutate compatible) and `xmlperm` processing instructions
 * Target selection via next sibling, `node`, `xpath` (with `$pi`) and `attribute`
+* Optional notation declaration (`<?xmlperm notation="xmute"?>`) to process only one of the two targets
 * 21 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed

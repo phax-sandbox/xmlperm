@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
+import java.util.function.Consumer;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
@@ -169,6 +170,52 @@ public final class XMLPermEngine
     return ret;
   }
 
+  private static boolean _isBeforeDocumentElement (@NonNull final Node aNode)
+  {
+    if (!(aNode.getParentNode () instanceof Document))
+      return false;
+    for (Node aSibling = aNode.getNextSibling (); aSibling != null; aSibling = aSibling.getNextSibling ())
+      if (aSibling.getNodeType () == Node.ELEMENT_NODE)
+        return true;
+    return false;
+  }
+
+  /**
+   * Check a notation declaration.
+   *
+   * @return The processing instruction target it selects, or <code>null</code> if an error was
+   *         reported.
+   */
+  @Nullable
+  private static String _checkNotation (@NonNull final ProcessingInstruction aPI,
+                                        @NonNull final MutationParameters aParams,
+                                        final boolean bHasNotation,
+                                        @NonNull final Consumer <String> aErrorHandler)
+  {
+    if (bHasNotation)
+    {
+      aErrorHandler.accept ("Only one notation declaration is allowed");
+      return null;
+    }
+    if (!_isBeforeDocumentElement (aPI))
+    {
+      aErrorHandler.accept ("The notation declaration must be placed before the root element");
+      return null;
+    }
+    if (aParams.getAllKeys ().size () != 1 || aParams.getCount (CXMLPerm.KEY_NOTATION) != 1)
+    {
+      aErrorHandler.accept ("The notation declaration may only contain the key '" + CXMLPerm.KEY_NOTATION + "' once");
+      return null;
+    }
+    final String sValue = aParams.getFirst (CXMLPerm.KEY_NOTATION);
+    for (final String sTarget : new String [] { CXMLPerm.PI_TARGET_XMUTE, CXMLPerm.PI_TARGET_XMLPERM })
+      if (sTarget.equalsIgnoreCase (sValue))
+        return sTarget;
+    aErrorHandler.accept ("Invalid value '" + sValue + "' of key '" + CXMLPerm.KEY_NOTATION + "'. Allowed are '" +
+                          CXMLPerm.PI_TARGET_XMUTE + "' and '" + CXMLPerm.PI_TARGET_XMLPERM + "'");
+    return null;
+  }
+
   private static void _validateKeys (@NonNull final MutationParameters aParams,
                                      @NonNull final IMutatorSPI aMutator,
                                      @NonNull final MutationContext aCtx)
@@ -293,14 +340,71 @@ public final class XMLPermEngine
     if (aDoc == null)
       return new XMLPermAnalysis (sResourceID, null, aDecls, aErrorList);
 
+    final ICommonsList <ProcessingInstruction> aAllPIs = new CommonsArrayList <> ();
+    _collectDeclarationPIsRecursive (aDoc, aAllPIs);
+    final ICommonsList <Integer> aAllLines = _readDeclarationLines (aXML);
+
+    // The optional notation declaration selects the processing instruction target of the
+    // declarations
+    ProcessingInstruction aNotationPI = null;
+    String sNotation = null;
     final ICommonsList <ProcessingInstruction> aPIs = new CommonsArrayList <> ();
-    _collectDeclarationPIsRecursive (aDoc, aPIs);
+    final ICommonsList <Integer> aLines = new CommonsArrayList <> ();
+    for (int i = 0; i < aAllPIs.size (); ++i)
+    {
+      final ProcessingInstruction aPI = aAllPIs.get (i);
+      final int nLine = i < aAllLines.size () ? aAllLines.get (i).intValue () : -1;
+      final MutationParameters aParams = DeclarationParser.parse (aPI.getData (), x -> {});
+      if (aParams != null && aParams.has (CXMLPerm.KEY_NOTATION))
+      {
+        final String sTarget = _checkNotation (aPI,
+                                               aParams,
+                                               aNotationPI != null,
+                                               sErrorText -> aErrorList.add (SingleError.builderError ()
+                                                                                        .errorLocation (new SimpleLocation (sResourceID,
+                                                                                                                            nLine,
+                                                                                                                            -1))
+                                                                                        .errorText (sErrorText)
+                                                                                        .build ()));
+        if (sTarget != null)
+        {
+          aNotationPI = aPI;
+          sNotation = sTarget;
+        }
+      }
+      else
+      {
+        aPIs.add (aPI);
+        aLines.add (Integer.valueOf (nLine));
+      }
+    }
+    if (sNotation != null)
+    {
+      // Declarations of the other target stay in the document
+      for (int i = aPIs.size () - 1; i >= 0; --i)
+        if (!sNotation.equals (aPIs.get (i).getTarget ()))
+        {
+          aPIs.remove (i);
+          aLines.remove (i);
+        }
+    }
+    else
+      if (aPIs.containsAny (x -> CXMLPerm.PI_TARGET_XMUTE.equals (x.getTarget ())) &&
+          aPIs.containsAny (x -> CXMLPerm.PI_TARGET_XMLPERM.equals (x.getTarget ())))
+        aErrorList.add (SingleError.builderError ()
+                                   .errorLocation (new SimpleLocation (sResourceID))
+                                   .errorText ("The document uses both '" + CXMLPerm.PI_TARGET_XMUTE + "' and '" +
+                                               CXMLPerm.PI_TARGET_XMLPERM +
+                                               "' declarations. Select one with a notation declaration like <?" +
+                                               CXMLPerm.PI_TARGET_XMLPERM + " " + CXMLPerm.KEY_NOTATION +
+                                               "=\"" + CXMLPerm.PI_TARGET_XMUTE + "\"?> before the root element")
+                                   .build ());
+
     if (aPIs.isEmpty ())
       aErrorList.add (SingleError.builderWarn ()
                                  .errorLocation (new SimpleLocation (sResourceID))
                                  .errorText ("The document contains no mutation declaration")
                                  .build ());
-    final ICommonsList <Integer> aLines = _readDeclarationLines (aXML);
 
     for (int i = 0; i < aPIs.size (); ++i)
     {
@@ -357,7 +461,10 @@ public final class XMLPermEngine
     {
       // Remove the declarations, then remember where the targets are. The variants keep no
       // references to the document, so they stay valid.
-      XMLPermDOMHelper.removeAllDeclarationPIs (aDoc);
+      for (final ProcessingInstruction aPI : aPIs)
+        XMLPermDOMHelper.removeWithPrecedingWhitespace (aPI);
+      if (aNotationPI != null)
+        XMLPermDOMHelper.removeWithPrecedingWhitespace (aNotationPI);
       for (final MutationDeclaration aDecl : aDecls)
         for (final MutationDeclaration.Target aTarget : aDecl.targets ())
           aTarget.setLocator (TargetLocator.create (aTarget.getTarget ()));

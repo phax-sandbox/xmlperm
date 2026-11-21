@@ -332,31 +332,4 @@ public final class XMLPermDOMHelper
     return eType == EMutationTargetType.COMMENT ? getCommentDataError (sValue) : null;
   }
 
-  private static void _collectDeclarationPIsRecursive (@NonNull final Node aParent,
-                                                       @NonNull final ICommonsList <Node> aTarget)
-  {
-    for (Node aChild = aParent.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
-    {
-      if (isDeclarationPI (aChild))
-        aTarget.add (aChild);
-      else
-        if (aChild.getNodeType () == Node.ELEMENT_NODE)
-          _collectDeclarationPIsRecursive (aChild, aTarget);
-    }
-  }
-
-  /**
-   * Remove all mutation declaration processing instructions from a document, each together with
-   * the directly preceding whitespace-only text node.
-   *
-   * @param aDoc
-   *        The document to modify. May not be <code>null</code>.
-   */
-  public static void removeAllDeclarationPIs (@NonNull final Document aDoc)
-  {
-    final ICommonsList <Node> aPIs = new CommonsArrayList <> ();
-    _collectDeclarationPIsRecursive (aDoc, aPIs);
-    for (final Node aPI : aPIs)
-      removeWithPrecedingWhitespace (aPI);
-  }
 }

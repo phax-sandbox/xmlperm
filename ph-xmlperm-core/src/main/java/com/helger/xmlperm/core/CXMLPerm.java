@@ -44,6 +44,13 @@ public final class CXMLPerm
   /** XMLPerm specific processing instruction target with the same syntax */
   public static final String PI_TARGET_XMLPERM = "xmlperm";
 
+  /**
+   * The only key of the optional notation declaration before the root element. Its value is
+   * {@value #PI_TARGET_XMUTE} or {@value #PI_TARGET_XMLPERM}; only declarations with that processing
+   * instruction target are processed then.
+   */
+  public static final String KEY_NOTATION = "notation";
+
   /** The required key with the name of the mutator */
   public static final String KEY_MUTATOR = "mutator";
   /** Optional user defined ID of the declaration */

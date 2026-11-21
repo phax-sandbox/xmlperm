@@ -97,7 +97,7 @@ public final class XMLPermEngineTest
   {
     final String sXML = "<?xml version=\"1.0\"?>\n" +
                         "<r>\n" +
-                        "  <?xmute mutator=\"remove\" id=\"t1\" description=\"Remove a\"?>\n" +
+                        "  <?xmlperm mutator=\"remove\" id=\"t1\" description=\"Remove a\"?>\n" +
                         "  <a/>\n" +
                         "  <?xmlperm mutator=\"values\"\n" +
                         "     values=\"1,2\"\n" +
@@ -114,7 +114,7 @@ public final class XMLPermEngineTest
 
     final MutationDeclaration aDecl1 = aDecls.get (0);
     assertEquals (1, aDecl1.getIndex ());
-    assertEquals (CXMLPerm.PI_TARGET_XMUTE, aDecl1.getPITarget ());
+    assertEquals (CXMLPerm.PI_TARGET_XMLPERM, aDecl1.getPITarget ());
     assertEquals (3, aDecl1.getLineNumber ());
     assertEquals ("remove", aDecl1.getMutatorName ());
     assertEquals ("t1", aDecl1.getID ());
@@ -235,6 +235,31 @@ public final class XMLPermEngineTest
                                      "<Invoice xmlns:cbc=\"urn:cbc\">\n  <cbc:Amount currencyID=\"USD\">100.00</cbc:Amount>\n  <cbc:Note>Hello</cbc:Note>\n</Invoice>",
                                      "<Invoice xmlns:cbc=\"urn:cbc\">\n  <cbc:Amount currencyID=\"XXX\">100.00</cbc:Amount>\n  <cbc:Note>Hello</cbc:Note>\n</Invoice>",
                                      "<Invoice xmlns:cbc=\"urn:cbc\">\n  <cbc:Amount currencyID=\"EUR\">100.00</cbc:Amount>\n</Invoice>");
+  }
+
+  @Test
+  public void testNotation ()
+  {
+    final String sBody = "<r>\n  <?xmute mutator=\"remove\"?>\n  <a/>\n  <?xmlperm mutator=\"remove\"?>\n  <b/>\n</r>";
+    // Only the selected target is processed, the other declarations stay in the document
+    XMLPermTestHelper.assertResults ("<?xmlperm notation=\"xmute\"?>" + sBody,
+                                     "<r>\n  <?xmlperm mutator=\"remove\"?>\n  <b/>\n</r>");
+    XMLPermTestHelper.assertResults ("<!-- c -->\n<?xmute notation=\"XMLPERM\"?>\n" + sBody,
+                                     "<!-- c -->\n<r>\n  <?xmute mutator=\"remove\"?>\n  <a/>\n</r>");
+
+    // Without a notation declaration both targets must not be mixed
+    assertSingleError (sBody, "The document uses both 'xmute' and 'xmlperm' declarations");
+
+    final String sDecl = "<r><?xmute mutator=\"remove\"?><a/></r>";
+    assertSingleError ("<r><?xmlperm notation=\"xmute\"?><?xmute mutator=\"remove\"?><a/></r>",
+                       "must be placed before the root element");
+    assertSingleError (sDecl + "<?xmlperm notation=\"xmute\"?>", "must be placed before the root element");
+    assertSingleError ("<?xmlperm notation=\"xmute\"?><?xmlperm notation=\"xmute\"?>" + sDecl,
+                       "Only one notation declaration is allowed");
+    assertSingleError ("<?xmlperm notation=\"xmute\" mutator=\"remove\"?>" + sDecl,
+                       "may only contain the key 'notation' once");
+    assertSingleError ("<?xmlperm notation=\"foo\"?>" + sDecl,
+                       "Invalid value 'foo' of key 'notation'. Allowed are 'xmute' and 'xmlperm'");
   }
 
   @Test
