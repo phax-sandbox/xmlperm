@@ -3,6 +3,7 @@ com.helger.xmlperm.core.mutator.BooleanMutator
 com.helger.xmlperm.core.mutator.CaseMutator
 com.helger.xmlperm.core.mutator.CharsMutator
 com.helger.xmlperm.core.mutator.DateTimeMutator
+com.helger.xmlperm.core.mutator.DoctypeMutator
 com.helger.xmlperm.core.mutator.DuplicateMutator
 com.helger.xmlperm.core.mutator.EmptyMutator
 com.helger.xmlperm.core.mutator.EncodingMutator

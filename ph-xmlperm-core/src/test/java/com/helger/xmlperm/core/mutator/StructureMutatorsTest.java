@@ -142,6 +142,19 @@ public final class StructureMutatorsTest
   }
 
   @Test
+  public void testDoctype ()
+  {
+    assertResults ("<?xmute mutator=\"doctype\"?><p:r xmlns:p=\"urn:p\"><a/></p:r>",
+                   "<!DOCTYPE p:r>\n<p:r xmlns:p=\"urn:p\"><a/></p:r>",
+                   "<!DOCTYPE p:r [<!ELEMENT p:r ANY>]>\n<p:r xmlns:p=\"urn:p\"><a/></p:r>",
+                   "<!DOCTYPE p:r [<!ENTITY xmlperm \"xmlperm\">]>\n<p:r xmlns:p=\"urn:p\">&xmlperm;<a/></p:r>",
+                   "<!DOCTYPE p:r [<!ENTITY xmlperm SYSTEM \"urn:xmlperm:xxe-probe\">]>\n<p:r xmlns:p=\"urn:p\">&xmlperm;<a/></p:r>",
+                   "<!DOCTYPE p:r SYSTEM \"urn:xmlperm:dtd-probe\">\n<p:r xmlns:p=\"urn:p\"><a/></p:r>",
+                   "<!DOCTYPE p:r [<!ENTITY % xmlperm \"\">%xmlperm;]>\n<p:r xmlns:p=\"urn:p\"><a/></p:r>");
+    assertSingleError ("<r><?xmute mutator=\"doctype\"?><a/></r>", "requires the root element");
+  }
+
+  @Test
   public void testMove ()
   {
     // All positions for the middle element

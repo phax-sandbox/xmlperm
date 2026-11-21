@@ -78,6 +78,17 @@ public final class XMLPermSerializer
     }
   }
 
+  @NonNull
+  private static String _addDoctype (@NonNull final String sText, @NonNull final XMLPermDoctype aDoctype)
+  {
+    // After the XML declaration and its line break
+    final int nInsert = sText.startsWith (UTF8_DECLARATION) ? UTF8_DECLARATION.length () + 1 : 0;
+    String ret = sText.substring (0, nInsert) + aDoctype.declaration () + "\n" + sText.substring (nInsert);
+    if (aDoctype.entityReference () != null)
+      ret = ret.replace (XMLPermDoctype.PLACEHOLDER, aDoctype.entityReference ());
+    return ret;
+  }
+
   private static byte @NonNull [] _encode (@NonNull final String sUTF8Text, @NonNull final XMLPermEncoding aEncoding)
   {
     // The declared encoding, then every character the charset cannot encode as character reference -
@@ -106,7 +117,8 @@ public final class XMLPermSerializer
 
   /**
    * Serialise a document to a byte array. A document with an {@link XMLPermEncoding} attached is
-   * encoded accordingly, all others as UTF-8.
+   * encoded accordingly, all others as UTF-8; an attached {@link XMLPermDoctype} is written after the
+   * XML declaration.
    *
    * @param aDoc
    *        The document to write. May not be <code>null</code>.
@@ -115,8 +127,14 @@ public final class XMLPermSerializer
   public static byte @NonNull [] getAsBytes (@NonNull final Document aDoc)
   {
     final byte [] aUTF8 = _getAsUTF8Bytes (aDoc);
+    final XMLPermDoctype aDoctype = XMLPermDoctype.getOfDocument (aDoc);
     final XMLPermEncoding aEncoding = XMLPermEncoding.getOfDocument (aDoc);
-    return aEncoding == null ? aUTF8 : _encode (new String (aUTF8, StandardCharsets.UTF_8), aEncoding);
+    if (aDoctype == null && aEncoding == null)
+      return aUTF8;
+    String sText = new String (aUTF8, StandardCharsets.UTF_8);
+    if (aDoctype != null)
+      sText = _addDoctype (sText, aDoctype);
+    return aEncoding == null ? sText.getBytes (StandardCharsets.UTF_8) : _encode (sText, aEncoding);
   }
 
   /**
