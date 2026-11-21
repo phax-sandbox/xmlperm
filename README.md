@@ -26,9 +26,9 @@ The full documentation, with a description and examples of every mutator, is in 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns:cbc="urn:cbc">
-  <?xmute mutator="values" values="EUR, USD, XXX" attribute="currencyID" description="Currencies"?>
+  <?xmlperm mutator="values" values="EUR, USD, XXX" attribute="currencyID" description="Currencies"?>
   <cbc:Amount currencyID="EUR">100.00</cbc:Amount>
-  <?xmute mutator="remove" schema-invalid?>
+  <?xmlperm mutator="remove" schema-invalid?>
   <cbc:Note>Hello</cbc:Note>
 </Invoice>
 ```
@@ -50,11 +50,11 @@ Each generated document contains exactly one mutation and none of the declaratio
 
 ## Declaration notation
 
-A mutation declaration is a processing instruction with the target `xmute` (compatible with
-xml-mutate) or `xmlperm` (same syntax). Its data is a list of `key="value"` pairs and bare flag keys:
+A mutation declaration is a processing instruction with the target `xmlperm`, or `xmute` (same syntax,
+compatible with xml-mutate). Its data is a list of `key="value"` pairs and bare flag keys:
 
 ```xml
-<?xmute mutator="empty" description="Empty name" schema-valid schematron-invalid="BR-DE-5"?>
+<?xmlperm mutator="empty" description="Empty name" schema-valid schematron-invalid="BR-DE-5"?>
 ```
 
 * Keys are case insensitive; some keys may be repeated (e.g. `attribute="a" attribute="b"`).
@@ -70,7 +70,7 @@ Settings for the whole document are given in an optional document declaration be
 element:
 
 ```xml
-<?xmlperm notation="xmute" seed="4711" xpath-version="3.1"?>
+<?xmlperm notation="xmlperm" seed="4711" xpath-version="3.1"?>
 <Invoice>
   ...
 </Invoice>
@@ -78,7 +78,7 @@ element:
 
 | Key | Description |
 |-----|-------------|
-| `notation` | `xmute` or `xmlperm`. Only declarations with that target are processed; processing instructions with the other target stay unchanged in the generated documents. Without it, both targets are processed, but a document must not use both |
+| `notation` | `xmlperm` or `xmute`. Only declarations with that target are processed; processing instructions with the other target stay unchanged in the generated documents. Without it, both targets are processed, but a document must not use both |
 | `seed` | The seed for random values (an integer). A seed set by the caller (`--seed`, `XmlPermSettings.setSeed`) overrides it |
 | `xpath-version` | The version of the `xpath` expressions of the document: `1.0` (default) or `3.1`. XPath 3.1 is evaluated with phoxtrot (`XmlPermXPath31Evaluator` in `ph-xmlperm-xsd`, always available in the command line client) |
 
