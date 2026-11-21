@@ -33,7 +33,7 @@ import com.helger.xmlperm.api.EMutationTargetType;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
-import com.helger.xmlperm.core.XMLPermAttributeOrder;
+import com.helger.xmlperm.core.XmlPermAttributeOrder;
 
 /**
  * Mutator <code>attribute-order</code>: writes the attributes of the target element in reverse and
@@ -91,7 +91,7 @@ public final class AttributeOrderMutator extends AbstractMutator
     final int [] aReverse = new int [nAttrs];
     for (int i = 0; i < nAttrs; ++i)
       aReverse[i] = nAttrs - 1 - i;
-    ret.add (IMutationVariant.of ("reverse", t -> XMLPermAttributeOrder.setOnElement ((Element) t.getNode (), aReverse)));
+    ret.add (IMutationVariant.of ("reverse", t -> XmlPermAttributeOrder.setOnElement ((Element) t.getNode (), aReverse)));
 
     // A random order that is neither the original nor the reverse one, if there is one
     if (aIndices.size () > 2)
@@ -113,7 +113,7 @@ public final class AttributeOrderMutator extends AbstractMutator
         nTries++;
       } while (nTries < 100 && (_isIdentity (aRandom) || Arrays.equals (aRandom, aReverse)));
       final int [] aFinal = aRandom;
-      ret.add (IMutationVariant.of ("random", t -> XMLPermAttributeOrder.setOnElement ((Element) t.getNode (), aFinal)));
+      ret.add (IMutationVariant.of ("random", t -> XmlPermAttributeOrder.setOnElement ((Element) t.getNode (), aFinal)));
     }
     return ret;
   }

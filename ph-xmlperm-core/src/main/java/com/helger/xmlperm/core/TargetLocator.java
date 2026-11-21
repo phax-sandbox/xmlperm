@@ -40,17 +40,17 @@ public final class TargetLocator
 {
   private final EMutationTargetType m_eType;
   private final int [] m_aPath;
-  private final String m_sAttrNamespaceURI;
+  private final String m_sAttrNamespaceUri;
   private final String m_sAttrQName;
 
   private TargetLocator (@NonNull final EMutationTargetType eType,
                          final int @NonNull [] aPath,
-                         @Nullable final String sAttrNamespaceURI,
+                         @Nullable final String sAttrNamespaceUri,
                          @Nullable final String sAttrQName)
   {
     m_eType = eType;
     m_aPath = aPath;
-    m_sAttrNamespaceURI = sAttrNamespaceURI;
+    m_sAttrNamespaceUri = sAttrNamespaceUri;
     m_sAttrQName = sAttrQName;
   }
 
@@ -93,7 +93,7 @@ public final class TargetLocator
         throw new IllegalStateException ("Failed to resolve target in the document copy");
     }
     if (m_eType == EMutationTargetType.ATTRIBUTE)
-      return MutationTarget.createForAttribute ((Element) aCur, m_sAttrNamespaceURI, m_sAttrQName);
+      return MutationTarget.createForAttribute ((Element) aCur, m_sAttrNamespaceUri, m_sAttrQName);
     return MutationTarget.createForNode (aCur);
   }
 
@@ -102,7 +102,7 @@ public final class TargetLocator
   {
     return new ToStringGenerator (null).append ("Type", m_eType)
                                        .append ("Path", m_aPath)
-                                       .appendIfNotNull ("AttrNamespaceURI", m_sAttrNamespaceURI)
+                                       .appendIfNotNull ("AttrNamespaceUri", m_sAttrNamespaceUri)
                                        .appendIfNotNull ("AttrQName", m_sAttrQName)
                                        .getToString ();
   }
@@ -120,7 +120,7 @@ public final class TargetLocator
     if (aTarget.getType () == EMutationTargetType.ATTRIBUTE)
       return new TargetLocator (EMutationTargetType.ATTRIBUTE,
                                 _getPath (aTarget.getOwnerElement ()),
-                                aTarget.getAttributeNamespaceURI (),
+                                aTarget.getAttributeNamespaceUri (),
                                 aTarget.getAttributeQName ());
     return new TargetLocator (aTarget.getType (), _getPath (aTarget.getNode ()), null, null);
   }

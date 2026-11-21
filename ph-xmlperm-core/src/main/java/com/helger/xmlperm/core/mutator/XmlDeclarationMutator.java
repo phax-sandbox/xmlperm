@@ -28,7 +28,7 @@ import com.helger.xmlperm.api.EMutationTargetType;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
-import com.helger.xmlperm.core.XMLPermXmlDeclaration;
+import com.helger.xmlperm.core.XmlPermXmlDeclaration;
 
 /**
  * Mutator <code>xml-declaration</code>: writes the XML declaration differently - none at all,
@@ -52,21 +52,21 @@ public final class XmlDeclarationMutator extends AbstractMutator
    * @param declaration
    *        The declaration to write.
    */
-  private record Variant (@NonNull String name, @NonNull XMLPermXmlDeclaration declaration)
+  private record Variant (@NonNull String name, @NonNull XmlPermXmlDeclaration declaration)
   {}
 
   private static final ICommonsList <Variant> VARIANTS = new CommonsArrayList <> (new Variant ("no XML declaration",
-                                                                                              new XMLPermXmlDeclaration (true, "1.0", false, null, '"')),
+                                                                                              new XmlPermXmlDeclaration (true, "1.0", false, null, '"')),
                                                                                  new Variant ("without encoding",
-                                                                                              new XMLPermXmlDeclaration (false, "1.0", false, null, '"')),
+                                                                                              new XmlPermXmlDeclaration (false, "1.0", false, null, '"')),
                                                                                  new Variant ("single quotes",
-                                                                                              new XMLPermXmlDeclaration (false, "1.0", true, null, '\'')),
+                                                                                              new XmlPermXmlDeclaration (false, "1.0", true, null, '\'')),
                                                                                  new Variant ("standalone yes",
-                                                                                              new XMLPermXmlDeclaration (false, "1.0", true, "yes", '"')),
+                                                                                              new XmlPermXmlDeclaration (false, "1.0", true, "yes", '"')),
                                                                                  new Variant ("standalone no",
-                                                                                              new XMLPermXmlDeclaration (false, "1.0", true, "no", '"')),
+                                                                                              new XmlPermXmlDeclaration (false, "1.0", true, "no", '"')),
                                                                                  new Variant ("version 1.1",
-                                                                                              new XMLPermXmlDeclaration (false, "1.1", true, null, '"')));
+                                                                                              new XmlPermXmlDeclaration (false, "1.1", true, null, '"')));
 
   /**
    * Constructor

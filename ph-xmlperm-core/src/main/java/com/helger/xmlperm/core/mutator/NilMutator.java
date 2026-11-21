@@ -34,7 +34,7 @@ import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
 import com.helger.xmlperm.api.SchemaElementInfo;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>nil</code>: adds <code>xsi:nil</code> to the target element - <code>true</code>
@@ -76,7 +76,7 @@ public final class NilMutator extends AbstractMutator
         aElement.removeChild (aElement.getFirstChild ());
 
     // Use a prefix in scope for the XSI namespace, else declare one
-    final String sPrefix = XMLPermDOMHelper.getOrDeclarePrefix (aElement,
+    final String sPrefix = XmlPermDomHelper.getOrDeclarePrefix (aElement,
                                                                 XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI,
                                                                 DEFAULT_PREFIX);
     aElement.setAttributeNS (XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, sPrefix + ":" + ATTR_NIL, sValue);
@@ -87,7 +87,7 @@ public final class NilMutator extends AbstractMutator
     for (Node aChild = aElement.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
       if (aChild.getNodeType () == Node.ELEMENT_NODE ||
           aChild.getNodeType () == Node.CDATA_SECTION_NODE ||
-          aChild.getNodeType () == Node.TEXT_NODE && !XMLPermDOMHelper.isWhitespaceText (aChild))
+          aChild.getNodeType () == Node.TEXT_NODE && !XmlPermDomHelper.isWhitespaceText (aChild))
         return true;
     return false;
   }

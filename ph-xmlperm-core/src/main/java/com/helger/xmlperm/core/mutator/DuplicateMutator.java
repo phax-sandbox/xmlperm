@@ -31,7 +31,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>duplicate</code>: inserts copies of the target element or comment directly after
@@ -64,12 +64,12 @@ public final class DuplicateMutator extends AbstractMutator
   private static void _duplicate (@NonNull final Node aNode, final int nCount)
   {
     final Node aParent = aNode.getParentNode ();
-    final Text aWS = XMLPermDOMHelper.getPrecedingWhitespace (aNode);
+    final Text aWs = XmlPermDomHelper.getPrecedingWhitespace (aNode);
     final Node aRef = aNode.getNextSibling ();
     for (int i = 0; i < nCount; ++i)
     {
-      if (aWS != null)
-        aParent.insertBefore (aWS.cloneNode (false), aRef);
+      if (aWs != null)
+        aParent.insertBefore (aWs.cloneNode (false), aRef);
       aParent.insertBefore (aNode.cloneNode (true), aRef);
     }
   }

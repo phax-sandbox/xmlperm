@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.phoxtrot.xpath.context.EXsdVersion;
-import com.helger.xmlperm.xsd.XMLPermXsdValidator;
+import com.helger.xmlperm.xsd.XmlPermXsdValidator;
 
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -86,7 +86,7 @@ final class CliXsdOptions
    *         if a schema file cannot be read
    */
   @Nullable
-  XMLPermXsdValidator createValidator (@NonNull final CommandSpec aSpec) throws IOException
+  XmlPermXsdValidator createValidator (@NonNull final CommandSpec aSpec) throws IOException
   {
     if (!isValidationRequested ())
       return null;
@@ -102,6 +102,6 @@ final class CliXsdOptions
       CliHelper.checkInputFile (aSpec, aFile);
       aPaths.add (aFile.toPath ());
     }
-    return XMLPermXsdValidator.createFromFiles (aPaths, eVersion);
+    return XmlPermXsdValidator.createFromFiles (aPaths, eVersion);
   }
 }

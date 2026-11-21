@@ -56,9 +56,9 @@ public final class ToTextMutator extends AbstractMutator
            new CommonsArrayList <> ());
   }
 
-  private static void _replace (@NonNull final CDATASection aCDATA)
+  private static void _replace (@NonNull final CDATASection aCdata)
   {
-    aCDATA.getParentNode ().replaceChild (aCDATA.getOwnerDocument ().createTextNode (aCDATA.getData ()), aCDATA);
+    aCdata.getParentNode ().replaceChild (aCdata.getOwnerDocument ().createTextNode (aCdata.getData ()), aCdata);
   }
 
   private static void _applyToElement (@NonNull final Node aElement)
@@ -67,8 +67,8 @@ public final class ToTextMutator extends AbstractMutator
     while (aChild != null)
     {
       final Node aNext = aChild.getNextSibling ();
-      if (aChild instanceof final CDATASection aCDATA)
-        _replace (aCDATA);
+      if (aChild instanceof final CDATASection aCdata)
+        _replace (aCdata);
       aChild = aNext;
     }
   }
@@ -81,11 +81,11 @@ public final class ToTextMutator extends AbstractMutator
     final ICommonsList <IMutationVariant> ret = new CommonsArrayList <> ();
     if (aTarget.getType () == EMutationTargetType.ELEMENT)
     {
-      boolean bHasCDATA = false;
+      boolean bHasCdata = false;
       for (Node aChild = aTarget.getNode ().getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
         if (aChild instanceof CDATASection)
-          bHasCDATA = true;
-      if (!bHasCDATA)
+          bHasCdata = true;
+      if (!bHasCdata)
       {
         aCtx.error ("The " + aTarget.getDisplayName () + " contains no CDATA section");
         return ret;

@@ -22,7 +22,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.base.log.ILogHandler;
-import com.helger.xmlperm.report.XMLPermReport;
+import com.helger.xmlperm.report.XmlPermReport;
 
 import picocli.CommandLine.Command;
 
@@ -60,6 +60,6 @@ public final class CheckCommand extends AbstractInputCommand
   }
 
   @Override
-  protected void onFinished (@NonNull final ILogHandler aLog, @NonNull final XMLPermReport aReport)
+  protected void onFinished (@NonNull final ILogHandler aLog, @NonNull final XmlPermReport aReport)
   {}
 }

@@ -33,12 +33,12 @@ import com.helger.phoxtrot.xsd.XsdError;
 import com.helger.xmlperm.core.EExpectedValidity;
 import com.helger.xmlperm.core.MutationDeclaration;
 import com.helger.xmlperm.core.MutationResult;
-import com.helger.xmlperm.core.XMLPermAnalysis;
-import com.helger.xmlperm.core.XMLPermEngine;
-import com.helger.xmlperm.core.XMLPermSerializer;
-import com.helger.xmlperm.report.XMLPermReport;
+import com.helger.xmlperm.core.XmlPermAnalysis;
+import com.helger.xmlperm.core.XmlPermEngine;
+import com.helger.xmlperm.core.XmlPermSerializer;
+import com.helger.xmlperm.report.XmlPermReport;
 import com.helger.xmlperm.xsd.EXsdVerdict;
-import com.helger.xmlperm.xsd.XMLPermXsdValidator;
+import com.helger.xmlperm.xsd.XmlPermXsdValidator;
 import com.helger.xmlperm.xsd.XsdCheckResult;
 
 /**
@@ -51,8 +51,8 @@ import com.helger.xmlperm.xsd.XsdCheckResult;
 final class InputProcessor
 {
   private final ILogHandler m_aLog;
-  private final XMLPermEngine m_aEngine;
-  private final XMLPermXsdValidator m_aValidator;
+  private final XmlPermEngine m_aEngine;
+  private final XmlPermXsdValidator m_aValidator;
   private final Path m_aOutputDir;
   private final boolean m_bListDeclarations;
 
@@ -76,8 +76,8 @@ final class InputProcessor
    *        <code>true</code> to log each declaration with its variant count.
    */
   InputProcessor (@NonNull final ILogHandler aLog,
-                  @NonNull final XMLPermEngine aEngine,
-                  @Nullable final XMLPermXsdValidator aValidator,
+                  @NonNull final XmlPermEngine aEngine,
+                  @Nullable final XmlPermXsdValidator aValidator,
                   @Nullable final Path aOutputDir,
                   final boolean bListDeclarations)
   {
@@ -120,24 +120,24 @@ final class InputProcessor
     }
   }
 
-    private static XMLPermReport.@NonNull XsdCheck _getReportCheck (@NonNull final XsdCheckResult aCheck)
+    private static XmlPermReport.@NonNull XsdCheck _getReportCheck (@NonNull final XsdCheckResult aCheck)
   {
-    final ICommonsList <XMLPermReport.XsdError> aErrors = new CommonsArrayList <> ();
+    final ICommonsList <XmlPermReport.XsdError> aErrors = new CommonsArrayList <> ();
     for (final XsdError aError : aCheck.errors ())
-      aErrors.add (new XMLPermReport.XsdError (aError.line () > 0 ? Integer.valueOf (aError.line ()) : null,
+      aErrors.add (new XmlPermReport.XsdError (aError.line () > 0 ? Integer.valueOf (aError.line ()) : null,
                                                aError.column () > 0 ? Integer.valueOf (aError.column ()) : null,
                                                aError.code ().isEmpty () ? null : aError.code (),
                                                aError.message (),
                                                aError.path ().isEmpty () ? null : aError.path ()));
-    return new XMLPermReport.XsdCheck (aCheck.expected (),
+    return new XmlPermReport.XsdCheck (aCheck.expected (),
                                        aCheck.verdict ().getID (),
                                        aCheck.isExpectationMet (),
                                        aErrors);
   }
 
   private void _checkBaseDocument (@NonNull final File aFile,
-                                   @NonNull final XMLPermAnalysis aAnalysis,
-                                   final XMLPermReport.@NonNull Input aInput)
+                                   @NonNull final XmlPermAnalysis aAnalysis,
+                                   final XmlPermReport.@NonNull Input aInput)
   {
     final XsdCheckResult aCheck = m_aValidator.checkBaseDocument (aAnalysis);
     aInput.setBaseDocument (_getReportCheck (aCheck));
@@ -166,7 +166,7 @@ final class InputProcessor
       return null;
 
     // Decoded with the encoding of the document, which may not be UTF-8
-    final XsdCheckResult aCheck = m_aValidator.check (XMLPermSerializer.getAsString (aBytes, aResult.getDocument ()),
+    final XsdCheckResult aCheck = m_aValidator.check (XmlPermSerializer.getAsString (aBytes, aResult.getDocument ()),
                                                       aResult.getSchemaExpectation ());
     if (!aCheck.isExpectationMet ())
     {
@@ -205,10 +205,10 @@ final class InputProcessor
    * @throws IOException
    *         if reading the input or writing a document fails
    */
-    XMLPermReport.@NonNull Input process (@NonNull final File aFile, @NonNull final String sBaseName) throws IOException
+    XmlPermReport.@NonNull Input process (@NonNull final File aFile, @NonNull final String sBaseName) throws IOException
   {
-    final XMLPermAnalysis aAnalysis = m_aEngine.analyze (aFile.toPath ());
-    final XMLPermReport.Input ret = new XMLPermReport.Input (aFile.getPath (), sBaseName, aAnalysis);
+    final XmlPermAnalysis aAnalysis = m_aEngine.analyze (aFile.toPath ());
+    final XmlPermReport.Input ret = new XmlPermReport.Input (aFile.getPath (), sBaseName, aAnalysis);
     CliHelper.logErrors (m_aLog, aAnalysis.getErrorList ());
 
     if (aAnalysis.hasErrors ())
@@ -245,7 +245,7 @@ final class InputProcessor
         if (m_aOutputDir != null)
           Files.write (m_aOutputDir.resolve (sFilename), aBytes);
         final XsdCheckResult aCheck = _checkDocument (aResult, aBytes, sFilename);
-        ret.addDocument (XMLPermReport.Document.of (aResult, sFilename, aCheck == null ? null : _getReportCheck (aCheck)));
+        ret.addDocument (XmlPermReport.Document.of (aResult, sFilename, aCheck == null ? null : _getReportCheck (aCheck)));
       });
       m_nDocuments += nCreated;
 

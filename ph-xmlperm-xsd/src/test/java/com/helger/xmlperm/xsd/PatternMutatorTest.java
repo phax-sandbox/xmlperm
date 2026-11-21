@@ -36,9 +36,9 @@ import com.helger.phoxtrot.xsd.XsdSchema;
 import com.helger.phoxtrot.xsd.XsdSchemaSource;
 import com.helger.unittestext.SPITestHelper;
 import com.helger.xmlperm.core.MutationResult;
-import com.helger.xmlperm.core.XMLPermAnalysis;
-import com.helger.xmlperm.core.XMLPermEngine;
-import com.helger.xmlperm.core.XMLPermSettings;
+import com.helger.xmlperm.core.XmlPermAnalysis;
+import com.helger.xmlperm.core.XmlPermEngine;
+import com.helger.xmlperm.core.XmlPermSettings;
 
 /**
  * Test class for class {@link PatternMutator}.
@@ -51,9 +51,9 @@ public final class PatternMutatorTest
   private static final String SUFFIX = "</a></r>";
 
   @NonNull
-  private static ICommonsList <MutationResult> _generate (@NonNull final XMLPermEngine aEngine, @NonNull final String sXML)
+  private static ICommonsList <MutationResult> _generate (@NonNull final XmlPermEngine aEngine, @NonNull final String sXML)
   {
-    final XMLPermAnalysis aAnalysis = aEngine.analyze (sXML.getBytes (StandardCharsets.UTF_8), "test.xml");
+    final XmlPermAnalysis aAnalysis = aEngine.analyze (sXML.getBytes (StandardCharsets.UTF_8), "test.xml");
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
     final ICommonsList <MutationResult> ret = new CommonsArrayList <> ();
     aEngine.generate (aAnalysis, ret::add);
@@ -70,7 +70,7 @@ public final class PatternMutatorTest
   }
 
   @Test
-  public void testSPI () throws Exception
+  public void testSpi () throws Exception
   {
     SPITestHelper.testIfAllSPIImplementationsAreValid ();
   }
@@ -78,7 +78,7 @@ public final class PatternMutatorTest
   @Test
   public void testFromParameter ()
   {
-    final ICommonsList <MutationResult> aResults = _generate (new XMLPermEngine (),
+    final ICommonsList <MutationResult> aResults = _generate (new XmlPermEngine (),
                                                               "<r><?xmute mutator=\"pattern\" pattern=\"[A-Z]{2}[0-9]+\"?><a>DE1</a></r>");
     final XsdPatternMatcher aMatcher = XsdPatternMatcher.compile ("[A-Z]{2}[0-9]+", EXsdVersion.V10);
     final ICommonsList <String> aMatching = new CommonsArrayList <> ();
@@ -95,7 +95,7 @@ public final class PatternMutatorTest
     assertEquals (new CommonsArrayList <> ("", "A0", "AAA0", "aa0", "AA", "AAa"), aViolating);
 
     // Only one kind
-    for (final MutationResult aResult : _generate (new XMLPermEngine (),
+    for (final MutationResult aResult : _generate (new XmlPermEngine (),
                                                    "<r><?xmute mutator=\"pattern\" pattern=\"[0-9]{3}\" mode=\"match\"?><a>1</a></r>"))
       assertTrue (aMatcher.toString (), _getValue (aResult).matches ("[0-9]{3}"));
   }
@@ -114,8 +114,8 @@ public final class PatternMutatorTest
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
                                                  EXsdVersion.V10,
                                                  new XsdCompileOptions ().setKeepDocumentation (true));
-    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
-    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final XmlPermXsdValidator aValidator = new XmlPermXsdValidator (aSchema);
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aSchema)));
     final ICommonsList <MutationResult> aResults = _generate (aEngine,
                                                               "<r><?xmute mutator=\"pattern\"?><a>DE89370400440532013000</a></r>");
     int nKnownInvalid = 0;
@@ -137,7 +137,7 @@ public final class PatternMutatorTest
                                              "<r><?xmute mutator=\"pattern\" pattern=\"a+?\"?><a>x</a></r>" })
     {
       final ICommonsList <String> aErrors = new CommonsArrayList <> ();
-      for (final IError aError : new XMLPermEngine ().analyze (sXML.getBytes (StandardCharsets.UTF_8), "t.xml")
+      for (final IError aError : new XmlPermEngine ().analyze (sXML.getBytes (StandardCharsets.UTF_8), "t.xml")
                                                       .getErrorList ())
         if (aError.isError ())
           aErrors.add (aError.getErrorText (Locale.ROOT));

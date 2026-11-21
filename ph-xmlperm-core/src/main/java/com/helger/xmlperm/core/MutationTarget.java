@@ -40,19 +40,19 @@ public final class MutationTarget implements IMutationTarget
   private final EMutationTargetType m_eType;
   private final Node m_aNode;
   private final Element m_aOwnerElement;
-  private final String m_sAttrNamespaceURI;
+  private final String m_sAttrNamespaceUri;
   private final String m_sAttrQName;
 
   private MutationTarget (@NonNull final EMutationTargetType eType,
                           @Nullable final Node aNode,
                           @Nullable final Element aOwnerElement,
-                          @Nullable final String sAttrNamespaceURI,
+                          @Nullable final String sAttrNamespaceUri,
                           @Nullable final String sAttrQName)
   {
     m_eType = eType;
     m_aNode = aNode;
     m_aOwnerElement = aOwnerElement;
-    m_sAttrNamespaceURI = sAttrNamespaceURI;
+    m_sAttrNamespaceUri = sAttrNamespaceUri;
     m_sAttrQName = sAttrQName;
   }
 
@@ -75,9 +75,9 @@ public final class MutationTarget implements IMutationTarget
   }
 
   @Nullable
-  public String getAttributeNamespaceURI ()
+  public String getAttributeNamespaceUri ()
   {
-    return m_sAttrNamespaceURI;
+    return m_sAttrNamespaceUri;
   }
 
   @Nullable
@@ -118,7 +118,7 @@ public final class MutationTarget implements IMutationTarget
     return new ToStringGenerator (null).append ("Type", m_eType)
                                        .append ("Node", m_aNode)
                                        .appendIfNotNull ("OwnerElement", m_aOwnerElement)
-                                       .appendIfNotNull ("AttrNamespaceURI", m_sAttrNamespaceURI)
+                                       .appendIfNotNull ("AttrNamespaceUri", m_sAttrNamespaceUri)
                                        .appendIfNotNull ("AttrQName", m_sAttrQName)
                                        .getToString ();
   }
@@ -150,7 +150,7 @@ public final class MutationTarget implements IMutationTarget
    *
    * @param aOwnerElement
    *        The element owning the attribute. May not be <code>null</code>.
-   * @param sNamespaceURI
+   * @param sNamespaceUri
    *        The namespace URI of the attribute. May be <code>null</code>.
    * @param sQName
    *        The qualified name of the attribute. May neither be <code>null</code> nor empty.
@@ -158,19 +158,19 @@ public final class MutationTarget implements IMutationTarget
    */
   @NonNull
   public static MutationTarget createForAttribute (@NonNull final Element aOwnerElement,
-                                                   @Nullable final String sNamespaceURI,
+                                                   @Nullable final String sNamespaceUri,
                                                    @NonNull @Nonempty final String sQName)
   {
     ValueEnforcer.notNull (aOwnerElement, "OwnerElement");
     ValueEnforcer.notEmpty (sQName, "QName");
     final int nColon = sQName.indexOf (':');
     final String sLocalName = nColon < 0 ? sQName : sQName.substring (nColon + 1);
-    final Attr aAttr = aOwnerElement.getAttributeNodeNS (sNamespaceURI, sLocalName);
+    final Attr aAttr = aOwnerElement.getAttributeNodeNS (sNamespaceUri, sLocalName);
     // Use the prefix of an existing attribute, as it may differ from the declaration
     return new MutationTarget (EMutationTargetType.ATTRIBUTE,
                                aAttr,
                                aOwnerElement,
-                               sNamespaceURI,
+                               sNamespaceUri,
                                aAttr != null ? aAttr.getName () : sQName);
   }
 }

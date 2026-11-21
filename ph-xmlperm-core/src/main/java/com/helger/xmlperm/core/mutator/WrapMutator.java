@@ -31,7 +31,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLName;
+import com.helger.xmlperm.core.XmlName;
 
 /**
  * Mutator <code>wrap</code>: wraps the target element in a new element. One variant per name. An
@@ -60,9 +60,9 @@ public final class WrapMutator extends AbstractMutator
                                                                      "Comma separated qualified names of the wrapping element")));
   }
 
-  private static void _wrap (@NonNull final Node aNode, @NonNull final XMLName aName)
+  private static void _wrap (@NonNull final Node aNode, @NonNull final XmlName aName)
   {
-    final Element aWrapper = aNode.getOwnerDocument ().createElementNS (aName.namespaceURI (), aName.qname ());
+    final Element aWrapper = aNode.getOwnerDocument ().createElementNS (aName.namespaceUri (), aName.qname ());
     aNode.getParentNode ().replaceChild (aWrapper, aNode);
     aWrapper.appendChild (aNode);
   }
@@ -75,7 +75,7 @@ public final class WrapMutator extends AbstractMutator
     final ICommonsList <IMutationVariant> ret = new CommonsArrayList <> ();
     for (final String sName : aCtx.getParameters ().getAllSplit (PARAM_NAME, ",", true))
     {
-      final XMLName aName = XMLName.resolve (sName, aCtx.getNamespaceContext (), true, aCtx::error);
+      final XmlName aName = XmlName.resolve (sName, aCtx.getNamespaceContext (), true, aCtx::error);
       if (aName == null)
         return ret;
       ret.add (IMutationVariant.of ("wrap in " + aName.qname (), t -> _wrap (t.getNode (), aName)));

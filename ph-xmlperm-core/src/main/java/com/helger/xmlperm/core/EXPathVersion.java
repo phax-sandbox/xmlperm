@@ -25,7 +25,7 @@ import com.helger.base.lang.EnumHelper;
 
 /**
  * The XPath version of the <code>xpath</code> key, selected with the key
- * {@link CXMLPerm#KEY_XPATH_VERSION} of the document declaration.
+ * {@link CXmlPerm#KEY_XPATH_VERSION} of the document declaration.
  *
  * @author Philip Helger
  */

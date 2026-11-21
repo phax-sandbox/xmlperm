@@ -34,7 +34,7 @@ import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
 import com.helger.xmlperm.api.SchemaAttributeInfo;
 import com.helger.xmlperm.api.SchemaElementInfo;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>fixed-default</code>: works with the fixed and default value constraints of an
@@ -77,9 +77,9 @@ public final class FixedDefaultMutator extends AbstractMutator
   private static void _setValue (@NonNull final IMutationTarget aTarget, @NonNull final String sValue)
   {
     if (aTarget.getType () == EMutationTargetType.ATTRIBUTE && !aTarget.exists ())
-      aTarget.getOwnerElement ().setAttributeNS (aTarget.getAttributeNamespaceURI (), aTarget.getAttributeQName (), sValue);
+      aTarget.getOwnerElement ().setAttributeNS (aTarget.getAttributeNamespaceUri (), aTarget.getAttributeQName (), sValue);
     else
-      XMLPermDOMHelper.setCharacterContent (aTarget, sValue);
+      XmlPermDomHelper.setCharacterContent (aTarget, sValue);
   }
 
   private static void _leaveOut (@NonNull final IMutationTarget aTarget)
@@ -90,7 +90,7 @@ public final class FixedDefaultMutator extends AbstractMutator
         aTarget.getOwnerElement ().removeAttributeNode ((Attr) aTarget.getNode ());
     }
     else
-      XMLPermDOMHelper.setCharacterContent (aTarget, "");
+      XmlPermDomHelper.setCharacterContent (aTarget, "");
   }
 
   @NonNull
@@ -107,7 +107,7 @@ public final class FixedDefaultMutator extends AbstractMutator
   {
     final ICommonsList <IMutationVariant> ret = new CommonsArrayList <> ();
     final boolean bAttribute = aTarget.getType () == EMutationTargetType.ATTRIBUTE;
-    if (!bAttribute && XMLPermDOMHelper.hasChildElements (aTarget.getNode ()))
+    if (!bAttribute && XmlPermDomHelper.hasChildElements (aTarget.getNode ()))
     {
       aCtx.error ("The mutator '" + NAME + "' requires an element without child elements, but " +
                   aTarget.getDisplayName () +
@@ -123,8 +123,8 @@ public final class FixedDefaultMutator extends AbstractMutator
     {
       if (bAttribute)
       {
-        final String sNamespaceURI = aTarget.getAttributeNamespaceURI ();
-        final SchemaAttributeInfo aAttr = aSchema.getAttribute (new QName (sNamespaceURI == null ? "" : sNamespaceURI,
+        final String sNamespaceUri = aTarget.getAttributeNamespaceUri ();
+        final SchemaAttributeInfo aAttr = aSchema.getAttribute (new QName (sNamespaceUri == null ? "" : sNamespaceUri,
                                                                            _getLocalName (aTarget.getAttributeQName ())));
         if (aAttr != null)
         {
@@ -147,7 +147,7 @@ public final class FixedDefaultMutator extends AbstractMutator
       return ret;
     }
 
-    final String sCurrent = aTarget.exists () ? XMLPermDOMHelper.getCharacterContent (aTarget) : null;
+    final String sCurrent = aTarget.exists () ? XmlPermDomHelper.getCharacterContent (aTarget) : null;
     final String sConstraint = sFixed != null ? sFixed : sDefault;
     final String sKind = sFixed != null ? "fixed" : "default";
     if (!sConstraint.equals (sCurrent))

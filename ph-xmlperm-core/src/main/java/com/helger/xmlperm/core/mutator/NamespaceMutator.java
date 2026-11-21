@@ -76,11 +76,11 @@ public final class NamespaceMutator extends AbstractMutator
     return PREFIX_BASE + nIndex;
   }
 
-  private static void _rename (@NonNull final Element aElement, @Nullable final String sNamespaceURI, @Nullable final String sPrefix)
+  private static void _rename (@NonNull final Element aElement, @Nullable final String sNamespaceUri, @Nullable final String sPrefix)
   {
     final String sLocalName = aElement.getLocalName ();
     aElement.getOwnerDocument ()
-            .renameNode (aElement, sNamespaceURI, sPrefix == null ? sLocalName : sPrefix + ":" + sLocalName);
+            .renameNode (aElement, sNamespaceUri, sPrefix == null ? sLocalName : sPrefix + ":" + sLocalName);
   }
 
   private static void _moveDeclarationToRoot (@NonNull final Element aElement)
@@ -101,17 +101,17 @@ public final class NamespaceMutator extends AbstractMutator
   {
     final ICommonsList <IMutationVariant> ret = new CommonsArrayList <> ();
     final Element aElement = (Element) aTarget.getNode ();
-    final String sNamespaceURI = aElement.getNamespaceURI ();
+    final String sNamespaceUri = aElement.getNamespaceURI ();
     final String sPrefix = aElement.getPrefix ();
 
-    if (sNamespaceURI != null && !sNamespaceURI.isEmpty ())
+    if (sNamespaceUri != null && !sNamespaceUri.isEmpty ())
     {
       final String sNewPrefix = _getUnusedPrefix (aElement);
       ret.add (IMutationVariant.of ("prefix '" + sNewPrefix + "'",
-                                    t -> _rename ((Element) t.getNode (), sNamespaceURI, sNewPrefix)));
+                                    t -> _rename ((Element) t.getNode (), sNamespaceUri, sNewPrefix)));
       if (sPrefix != null)
       {
-        ret.add (IMutationVariant.of ("default namespace", t -> _rename ((Element) t.getNode (), sNamespaceURI, null)));
+        ret.add (IMutationVariant.of ("default namespace", t -> _rename ((Element) t.getNode (), sNamespaceUri, null)));
         // Declared on the root, unless the root binds the prefix differently
         final Element aRoot = aElement.getOwnerDocument ().getDocumentElement ();
         final String sRootBinding = aRoot.getAttributeNS (XMLConstants.XMLNS_ATTRIBUTE_NS_URI, sPrefix);
@@ -122,9 +122,9 @@ public final class NamespaceMutator extends AbstractMutator
     }
 
     // The counterpart: another expanded name
-    final String sOtherNamespaceURI = sNamespaceURI == null || sNamespaceURI.isEmpty () ? OTHER_NAMESPACE : sNamespaceURI + "/";
-    ret.add (IMutationVariant.of ("other namespace '" + sOtherNamespaceURI + "'",
-                                  t -> _rename ((Element) t.getNode (), sOtherNamespaceURI, ((Element) t.getNode ()).getPrefix ())));
+    final String sOtherNamespaceUri = sNamespaceUri == null || sNamespaceUri.isEmpty () ? OTHER_NAMESPACE : sNamespaceUri + "/";
+    ret.add (IMutationVariant.of ("other namespace '" + sOtherNamespaceUri + "'",
+                                  t -> _rename ((Element) t.getNode (), sOtherNamespaceUri, ((Element) t.getNode ()).getPrefix ())));
     return ret;
   }
 }

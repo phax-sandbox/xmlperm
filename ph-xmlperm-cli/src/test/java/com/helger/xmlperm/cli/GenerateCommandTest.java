@@ -33,7 +33,7 @@ import com.helger.json.IJsonArray;
 import com.helger.json.IJsonObject;
 import com.helger.json.serialize.JsonReader;
 import com.helger.xmlperm.cli.CliRunner.CliResult;
-import com.helger.xmlperm.report.CXMLPermReport;
+import com.helger.xmlperm.report.CXmlPermReport;
 
 /**
  * Test class for class {@link GenerateCommand}.
@@ -53,7 +53,7 @@ public final class GenerateCommandTest
   {
     final File aDir = new File (m_aTempFolder.getRoot (), "out");
     final CliResult aResult = CliRunner.run ("generate", "-o", aDir.getPath (), SIMPLE_XML);
-    assertEquals (aResult.err (), XMLPermCli.EXIT_OK, aResult.exitCode ());
+    assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
     assertTrue (aResult.out ().contains ("Wrote 5 document(s)"));
 
     for (final String sName : new String [] { "simple-1-1.xml",
@@ -61,7 +61,7 @@ public final class GenerateCommandTest
                                               "simple-2-1.xml",
                                               "simple-3-1.xml",
                                               "simple-4-1.xml",
-                                              CXMLPermReport.DEFAULT_FILENAME_JSON })
+                                              CXmlPermReport.DEFAULT_FILENAME_JSON })
       assertTrue (sName, new File (aDir, sName).isFile ());
     assertEquals ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
                   "<Doc xmlns=\"urn:test\">\n" +
@@ -72,7 +72,7 @@ public final class GenerateCommandTest
                   Files.readString (new File (aDir, "simple-1-2.xml").toPath (), StandardCharsets.UTF_8));
 
     final IJsonObject aReport = JsonReader.builder ()
-                                            .source (new File (aDir, CXMLPermReport.DEFAULT_FILENAME_JSON))
+                                            .source (new File (aDir, CXmlPermReport.DEFAULT_FILENAME_JSON))
                                             .readAsObject ();
     assertNotNull (aReport);
     final IJsonObject aInput = aReport.getAsArray ("inputs").getObjectAtIndex (0);
@@ -90,11 +90,11 @@ public final class GenerateCommandTest
   {
     final File aDir = m_aTempFolder.newFolder ();
     final CliResult aResult = CliRunner.run ("generate", "-q", "-o", aDir.getPath (), "--xsd", SIMPLE_XSD, SIMPLE_XML);
-    assertEquals (XMLPermCli.EXIT_FAILURE, aResult.exitCode ());
+    assertEquals (XmlPermCli.EXIT_FAILURE, aResult.exitCode ());
     assertEquals ("", aResult.out ());
 
     final IJsonObject aReport = JsonReader.builder ()
-                                            .source (new File (aDir, CXMLPermReport.DEFAULT_FILENAME_JSON))
+                                            .source (new File (aDir, CXmlPermReport.DEFAULT_FILENAME_JSON))
                                             .readAsObject ();
     final IJsonObject aInput = aReport.getAsArray ("inputs").getObjectAtIndex (0);
     assertEquals ("valid", aInput.getAsObject ("baseDocument").getAsObject ("xsd").getAsString ("verdict"));
@@ -110,10 +110,10 @@ public final class GenerateCommandTest
   {
     final File aDir = m_aTempFolder.newFolder ();
     final CliResult aResult = CliRunner.run ("generate", "--combine", "--no-report", "-o", aDir.getPath (), SIMPLE_XML);
-    assertEquals (aResult.err (), XMLPermCli.EXIT_OK, aResult.exitCode ());
+    assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
     assertTrue (new File (aDir, "simple-c1.xml").isFile ());
     assertTrue (new File (aDir, "simple-c2.xml").isFile ());
-    assertFalse (new File (aDir, CXMLPermReport.DEFAULT_FILENAME_JSON).exists ());
+    assertFalse (new File (aDir, CXmlPermReport.DEFAULT_FILENAME_JSON).exists ());
   }
 
   @Test
@@ -121,20 +121,20 @@ public final class GenerateCommandTest
   {
     final File aDir = m_aTempFolder.newFolder ();
     final CliResult aResult = CliRunner.run ("generate", "-q", "--report-format", "both", "-o", aDir.getPath (), SIMPLE_XML);
-    assertEquals (aResult.err (), XMLPermCli.EXIT_OK, aResult.exitCode ());
-    assertTrue (new File (aDir, CXMLPermReport.DEFAULT_FILENAME_JSON).isFile ());
-    final String sXml = Files.readString (new File (aDir, CXMLPermReport.DEFAULT_FILENAME_XML).toPath (),
+    assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
+    assertTrue (new File (aDir, CXmlPermReport.DEFAULT_FILENAME_JSON).isFile ());
+    final String sXml = Files.readString (new File (aDir, CXmlPermReport.DEFAULT_FILENAME_XML).toPath (),
                                           StandardCharsets.UTF_8);
-    assertTrue (sXml, sXml.contains ("<report xmlns=\"" + CXMLPermReport.NAMESPACE_URI + "\""));
+    assertTrue (sXml, sXml.contains ("<report xmlns=\"" + CXmlPermReport.NAMESPACE_URI + "\""));
     assertTrue (sXml, sXml.contains ("<summary inputs=\"1\" failedInputs=\"0\" documents=\"5\" expectationsNotMet=\"0\""));
 
     final File aDir2 = m_aTempFolder.newFolder ();
-    assertEquals (XMLPermCli.EXIT_OK,
+    assertEquals (XmlPermCli.EXIT_OK,
                   CliRunner.run ("generate", "-q", "--report-format", "xml", "-o", aDir2.getPath (), SIMPLE_XML).exitCode ());
-    assertFalse (new File (aDir2, CXMLPermReport.DEFAULT_FILENAME_JSON).exists ());
-    assertTrue (new File (aDir2, CXMLPermReport.DEFAULT_FILENAME_XML).isFile ());
+    assertFalse (new File (aDir2, CXmlPermReport.DEFAULT_FILENAME_JSON).exists ());
+    assertTrue (new File (aDir2, CXmlPermReport.DEFAULT_FILENAME_XML).isFile ());
 
-    assertEquals (XMLPermCli.EXIT_USAGE,
+    assertEquals (XmlPermCli.EXIT_USAGE,
                   CliRunner.run ("generate", "--report-format", "yaml", "-o", aDir2.getPath (), SIMPLE_XML).exitCode ());
   }
 
@@ -142,7 +142,7 @@ public final class GenerateCommandTest
   public void testUsageErrors ()
   {
     // Missing output directory
-    assertEquals (XMLPermCli.EXIT_USAGE, CliRunner.run ("generate", SIMPLE_XML).exitCode ());
+    assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("generate", SIMPLE_XML).exitCode ());
 
     // Same base name
     final CliResult aResult = CliRunner.run ("generate",
@@ -150,7 +150,7 @@ public final class GenerateCommandTest
                                              m_aTempFolder.getRoot ().getPath (),
                                              SIMPLE_XML,
                                              "src/test/resources/external/other/simple.xml");
-    assertEquals (XMLPermCli.EXIT_USAGE, aResult.exitCode ());
+    assertEquals (XmlPermCli.EXIT_USAGE, aResult.exitCode ());
     assertTrue (aResult.err (), aResult.err ().contains ("same base name"));
   }
 }

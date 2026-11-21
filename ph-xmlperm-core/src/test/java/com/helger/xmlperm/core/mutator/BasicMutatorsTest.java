@@ -16,8 +16,8 @@
  */
 package com.helger.xmlperm.core.mutator;
 
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertResults;
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertResults;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertSingleError;
 
 import org.junit.Test;
 

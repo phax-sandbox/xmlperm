@@ -33,8 +33,8 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLName;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlName;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>xsi-type</code>: sets <code>xsi:type</code> on the target element - to each type of
@@ -72,14 +72,14 @@ public final class XsiTypeMutator extends AbstractMutator
                                                                      "Comma separated qualified type names, e.g. xs:string or cac:PartyType")));
   }
 
-  private static void _setType (@NonNull final Element aElement, @Nullable final String sNamespaceURI, @NonNull final String sLocalName)
+  private static void _setType (@NonNull final Element aElement, @Nullable final String sNamespaceUri, @NonNull final String sLocalName)
   {
     final String sValue;
-    if (sNamespaceURI == null)
+    if (sNamespaceUri == null)
       sValue = sLocalName;
     else
-      sValue = XMLPermDOMHelper.getOrDeclarePrefix (aElement, sNamespaceURI, "t") + ":" + sLocalName;
-    final String sXsiPrefix = XMLPermDOMHelper.getOrDeclarePrefix (aElement, XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, "xsi");
+      sValue = XmlPermDomHelper.getOrDeclarePrefix (aElement, sNamespaceUri, "t") + ":" + sLocalName;
+    final String sXsiPrefix = XmlPermDomHelper.getOrDeclarePrefix (aElement, XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, "xsi");
     aElement.setAttributeNS (XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, sXsiPrefix + ":" + ATTR_TYPE, sValue);
   }
 
@@ -92,19 +92,19 @@ public final class XsiTypeMutator extends AbstractMutator
     final Element aElement = (Element) aTarget.getNode ();
     for (final String sType : aCtx.getParameters ().getAllSplit (PARAM_TYPES, ",", true))
     {
-      final XMLName aName = XMLName.resolve (sType, aCtx.getNamespaceContext (), true, aCtx::error);
+      final XmlName aName = XmlName.resolve (sType, aCtx.getNamespaceContext (), true, aCtx::error);
       if (aName == null)
         return ret;
       // An unprefixed type name refers to the default namespace in scope at the element
-      if (aName.namespaceURI () == null && aElement.lookupNamespaceURI (null) != null)
+      if (aName.namespaceUri () == null && aElement.lookupNamespaceURI (null) != null)
       {
         aCtx.error ("The type '" + sType + "' has no namespace, which cannot be written at " + aTarget.getDisplayName () +
                     " because a default namespace is in scope there");
         return ret;
       }
-      final String sNamespaceURI = aName.namespaceURI ();
+      final String sNamespaceUri = aName.namespaceUri ();
       final String sLocalName = aName.getLocalName ();
-      ret.add (IMutationVariant.of ("type '" + sType + "'", t -> _setType ((Element) t.getNode (), sNamespaceURI, sLocalName)));
+      ret.add (IMutationVariant.of ("type '" + sType + "'", t -> _setType ((Element) t.getNode (), sNamespaceUri, sLocalName)));
     }
 
     final boolean bDeclared = aCtx.getSchemaElementInfo (aTarget) != null;

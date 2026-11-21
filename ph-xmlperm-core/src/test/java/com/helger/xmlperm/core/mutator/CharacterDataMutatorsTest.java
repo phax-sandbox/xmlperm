@@ -16,8 +16,8 @@
  */
 package com.helger.xmlperm.core.mutator;
 
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertResults;
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertResults;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertSingleError;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
@@ -25,8 +25,8 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import com.helger.collection.commons.ICommonsList;
-import com.helger.xmlperm.core.XMLPermSettings;
-import com.helger.xmlperm.core.XMLPermTestHelper;
+import com.helger.xmlperm.core.XmlPermSettings;
+import com.helger.xmlperm.core.XmlPermTestHelper;
 
 /**
  * Test class for the character data mutators.
@@ -96,12 +96,12 @@ public final class CharacterDataMutatorsTest
   @Test
   public void testLength ()
   {
-    ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"length\" lengths=\"0,3\"?><a>x</a></r>");
+    ICommonsList <String> aResults = XmlPermTestHelper.generate ("<r><?xmute mutator=\"length\" lengths=\"0,3\"?><a>x</a></r>");
     assertEquals (2, aResults.size ());
     assertEquals ("<r><a/></r>", aResults.get (0));
     assertTrue (aResults.get (1), aResults.get (1).matches ("<r><a>[A-Za-z0-9]{3}</a></r>"));
 
-    aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"length\" min-length=\"2\" max-length=\"4\" charset=\"numeric\"?><a>x</a></r>");
+    aResults = XmlPermTestHelper.generate ("<r><?xmute mutator=\"length\" min-length=\"2\" max-length=\"4\" charset=\"numeric\"?><a>x</a></r>");
     assertEquals (4, aResults.size ());
     assertTrue (aResults.get (0), aResults.get (0).matches ("<r><a>[0-9]{1}</a></r>"));
     assertTrue (aResults.get (1), aResults.get (1).matches ("<r><a>[0-9]{2}</a></r>"));
@@ -109,15 +109,15 @@ public final class CharacterDataMutatorsTest
     assertTrue (aResults.get (3), aResults.get (3).matches ("<r><a>[0-9]{5}</a></r>"));
 
     // Minimum 0 creates no -1, duplicates are removed
-    aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"length\" min-length=\"0\" lengths=\"0\" charset=\"alpha\" attribute=\"c\"?><a c=\"v\"/></r>");
+    aResults = XmlPermTestHelper.generate ("<r><?xmute mutator=\"length\" min-length=\"0\" lengths=\"0\" charset=\"alpha\" attribute=\"c\"?><a c=\"v\"/></r>");
     assertEquals (1, aResults.size ());
     assertEquals ("<r><a c=\"\"/></r>", aResults.get (0));
 
     // Reproducible with the same seed, different with another seed
     final String sXML = "<r><?xmute mutator=\"length\" lengths=\"20\"?><a>x</a></r>";
-    assertEquals (XMLPermTestHelper.generate (sXML), XMLPermTestHelper.generate (sXML));
-    assertNotEquals (XMLPermTestHelper.generate (sXML),
-                     XMLPermTestHelper.generate (sXML, new XMLPermSettings ().setSeed (4711)));
+    assertEquals (XmlPermTestHelper.generate (sXML), XmlPermTestHelper.generate (sXML));
+    assertNotEquals (XmlPermTestHelper.generate (sXML),
+                     XmlPermTestHelper.generate (sXML, new XmlPermSettings ().setSeed (4711)));
 
     assertSingleError ("<r><?xmute mutator=\"length\"?><a>x</a></r>", "At least one of the keys");
     assertSingleError ("<r><?xmute mutator=\"length\" min-length=\"5\" max-length=\"4\"?><a>x</a></r>",
@@ -140,7 +140,7 @@ public final class CharacterDataMutatorsTest
     assertResults ("<r><?xmute mutator=\"regex\" expression=\"|\\.|,|g\"?><a>1.000.5</a></r>",
                    "<r><a>1,000,5</a></r>");
     // No match: no variant, but a warning
-    final ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"regex\" expression=\"/z/X/\" expression=\"/a/X/\"?><a>a</a></r>");
+    final ICommonsList <String> aResults = XmlPermTestHelper.generate ("<r><?xmute mutator=\"regex\" expression=\"/z/X/\" expression=\"/a/X/\"?><a>a</a></r>");
     assertEquals (1, aResults.size ());
 
     assertSingleError ("<r><?xmute mutator=\"regex\" expression=\"x1x2x\"?><a>a</a></r>", "Invalid delimiter 'x'");
@@ -162,7 +162,7 @@ public final class CharacterDataMutatorsTest
     assertResults ("<r><?xmute mutator=\"boolean\" mode=\"lexical,negated\"?><a> 0 </a></r>",
                    "<r><a>false</a></r>",
                    "<r><a>1</a></r>");
-    final ICommonsList <String> aInvalid = XMLPermTestHelper.generate ("<r><?xmute mutator=\"boolean\" mode=\"invalid\"?><a>x</a></r>");
+    final ICommonsList <String> aInvalid = XmlPermTestHelper.generate ("<r><?xmute mutator=\"boolean\" mode=\"invalid\"?><a>x</a></r>");
     assertEquals (14, aInvalid.size ());
     assertEquals ("<r><a>TRUE</a></r>", aInvalid.getFirstOrNull ());
     assertEquals ("<r><a/></r>", aInvalid.getLastOrNull ());
@@ -184,7 +184,7 @@ public final class CharacterDataMutatorsTest
                    "<r><a/></r>",
                    "<r><a>XXX-INVALID</a></r>");
     // Alias, a limited number of valid codes: the first, the last and random ones
-    final ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"codelist\" codes=\"A|B|C|D|E|F\" separator=\"|\" mode=\"valid\" max=\"3\"?><a>x</a></r>");
+    final ICommonsList <String> aResults = XmlPermTestHelper.generate ("<r><?xmute mutator=\"codelist\" codes=\"A|B|C|D|E|F\" separator=\"|\" mode=\"valid\" max=\"3\"?><a>x</a></r>");
     assertEquals (3, aResults.size ());
     assertEquals ("<r><a>A</a></r>", aResults.get (0));
     assertEquals ("<r><a>F</a></r>", aResults.get (1));
@@ -251,14 +251,14 @@ public final class CharacterDataMutatorsTest
                    "<r><a>xé</a></r>");
     // The default creates one variant per set
     assertEquals (CharsMutator.getAllSetNames ().size (),
-                  XMLPermTestHelper.generate ("<r><?xmute mutator=\"chars\"?><a>x</a></r>").size ());
+                  XmlPermTestHelper.generate ("<r><?xmute mutator=\"chars\"?><a>x</a></r>").size ());
     assertSingleError ("<r><?xmute mutator=\"chars\" set=\"klingon\"?><a>x</a></r>", "Invalid value 'klingon'");
   }
 
   @Test
-  public void testCharsOutsideBMP ()
+  public void testCharsOutsideBmp ()
   {
-    final ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"chars\" set=\"emoji\"?><a>x</a></r>");
+    final ICommonsList <String> aResults = XmlPermTestHelper.generate ("<r><?xmute mutator=\"chars\" set=\"emoji\"?><a>x</a></r>");
     assertEquals (1, aResults.size ());
     // Either written directly or as character reference - both are the same character
     assertTrue (aResults.get (0),

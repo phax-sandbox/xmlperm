@@ -34,7 +34,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>split-text</code>: splits a text node into two parts, separated by an empty comment
@@ -82,7 +82,7 @@ public final class SplitTextMutator extends AbstractMutator
     if (aTarget.getType () == EMutationTargetType.TEXT)
       return (Text) aTarget.getNode ();
     for (Node aChild = aTarget.getNode ().getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
-      if (aChild instanceof final Text aText && !(aChild instanceof CDATASection) && !XMLPermDOMHelper.isWhitespaceText (aChild))
+      if (aChild instanceof final Text aText && !(aChild instanceof CDATASection) && !XmlPermDomHelper.isWhitespaceText (aChild))
         return aText;
     return null;
   }

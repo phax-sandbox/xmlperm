@@ -83,7 +83,7 @@ public final class TargetResolver
     return switch (eKind)
     {
       case ELEMENT -> aNode instanceof Element;
-      case TEXT -> aNode instanceof Text && !(aNode instanceof CDATASection) && !XMLPermDOMHelper.isWhitespaceText (aNode);
+      case TEXT -> aNode instanceof Text && !(aNode instanceof CDATASection) && !XmlPermDomHelper.isWhitespaceText (aNode);
       case CDATA -> aNode instanceof CDATASection;
       case COMMENT -> aNode instanceof Comment;
       case ATTRIBUTE -> false;
@@ -91,18 +91,18 @@ public final class TargetResolver
   }
 
   @Nullable
-  private static ICommonsList <Node> _evaluateXPath (@NonNull final ProcessingInstruction aPI,
+  private static ICommonsList <Node> _evaluateXPath (@NonNull final ProcessingInstruction aPi,
                                                      @NonNull final String sXPath,
-                                                     @NonNull final NamespaceContext aNSCtx,
+                                                     @NonNull final NamespaceContext aNsCtx,
                                                      @NonNull final Consumer <String> aErrorHandler)
   {
     final XPath aXPath = XPathFactory.newDefaultInstance ().newXPath ();
-    aXPath.setNamespaceContext (aNSCtx);
+    aXPath.setNamespaceContext (aNsCtx);
     aXPath.setXPathVariableResolver (aVarName -> XMLConstants.NULL_NS_URI.equals (aVarName.getNamespaceURI ()) &&
-                                                 XPATH_VARIABLE_PI.equals (aVarName.getLocalPart ()) ? aPI : null);
+                                                 XPATH_VARIABLE_PI.equals (aVarName.getLocalPart ()) ? aPi : null);
     try
     {
-      final NodeList aNL = (NodeList) aXPath.evaluate (sXPath, aPI.getParentNode (), XPathConstants.NODESET);
+      final NodeList aNL = (NodeList) aXPath.evaluate (sXPath, aPi.getParentNode (), XPathConstants.NODESET);
       final ICommonsList <Node> ret = new CommonsArrayList <> (aNL.getLength ());
       for (int i = 0; i < aNL.getLength (); ++i)
       {
@@ -124,11 +124,11 @@ public final class TargetResolver
   /**
    * Resolve all targets of a declaration.
    *
-   * @param aPI
+   * @param aPi
    *        The declaration processing instruction. May not be <code>null</code>.
    * @param aParams
    *        The parsed declaration parameters. May not be <code>null</code>.
-   * @param aNSCtx
+   * @param aNsCtx
    *        The namespace bindings in scope at the declaration. May not be <code>null</code>.
    * @param aXPathEvaluator
    *        Provides the evaluator for the <code>xpath</code> key if the document uses another
@@ -139,15 +139,15 @@ public final class TargetResolver
    */
   @Nullable
   @ReturnsMutableCopy
-  public static ICommonsList <MutationTarget> resolve (@NonNull final ProcessingInstruction aPI,
+  public static ICommonsList <MutationTarget> resolve (@NonNull final ProcessingInstruction aPi,
                                                        @NonNull final MutationParameters aParams,
-                                                       @NonNull final MapBasedNamespaceContext aNSCtx,
+                                                       @NonNull final MapBasedNamespaceContext aNsCtx,
                                                        @Nullable final Supplier <IXPathDocumentEvaluator> aXPathEvaluator,
                                                        @NonNull final Consumer <String> aErrorHandler)
   {
-    final String sXPath = aParams.getFirst (CXMLPerm.KEY_XPATH);
-    final String sNode = aParams.getFirst (CXMLPerm.KEY_NODE);
-    final ICommonsList <String> aAttrNames = aParams.getAll (CXMLPerm.KEY_ATTRIBUTE);
+    final String sXPath = aParams.getFirst (CXmlPerm.KEY_XPATH);
+    final String sNode = aParams.getFirst (CXmlPerm.KEY_NODE);
+    final ICommonsList <String> aAttrNames = aParams.getAll (CXmlPerm.KEY_ATTRIBUTE);
 
     // Determine the kind of node to select
     EMutationTargetType eKind = EMutationTargetType.ELEMENT;
@@ -156,19 +156,19 @@ public final class TargetResolver
       eKind = EMutationTargetType.getFromIDOrNull (sNode);
       if (eKind == null || eKind == EMutationTargetType.ATTRIBUTE)
       {
-        aErrorHandler.accept ("Invalid value '" + sNode + "' of key '" + CXMLPerm.KEY_NODE +
+        aErrorHandler.accept ("Invalid value '" + sNode + "' of key '" + CXmlPerm.KEY_NODE +
                               "'. Allowed are 'element', 'text', 'cdata' and 'comment'");
         return null;
       }
       if (sXPath != null)
       {
-        aErrorHandler.accept ("The keys '" + CXMLPerm.KEY_NODE + "' and '" + CXMLPerm.KEY_XPATH + "' cannot be combined");
+        aErrorHandler.accept ("The keys '" + CXmlPerm.KEY_NODE + "' and '" + CXmlPerm.KEY_XPATH + "' cannot be combined");
         return null;
       }
       if (aAttrNames.isNotEmpty () && eKind != EMutationTargetType.ELEMENT)
       {
-        aErrorHandler.accept ("The key '" + CXMLPerm.KEY_ATTRIBUTE + "' requires an element, but '" +
-                              CXMLPerm.KEY_NODE + "' selects '" + sNode + "'");
+        aErrorHandler.accept ("The key '" + CXmlPerm.KEY_ATTRIBUTE + "' requires an element, but '" +
+                              CXmlPerm.KEY_NODE + "' selects '" + sNode + "'");
         return null;
       }
     }
@@ -181,9 +181,9 @@ public final class TargetResolver
       {
         final List <Node> aSelected = aXPathEvaluator.get ()
                                                      .selectNodes (sXPath,
-                                                                   aPI.getParentNode (),
-                                                                   aPI,
-                                                                   aNSCtx.getPrefixToNamespaceURIMap (),
+                                                                   aPi.getParentNode (),
+                                                                   aPi,
+                                                                   aNsCtx.getPrefixToNamespaceURIMap (),
                                                                    aErrorHandler);
         if (aSelected == null)
           return null;
@@ -191,7 +191,7 @@ public final class TargetResolver
       }
       else
       {
-        aBaseNodes = _evaluateXPath (aPI, sXPath, aNSCtx, aErrorHandler);
+        aBaseNodes = _evaluateXPath (aPi, sXPath, aNsCtx, aErrorHandler);
         if (aBaseNodes == null)
           return null;
       }
@@ -204,7 +204,7 @@ public final class TargetResolver
     else
     {
       aBaseNodes = new CommonsArrayList <> ();
-      for (Node aSibling = aPI.getNextSibling (); aSibling != null; aSibling = aSibling.getNextSibling ())
+      for (Node aSibling = aPi.getNextSibling (); aSibling != null; aSibling = aSibling.getNextSibling ())
         if (_isOfKind (aSibling, eKind))
         {
           aBaseNodes.add (aSibling);
@@ -221,10 +221,10 @@ public final class TargetResolver
     if (aAttrNames.isNotEmpty ())
     {
       // Attributes of the selected elements
-      final ICommonsList <XMLName> aNames = new CommonsArrayList <> ();
+      final ICommonsList <XmlName> aNames = new CommonsArrayList <> ();
       for (final String sAttrName : aAttrNames)
       {
-        final XMLName aName = XMLName.resolve (sAttrName, aNSCtx, false, aErrorHandler);
+        final XmlName aName = XmlName.resolve (sAttrName, aNsCtx, false, aErrorHandler);
         if (aName == null)
           return null;
         if (XMLConstants.XMLNS_ATTRIBUTE.equals (aName.qname ()) ||
@@ -239,11 +239,11 @@ public final class TargetResolver
       {
         if (!(aBaseNode instanceof final Element aElement))
         {
-          aErrorHandler.accept ("The key '" + CXMLPerm.KEY_ATTRIBUTE + "' requires elements to be selected");
+          aErrorHandler.accept ("The key '" + CXmlPerm.KEY_ATTRIBUTE + "' requires elements to be selected");
           return null;
         }
-        for (final XMLName aName : aNames)
-          ret.add (MutationTarget.createForAttribute (aElement, aName.namespaceURI (), aName.qname ()));
+        for (final XmlName aName : aNames)
+          ret.add (MutationTarget.createForAttribute (aElement, aName.namespaceUri (), aName.qname ()));
       }
     }
     else

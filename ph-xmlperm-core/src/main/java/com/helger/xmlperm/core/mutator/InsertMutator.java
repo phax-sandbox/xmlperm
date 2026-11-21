@@ -31,7 +31,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>insert</code> (alias <code>add</code>): inserts new content.
@@ -94,21 +94,21 @@ public final class InsertMutator extends AbstractMutator
   {
     final Node aNode = aTarget.getNode ();
     final Node aParent = aNode.getParentNode ();
-    final boolean bCopyWS = aTarget.getType () == EMutationTargetType.ELEMENT ||
+    final boolean bCopyWs = aTarget.getType () == EMutationTargetType.ELEMENT ||
                             aTarget.getType () == EMutationTargetType.COMMENT;
-    final Text aWS = bCopyWS ? XMLPermDOMHelper.getPrecedingWhitespace (aNode) : null;
+    final Text aWs = bCopyWs ? XmlPermDomHelper.getPrecedingWhitespace (aNode) : null;
     switch (sPos)
     {
       case POS_BEFORE:
         insertFragment (aFragment, aParent, aNode);
-        if (aWS != null)
-          aParent.insertBefore (aWS.cloneNode (false), aNode);
+        if (aWs != null)
+          aParent.insertBefore (aWs.cloneNode (false), aNode);
         break;
       case POS_AFTER:
       {
         final Node aRef = aNode.getNextSibling ();
-        if (aWS != null)
-          aParent.insertBefore (aWS.cloneNode (false), aRef);
+        if (aWs != null)
+          aParent.insertBefore (aWs.cloneNode (false), aRef);
         insertFragment (aFragment, aParent, aRef);
         break;
       }
@@ -139,11 +139,11 @@ public final class InsertMutator extends AbstractMutator
     final ICommonsList <String> aValues = aCtx.getParameters ().getAll (PARAM_VALUE);
     if (aValues.isEmpty ())
       aValues.add ("");
-    final String sNamespaceURI = aTarget.getAttributeNamespaceURI ();
+    final String sNamespaceUri = aTarget.getAttributeNamespaceUri ();
     final String sQName = aTarget.getAttributeQName ();
     for (final String sValue : aValues)
       ret.add (IMutationVariant.of ("add attribute " + sQName + "='" + getDisplayValue (sValue) + "'",
-                                    t -> t.getOwnerElement ().setAttributeNS (sNamespaceURI, sQName, sValue)));
+                                    t -> t.getOwnerElement ().setAttributeNS (sNamespaceUri, sQName, sValue)));
     return ret;
   }
 

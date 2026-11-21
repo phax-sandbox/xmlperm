@@ -68,7 +68,7 @@ public interface IMutationTarget
    *         attribute without namespace. Always <code>null</code> for other targets.
    */
   @Nullable
-  String getAttributeNamespaceURI ();
+  String getAttributeNamespaceUri ();
 
   /**
    * @return For attribute targets the qualified name (optional prefix and local name) of the

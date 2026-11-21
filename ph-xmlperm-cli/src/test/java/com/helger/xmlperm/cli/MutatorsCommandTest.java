@@ -35,7 +35,7 @@ public final class MutatorsCommandTest
   public void testAll ()
   {
     final CliResult aResult = CliRunner.run ("mutators");
-    assertEquals (aResult.err (), XMLPermCli.EXIT_OK, aResult.exitCode ());
+    assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
     assertTrue (aResult.out ().contains ("values (aliases: code, text)"));
     assertTrue (aResult.out ().contains ("  values (required, repeatable): "));
     assertTrue (aResult.out ().contains ("\nunwrap\n"));
@@ -48,11 +48,11 @@ public final class MutatorsCommandTest
   public void testByName ()
   {
     CliResult aResult = CliRunner.run ("mutators", "noop");
-    assertEquals (XMLPermCli.EXIT_OK, aResult.exitCode ());
+    assertEquals (XmlPermCli.EXIT_OK, aResult.exitCode ());
     assertTrue (aResult.out ().startsWith ("identity (aliases: noop)"));
 
     aResult = CliRunner.run ("mutators", "identity", "unknown");
-    assertEquals (XMLPermCli.EXIT_FAILURE, aResult.exitCode ());
+    assertEquals (XmlPermCli.EXIT_FAILURE, aResult.exitCode ());
     assertTrue (aResult.err ().contains ("The mutator 'unknown' is unknown"));
   }
 }

@@ -35,7 +35,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>reorder</code>: changes the order of the child elements of the target element.
@@ -158,10 +158,10 @@ public final class ReorderMutator extends AbstractMutator
 
   private static void _reorder (@NonNull final Element aElement, final int @NonNull [] aPermutation)
   {
-    final ICommonsList <Element> aChildren = XMLPermDOMHelper.getChildElements (aElement);
+    final ICommonsList <Element> aChildren = XmlPermDomHelper.getChildElements (aElement);
     final ICommonsList <ICommonsList <Node>> aUnits = new CommonsArrayList <> (aChildren.size ());
     for (final Element aChild : aChildren)
-      aUnits.add (XMLPermDOMHelper.getUnit (aChild));
+      aUnits.add (XmlPermDomHelper.getUnit (aChild));
     final Node aRef = aChildren.getLastOrNull ().getNextSibling ();
     for (final ICommonsList <Node> aUnit : aUnits)
       for (final Node aNode : aUnit)
@@ -201,12 +201,12 @@ public final class ReorderMutator extends AbstractMutator
     final Element aElement = (Element) aTarget.getNode ();
     for (Node aChild = aElement.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
       if (aChild.getNodeType () == Node.CDATA_SECTION_NODE ||
-          (aChild.getNodeType () == Node.TEXT_NODE && !XMLPermDOMHelper.isWhitespaceText (aChild)))
+          (aChild.getNodeType () == Node.TEXT_NODE && !XmlPermDomHelper.isWhitespaceText (aChild)))
       {
         aCtx.error ("The " + aTarget.getDisplayName () + " has mixed content and cannot be reordered");
         return ret;
       }
-    final int n = XMLPermDOMHelper.getChildElements (aElement).size ();
+    final int n = XmlPermDomHelper.getChildElements (aElement).size ();
     if (n < 2)
     {
       aCtx.error ("The " + aTarget.getDisplayName () + " has less than 2 child elements and cannot be reordered");

@@ -29,7 +29,7 @@ import com.helger.xmlperm.api.EMutationTargetType;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>remove</code>: removes the target node. An element, text node, CDATA section or
@@ -70,7 +70,7 @@ public final class RemoveMutator extends AbstractMutator
     if (aTarget.getType () == EMutationTargetType.ATTRIBUTE)
       ret.add (IMutationVariant.of ("remove", t -> t.getOwnerElement ().removeAttributeNode ((Attr) t.getNode ())));
     else
-      ret.add (IMutationVariant.of ("remove", t -> XMLPermDOMHelper.removeWithPrecedingWhitespace (t.getNode ())));
+      ret.add (IMutationVariant.of ("remove", t -> XmlPermDomHelper.removeWithPrecedingWhitespace (t.getNode ())));
     return ret;
   }
 }

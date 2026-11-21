@@ -35,7 +35,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.MutatorParam;
 import com.helger.xmlperm.api.SchemaTypeInfo;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>id-ref</code>: breaks the identity constraints of <code>xs:ID</code> and
@@ -85,14 +85,14 @@ public final class IdRefMutator extends AbstractCharacterDataMutator
         {
           final Attr aAttr = (Attr) aAttrs.item (i);
           if (aAttr != aTarget.getNode () &&
-              Objects.equals (aAttr.getNamespaceURI (), aTarget.getAttributeNamespaceURI ()) &&
+              Objects.equals (aAttr.getNamespaceURI (), aTarget.getAttributeNamespaceUri ()) &&
               Objects.equals (aAttr.getLocalName (), aTarget.getNode ().getLocalName ()))
             aTargetList.add (aAttr.getValue ());
         }
       }
       else
         if (aElement != aTarget.getNode () &&
-            !XMLPermDOMHelper.hasChildElements (aElement) &&
+            !XmlPermDomHelper.hasChildElements (aElement) &&
             Objects.equals (aElement.getNamespaceURI (), aTarget.getNode ().getNamespaceURI ()) &&
             Objects.equals (aElement.getLocalName (), aTarget.getNode ().getLocalName ()))
           aTargetList.add (aElement.getTextContent ());

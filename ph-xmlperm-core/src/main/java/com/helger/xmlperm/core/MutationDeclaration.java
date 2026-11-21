@@ -26,7 +26,7 @@ import com.helger.base.tostring.ToStringGenerator;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.xmlperm.api.IMutationVariant;
-import com.helger.xmlperm.api.IMutatorSPI;
+import com.helger.xmlperm.api.IMutatorSpi;
 import com.helger.xmlperm.api.MutationParameters;
 
 /**
@@ -102,19 +102,19 @@ public final class MutationDeclaration
   }
 
   private final int m_nIndex;
-  private final String m_sPITarget;
+  private final String m_sPiTarget;
   private final int m_nLineNumber;
   private MutationParameters m_aParams;
-  private IMutatorSPI m_aMutator;
+  private IMutatorSpi m_aMutator;
   private final ICommonsList <Target> m_aTargets = new CommonsArrayList <> ();
   private boolean m_bHasErrors = false;
 
   MutationDeclaration (@Nonnegative final int nIndex,
-                       @NonNull final String sPITarget,
+                       @NonNull final String sPiTarget,
                        final int nLineNumber)
   {
     m_nIndex = nIndex;
-    m_sPITarget = sPITarget;
+    m_sPiTarget = sPiTarget;
     m_nLineNumber = nLineNumber;
   }
 
@@ -129,13 +129,13 @@ public final class MutationDeclaration
   }
 
   /**
-   * @return The processing instruction target, {@link CXMLPerm#PI_TARGET_XMUTE} or
-   *         {@link CXMLPerm#PI_TARGET_XMLPERM}. Never <code>null</code>.
+   * @return The processing instruction target, {@link CXmlPerm#PI_TARGET_XMUTE} or
+   *         {@link CXmlPerm#PI_TARGET_XMLPERM}. Never <code>null</code>.
    */
   @NonNull
-  public String getPITarget ()
+  public String getPiTarget ()
   {
-    return m_sPITarget;
+    return m_sPiTarget;
   }
 
   /**
@@ -167,7 +167,7 @@ public final class MutationDeclaration
   @Nullable
   public String getMutatorName ()
   {
-    return m_aParams == null ? null : m_aParams.getFirst (CXMLPerm.KEY_MUTATOR);
+    return m_aParams == null ? null : m_aParams.getFirst (CXmlPerm.KEY_MUTATOR);
   }
 
   /**
@@ -176,7 +176,7 @@ public final class MutationDeclaration
   @Nullable
   public String getID ()
   {
-    return m_aParams == null ? null : m_aParams.getFirst (CXMLPerm.KEY_ID);
+    return m_aParams == null ? null : m_aParams.getFirst (CXmlPerm.KEY_ID);
   }
 
   /**
@@ -185,7 +185,7 @@ public final class MutationDeclaration
   @Nullable
   public String getDescription ()
   {
-    return m_aParams == null ? null : m_aParams.getFirst (CXMLPerm.KEY_DESCRIPTION);
+    return m_aParams == null ? null : m_aParams.getFirst (CXmlPerm.KEY_DESCRIPTION);
   }
 
   /**
@@ -198,9 +198,9 @@ public final class MutationDeclaration
   {
     if (m_aParams != null)
     {
-      if (m_aParams.has (CXMLPerm.KEY_SCHEMA_VALID))
+      if (m_aParams.has (CXmlPerm.KEY_SCHEMA_VALID))
         return EExpectedValidity.VALID;
-      if (m_aParams.has (CXMLPerm.KEY_SCHEMA_INVALID))
+      if (m_aParams.has (CXmlPerm.KEY_SCHEMA_INVALID))
         return EExpectedValidity.INVALID;
     }
     return EExpectedValidity.UNSPECIFIED;
@@ -210,12 +210,12 @@ public final class MutationDeclaration
    * @return The resolved mutator, or <code>null</code> if it is unknown.
    */
   @Nullable
-  public IMutatorSPI getMutator ()
+  public IMutatorSpi getMutator ()
   {
     return m_aMutator;
   }
 
-  void setMutator (@NonNull final IMutatorSPI aMutator)
+  void setMutator (@NonNull final IMutatorSpi aMutator)
   {
     m_aMutator = aMutator;
   }
@@ -271,7 +271,7 @@ public final class MutationDeclaration
   public String toString ()
   {
     return new ToStringGenerator (null).append ("Index", m_nIndex)
-                                       .append ("PITarget", m_sPITarget)
+                                       .append ("PiTarget", m_sPiTarget)
                                        .append ("LineNumber", m_nLineNumber)
                                        .append ("Params", m_aParams)
                                        .append ("Targets", m_aTargets.size ())

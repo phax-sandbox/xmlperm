@@ -116,14 +116,14 @@ public final class WhitespaceMutator extends AbstractCharacterDataMutator
         if (!aRealPositions.contains (sPos))
           aRealPositions.add (sPos);
 
-    final String sDisplayWS = getDisplayValue (sWS);
+    final String sDisplayWs = getDisplayValue (sWS);
     final ICommonsList <NewValue> ret = new CommonsArrayList <> ();
     for (final String sPos : aRealPositions)
       ret.add (switch (sPos)
       {
-        case POS_PREFIX -> new NewValue ("whitespace prefix '" + sDisplayWS + "'", sWS + sCurrentValue);
-        case POS_SUFFIX -> new NewValue ("whitespace suffix '" + sDisplayWS + "'", sCurrentValue + sWS);
-        default -> new NewValue ("whitespace replace '" + sDisplayWS + "'", sWS);
+        case POS_PREFIX -> new NewValue ("whitespace prefix '" + sDisplayWs + "'", sWS + sCurrentValue);
+        case POS_SUFFIX -> new NewValue ("whitespace suffix '" + sDisplayWs + "'", sCurrentValue + sWS);
+        default -> new NewValue ("whitespace replace '" + sDisplayWs + "'", sWS);
       });
     return ret;
   }

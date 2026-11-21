@@ -144,7 +144,7 @@ final class XsdRegexGenerator
                                                                                                                                                                                           .toArray ();
 
   private final String m_sPattern;
-  private final int [] m_aCPs;
+  private final int [] m_aCps;
   private int m_nPos;
   private final Random m_aRandom;
   private INode m_aRoot;
@@ -152,7 +152,7 @@ final class XsdRegexGenerator
   private XsdRegexGenerator (@NonNull final String sPattern, @NonNull final Random aRandom)
   {
     m_sPattern = sPattern;
-    m_aCPs = sPattern.codePoints ().toArray ();
+    m_aCps = sPattern.codePoints ().toArray ();
     m_aRandom = aRandom;
   }
 
@@ -261,25 +261,25 @@ final class XsdRegexGenerator
 
   private boolean _hasMore ()
   {
-    return m_nPos < m_aCPs.length;
+    return m_nPos < m_aCps.length;
   }
 
   private int _peek ()
   {
-    return m_aCPs[m_nPos];
+    return m_aCps[m_nPos];
   }
 
   private int _next ()
   {
     if (!_hasMore ())
       throw new IllegalArgumentException ("Unexpected end of the pattern '" + m_sPattern + "'");
-    return m_aCPs[m_nPos++];
+    return m_aCps[m_nPos++];
   }
 
   @NonNull
   private String _source (final int nStart)
   {
-    return new String (m_aCPs, nStart, m_nPos - nStart);
+    return new String (m_aCps, nStart, m_nPos - nStart);
   }
 
   /** The multi character escapes and category escapes, after the backslash. */
@@ -371,7 +371,7 @@ final class XsdRegexGenerator
         nFrom = c;
 
       // A range, unless the '-' is the last character or starts a subtraction
-      if (_hasMore () && _peek () == '-' && m_nPos + 1 < m_aCPs.length && m_aCPs[m_nPos + 1] != ']' && m_aCPs[m_nPos + 1] != '[')
+      if (_hasMore () && _peek () == '-' && m_nPos + 1 < m_aCps.length && m_aCps[m_nPos + 1] != ']' && m_aCps[m_nPos + 1] != '[')
       {
         _next ();
         int nTo = _next ();

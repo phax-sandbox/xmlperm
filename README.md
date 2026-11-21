@@ -26,10 +26,10 @@ Each generated document contains exactly one mutation and none of the declaratio
 ## Modules
 
 * **`ph-xmlperm-bom`** - the Bill of Materials (BOM) that contains the versions of all XMLPerm artifacts for use in `<dependencyManagement>`.
-* **`ph-xmlperm-api`** - the mutation model and the mutator SPI (`IMutatorSPI`, `IMutationTarget`, `IMutationVariant`, `IMutationContext`, `MutationParameters`).
-* **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XMLPermEngine`).
-* **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XMLPermXsdValidator`), and the schema types of the targets for mutators such as `number` (`XMLPermXsdTypeSource`).
-* **`ph-xmlperm-report`** - the report of a run (settings, seeds, declarations, documents, expectations, validation results) and its JSON and XML writers (`XMLPermReport`, XML Schema `schemas/xmlperm-report-1.xsd`).
+* **`ph-xmlperm-api`** - the mutation model and the mutator SPI (`IMutatorSpi`, `IMutationTarget`, `IMutationVariant`, `IMutationContext`, `MutationParameters`).
+* **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XmlPermEngine`).
+* **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XmlPermXsdValidator`), and the schema types of the targets for mutators such as `number` (`XmlPermXsdTypeSource`).
+* **`ph-xmlperm-report`** - the report of a run (settings, seeds, declarations, documents, expectations, validation results) and its JSON and XML writers (`XmlPermReport`, XML Schema `schemas/xmlperm-report-1.xsd`).
 * **`ph-xmlperm-cli`** - the command line client (an executable JAR, not part of the BOM).
 
 ## Declaration notation
@@ -63,8 +63,8 @@ element:
 | Key | Description |
 |-----|-------------|
 | `notation` | `xmute` or `xmlperm`. Only declarations with that target are processed; processing instructions with the other target stay unchanged in the generated documents. Without it, both targets are processed, but a document must not use both |
-| `seed` | The seed for random values (an integer). A seed set by the caller (`--seed`, `XMLPermSettings.setSeed`) overrides it |
-| `xpath-version` | The version of the `xpath` expressions of the document: `1.0` (default) or `3.1`. XPath 3.1 is evaluated with phoxtrot (`XMLPermXPath31Evaluator` in `ph-xmlperm-xsd`, always available in the command line client) |
+| `seed` | The seed for random values (an integer). A seed set by the caller (`--seed`, `XmlPermSettings.setSeed`) overrides it |
+| `xpath-version` | The version of the `xpath` expressions of the document: `1.0` (default) or `3.1`. XPath 3.1 is evaluated with phoxtrot (`XmlPermXPath31Evaluator` in `ph-xmlperm-xsd`, always available in the command line client) |
 
 * All keys are optional, but at least one is needed - a processing instruction with `notation`,
   `seed` or `xpath-version` is the document declaration. Other keys are not allowed.
@@ -238,8 +238,8 @@ mutated nodes are added. A `DOCTYPE` is not allowed in the input.
 ## Usage
 
 ```java
-final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSeed (42));
-final XMLPermAnalysis aAnalysis = aEngine.analyze (Path.of ("invoice.xml"));
+final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSeed (42));
+final XmlPermAnalysis aAnalysis = aEngine.analyze (Path.of ("invoice.xml"));
 if (aAnalysis.hasErrors ())
   aAnalysis.getErrorList ().forEach (System.err::println);
 else
@@ -254,8 +254,8 @@ else
 The documents are created one by one and passed to the consumer, together with information about
 the applied mutation(s). The consumer can write them, validate them or keep the DOM.
 
-Custom mutators implement `IMutatorSPI` and are registered via
-`META-INF/services/com.helger.xmlperm.api.IMutatorSPI`.
+Custom mutators implement `IMutatorSpi` and are registered via
+`META-INF/services/com.helger.xmlperm.api.IMutatorSpi`.
 
 ## XML Schema validation
 
@@ -278,7 +278,7 @@ written - with the native validator of phoxtrot (XSD 1.0 or 1.1, all errors repo
 the result with the expectation:
 
 ```java
-final XMLPermXsdValidator aValidator = XMLPermXsdValidator.createFromFiles (List.of (Path.of ("invoice.xsd")),
+final XmlPermXsdValidator aValidator = XmlPermXsdValidator.createFromFiles (List.of (Path.of ("invoice.xsd")),
                                                                            EXsdVersion.V10);
 aEngine.generate (aAnalysis, aResult -> {
   final XsdCheckResult aCheck = aValidator.check (aResult);

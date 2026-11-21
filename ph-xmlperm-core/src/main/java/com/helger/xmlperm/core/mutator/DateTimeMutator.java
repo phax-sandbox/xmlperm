@@ -138,9 +138,9 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
     }
 
     @NonNull
-    Value withTZ (@NonNull final String sTZ)
+    Value withTz (@NonNull final String sTz)
     {
-      return new Value (type, base, fraction, sTZ);
+      return new Value (type, base, fraction, sTz);
     }
 
     @NonNull
@@ -194,12 +194,12 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
     return null;
   }
 
-  private static boolean _isValidTZ (@NonNull final String sTZ)
+  private static boolean _isValidTz (@NonNull final String sTz)
   {
-    if (sTZ.isEmpty () || "Z".equals (sTZ))
+    if (sTz.isEmpty () || "Z".equals (sTz))
       return true;
-    final int nHours = Integer.parseInt (sTZ.substring (1, 3));
-    final int nMinutes = Integer.parseInt (sTZ.substring (4, 6));
+    final int nHours = Integer.parseInt (sTz.substring (1, 3));
+    final int nMinutes = Integer.parseInt (sTz.substring (4, 6));
     return nMinutes <= 59 && (nHours < 14 || nHours == 14 && nMinutes == 0);
   }
 
@@ -250,7 +250,7 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
         case G_YEAR -> new Value (eType, LocalDateTime.of (_int (m, 1), 1, 1, 0, 0), "", _group (m, 2));
         case G_YEAR_MONTH -> new Value (eType, LocalDateTime.of (_int (m, 1), _int (m, 2), 1, 0, 0), "", _group (m, 3));
       };
-      return ret.base ().getYear () >= 1 && _isValidTZ (ret.tz ()) ? ret : null;
+      return ret.base ().getYear () >= 1 && _isValidTz (ret.tz ()) ? ret : null;
     }
     catch (final DateTimeException ex)
     {
@@ -352,10 +352,10 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
   {
     // The same instant with other timezone spellings
     if ("Z".equals (aValue.tz ()))
-      aValues.add (new NewValue ("timezone +00:00", _format (aValue.withTZ ("+00:00"))));
+      aValues.add (new NewValue ("timezone +00:00", _format (aValue.withTz ("+00:00"))));
     else
       if ("+00:00".equals (aValue.tz ()) || "-00:00".equals (aValue.tz ()))
-        aValues.add (new NewValue ("timezone Z", _format (aValue.withTZ ("Z"))));
+        aValues.add (new NewValue ("timezone Z", _format (aValue.withTz ("Z"))));
     if (aValue.type () == EType.DATE_TIME || aValue.type () == EType.TIME)
     {
       if (aValue.fraction ().isEmpty ())
@@ -385,11 +385,11 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
     if (aValue.tz ().isEmpty ())
     {
       final boolean bProhibited = TZ_PROHIBITED.equals (sExplicitTimezone);
-      for (final String sTZ : ADDED_TIMEZONES)
-        aValues.add (new NewValue ("timezone " + sTZ, _format (aValue.withTZ (sTZ)), bProhibited));
+      for (final String sTz : ADDED_TIMEZONES)
+        aValues.add (new NewValue ("timezone " + sTz, _format (aValue.withTz (sTz)), bProhibited));
     }
     else
-      aValues.add (new NewValue ("without timezone", _format (aValue.withTZ ("")), TZ_REQUIRED.equals (sExplicitTimezone)));
+      aValues.add (new NewValue ("without timezone", _format (aValue.withTz ("")), TZ_REQUIRED.equals (sExplicitTimezone)));
   }
 
   @NonNull

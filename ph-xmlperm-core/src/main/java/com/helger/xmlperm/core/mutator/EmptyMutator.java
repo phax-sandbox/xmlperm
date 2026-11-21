@@ -34,7 +34,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>empty</code>: removes all child nodes of an element, or sets the character content
@@ -103,7 +103,7 @@ public final class EmptyMutator extends AbstractMutator
         aCtx.error ("The key '" + PARAM_REMOVE_ATTRIBUTES + "' can only be used for elements");
         return ret;
       }
-      ret.add (IMutationVariant.of ("empty", t -> XMLPermDOMHelper.setCharacterContent (t, "")));
+      ret.add (IMutationVariant.of ("empty", t -> XmlPermDomHelper.setCharacterContent (t, "")));
     }
     return ret;
   }

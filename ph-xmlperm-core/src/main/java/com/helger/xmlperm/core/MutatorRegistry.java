@@ -28,11 +28,11 @@ import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsLinkedHashMap;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsOrderedMap;
-import com.helger.xmlperm.api.IMutatorSPI;
+import com.helger.xmlperm.api.IMutatorSpi;
 
 /**
  * The registry of all mutators, by name and alias. The default instance contains all
- * {@link IMutatorSPI} implementations found via {@link java.util.ServiceLoader}.
+ * {@link IMutatorSpi} implementations found via {@link java.util.ServiceLoader}.
  *
  * @author Philip Helger
  */
@@ -41,11 +41,11 @@ public final class MutatorRegistry
 {
   private static final class SingletonHolder
   {
-    private static final MutatorRegistry INSTANCE = new MutatorRegistry (ServiceLoaderHelper.getAllSPIImplementations (IMutatorSPI.class));
+    private static final MutatorRegistry INSTANCE = new MutatorRegistry (ServiceLoaderHelper.getAllSPIImplementations (IMutatorSpi.class));
   }
 
-  private final ICommonsList <IMutatorSPI> m_aMutators = new CommonsArrayList <> ();
-  private final ICommonsOrderedMap <String, IMutatorSPI> m_aByName = new CommonsLinkedHashMap <> ();
+  private final ICommonsList <IMutatorSpi> m_aMutators = new CommonsArrayList <> ();
+  private final ICommonsOrderedMap <String, IMutatorSpi> m_aByName = new CommonsLinkedHashMap <> ();
 
   /**
    * Create a registry with the passed mutators.
@@ -55,9 +55,9 @@ public final class MutatorRegistry
    * @throws IllegalArgumentException
    *         if two mutators share a name or an alias
    */
-  public MutatorRegistry (@NonNull final Iterable <? extends IMutatorSPI> aMutators)
+  public MutatorRegistry (@NonNull final Iterable <? extends IMutatorSpi> aMutators)
   {
-    for (final IMutatorSPI aMutator : aMutators)
+    for (final IMutatorSpi aMutator : aMutators)
     {
       m_aMutators.add (aMutator);
       _register (aMutator.getName (), aMutator);
@@ -66,10 +66,10 @@ public final class MutatorRegistry
     }
   }
 
-  private void _register (@NonNull final String sName, @NonNull final IMutatorSPI aMutator)
+  private void _register (@NonNull final String sName, @NonNull final IMutatorSpi aMutator)
   {
     final String sKey = sName.toLowerCase (Locale.ROOT);
-    final IMutatorSPI aOld = m_aByName.put (sKey, aMutator);
+    final IMutatorSpi aOld = m_aByName.put (sKey, aMutator);
     if (aOld != null)
       throw new IllegalArgumentException ("The mutator name '" + sKey + "' is used by " + aOld + " and " + aMutator);
   }
@@ -82,7 +82,7 @@ public final class MutatorRegistry
    * @return <code>null</code> if no such mutator is registered.
    */
   @Nullable
-  public IMutatorSPI getMutatorOfName (@Nullable final String sName)
+  public IMutatorSpi getMutatorOfName (@Nullable final String sName)
   {
     return sName == null ? null : m_aByName.get (sName.toLowerCase (Locale.ROOT));
   }
@@ -92,7 +92,7 @@ public final class MutatorRegistry
    */
   @NonNull
   @ReturnsMutableCopy
-  public ICommonsList <IMutatorSPI> getAllMutators ()
+  public ICommonsList <IMutatorSpi> getAllMutators ()
   {
     return m_aMutators.getClone ().getSortedInline ( (a, b) -> a.getName ().compareTo (b.getName ()));
   }

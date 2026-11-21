@@ -28,32 +28,32 @@ not evaluated yet.
 BOM of all library modules. Add new library modules here; a CLI module is deliberately not part of it.
 
 ### ph-xmlperm-api
-Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVariant`, `IMutationContext`,
+Model and SPI: `IMutatorSpi` (ServiceLoader), `IMutationTarget`, `IMutationVariant`, `IMutationContext`,
 `MutationParameters` (ordered multimap, lower case keys), `MutatorParam`, `EMutationTargetType`,
-`CXMLPermVersion`.
+`CXmlPermVersion`.
 
 ### ph-xmlperm-core
-- `XMLPermEngine.analyze` parses the input once (`XMLPermDOMReader`: namespace aware, no coalescing, comments
+- `XmlPermEngine.analyze` parses the input once (`XmlPermDomReader`: namespace aware, no coalescing, comments
   kept, DOCTYPE disallowed), finds `xmute`/`xmlperm` PIs in document order (an optional document declaration
   before the root, a PI with only the keys `notation`/`seed`: `notation` selects one target and the other target's
   PIs stay in the output, without it mixing both targets is an error; `seed` is used unless
-  `XMLPermSettings.isSeedExplicit` - the CLI `--seed` has no default for that reason; the effective seed is
-  `XMLPermAnalysis.getSeed`), parses them (`DeclarationParser`),
-  validates keys against `CXMLPerm` common keys and the mutator's `MutatorParam`s, resolves targets
+  `XmlPermSettings.isSeedExplicit` - the CLI `--seed` has no default for that reason; the effective seed is
+  `XmlPermAnalysis.getSeed`), parses them (`DeclarationParser`),
+  validates keys against `CXmlPerm` common keys and the mutator's `MutatorParam`s, resolves targets
   (`TargetResolver`: XPath 1.0 with the JDK, other versions via the api `IXPathEvaluator` registered in
-  `XMLPermSettings.setXPath31Evaluator` - the document declaration key `xpath-version` selects 3.1, without an evaluator
+  `XmlPermSettings.setXPath31Evaluator` - the document declaration key `xpath-version` selects 3.1, without an evaluator
   that is an error; the per-document evaluator is created lazily once per analysis) and lets the mutator create the
   variants. Line numbers come from a second StAX pass
   (StAX reports the PI end; the start line is derived by counting newlines in the PI data).
 - After a successful analysis the declaration PIs (plus preceding whitespace-only text) are removed from the
   analysed DOM, and each target's position is stored as a `TargetLocator` (child index path).
-- `XMLPermEngine.generate` deep-clones the base DOM per result, resolves the locator in the clone and applies
+- `XmlPermEngine.generate` deep-clones the base DOM per result, resolves the locator in the clone and applies
   the variant. Combine mode resolves all targets before applying any variant. Results stream to an
   `IThrowingConsumer`.
 - **Variant contract:** variants are created from the original DOM but applied to a clone, so they must never
   hold references to original nodes - only precomputed values (strings, indices, parsed fragments from a
   separate document).
-- `XMLPermSerializer` writes with the own `XMLPermDOMWriter` (DOM straight to UTF-8 bytes): about twice as fast as
+- `XmlPermSerializer` writes with the own `XmlPermDomWriter` (DOM straight to UTF-8 bytes): about twice as fast as
   the JDK identity transformer it replaced (2026-11-20, ~70-100 us vs ~160 us per 220 KB e-invoice) and byte-identical
   to it - escaping, C1/non-BMP character references, namespace order (document element's namespace first), empty
   CDATA omitted - except where the JDK output is wrong (a prefix rebound although an attribute of the element still
@@ -62,21 +62,21 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
   string once and copies runs of bytes found via a `boolean[256]` safe table - keep it that way. ph-commons
   `XMLWriter` is not used: it reorders namespace declarations, writes `<x />` and was 7x slower (still about 2x after
   the `StringReplace`/`XMLCharHelper`/`XMLMaskHelper` fixes in ph-commons 12.7.2: ~170-200 us per 220 KB e-invoice).
-- Document level serialisation (mutators `encoding`, `doctype`, `xml-declaration`): an `XMLPermXmlDeclaration` (built
-  last, naming the declared encoding), an `XMLPermDoctype` (written after the XML
-  declaration; an entity reference replaces the private-use `XMLPermDoctype.PLACEHOLDER` text) and/or an
-  `XMLPermEncoding` are attached to the document copy as DOM user
-  data; `XMLPermSerializer.getAsBytes` then writes UTF-8 with the fast writer and re-encodes (declaration replaced,
+- Document level serialisation (mutators `encoding`, `doctype`, `xml-declaration`): an `XmlPermXmlDeclaration` (built
+  last, naming the declared encoding), an `XmlPermDoctype` (written after the XML
+  declaration; an entity reference replaces the private-use `XmlPermDoctype.PLACEHOLDER` text) and/or an
+  `XmlPermEncoding` are attached to the document copy as DOM user
+  data; `XmlPermSerializer.getAsBytes` then writes UTF-8 with the fast writer and re-encodes (declaration replaced,
   unencodable characters as character references - the mutator guarantees they only occur in text and attribute
-  values, BOM). `XMLPermSerializer.getAsString (Document)` always returns the UTF-8 content; decode written bytes with
+  values, BOM). `XmlPermSerializer.getAsString (Document)` always returns the UTF-8 content; decode written bytes with
   `getAsString (byte[], Document)` (the CLI validates that).
 - Mutators live in `com.helger.xmlperm.core.mutator` and are registered in
-  `META-INF/services/com.helger.xmlperm.api.IMutatorSPI`. Character content mutators extend
+  `META-INF/services/com.helger.xmlperm.api.IMutatorSpi`. Character content mutators extend
   `AbstractCharacterDataMutator` and only compute new strings. "Unit" of an element (moved by `move`/`reorder`)
-  = the element plus directly preceding whitespace-only text, comments and PIs (`XMLPermDOMHelper.getUnit`).
+  = the element plus directly preceding whitespace-only text, comments and PIs (`XmlPermDomHelper.getUnit`).
 
 ### ph-xmlperm-xsd
-`XMLPermXsdValidator` validates generated documents with the native validator of phoxtrot (`phoxtrot-xsd`,
+`XmlPermXsdValidator` validates generated documents with the native validator of phoxtrot (`phoxtrot-xsd`,
 `../phoxtrot`; `XsdSchema.compileFiles` + `validateText`, thread-safe, schema compiled once; `EXsdVersion` is in
 `phoxtrot-xpath`) and compares the verdict (`EXsdVerdict`: valid, invalid, no-verdict for
 `XsdUnsupportedException`) with the expectation (`EExpectedValidity` in core:
@@ -86,7 +86,7 @@ declared one, else "invalid" if `IMutationVariant.isKnownInvalid` - mutators onl
 a stated `type` or schema type, not the default `decimal`); `MutationResult.getSchemaExpectation` combines the mutations:
 any invalid -> invalid, all valid -> valid, else unspecified; `isSchemaExpectationDerived` for the report). Validation works on the serialised text, so it judges
 exactly the written bytes; error lines refer to the generated document.
-`XMLPermXPath31Evaluator` implements the api `IXPathEvaluator` with phoxtrot (`DomToXdm.convertWithMapping` once per
+`XmlPermXPath31Evaluator` implements the api `IXPathEvaluator` with phoxtrot (`DomToXdm.convertWithMapping` once per
 document plus a reverse identity map; default namespace in scope = default element namespace; the default resource
 resolver finds nothing, so `doc ()` cannot read files); the CLI always registers it.
 `PatternMutator` (mutator `pattern`, SPI file of this module, so it is only available with ph-xmlperm-xsd) generates
@@ -94,38 +94,38 @@ values with the package-private `XsdRegexGenerator` (own XSD regex parser; char 
 characters, categories/blocks approximated with the JDK) and verifies every value with phoxtrot `XsdPatternMatcher` -
 only verified non-matches are known invalid (and only if whitespace normalisation cannot change them). Schema patterns
 come from `SchemaTypeInfo.patterns` (one list per restriction step), which needs the schema compiled with
-`XsdCompileOptions.setKeepDocumentation (true)` - `XMLPermXsdValidator.createFromFiles` does that.
-`XMLPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
+`XsdCompileOptions.setKeepDocumentation (true)` - `XmlPermXsdValidator.createFromFiles` does that.
+`XmlPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
 declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
 node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to `SchemaTypeInfo` with
 `XsdSimpleTypeView.getEffectiveFacets` (built-in bounds included). Per element it also provides `SchemaElementInfo` (`ISchemaTypeLookup.getElementInfo`, `IMutationContext.getSchemaElementInfo`): minOccurs/maxOccurs from the
 particle in the parent's content model (only if all enclosing groups occur once and are no choice with alternatives,
 else `null`), nillable/default/fixed of the declaration (phoxtrot `XsdNodeType.declaration`) and the attribute uses of
 the type. Nodes are keyed by the element-only position path
-(`XMLPermDOMHelper.getElementPath`), which both parsers agree on. Mutators read it via
+(`XmlPermDomHelper.getElementPath`), which both parsers agree on. Mutators read it via
 `IMutationContext.getSchemaTypeInfo`; without a source it is `null` and mutators use their parameters only - every
 mutator must keep working without a schema. The CLI sets the source whenever `--xsd` is given.
 
 ### ph-xmlperm-report
-`XMLPermReport` is the model of a run (nested records `Settings`, `Declaration`, `Document`, `XsdCheck`, ...; the
+`XmlPermReport` is the model of a run (nested records `Settings`, `Declaration`, `Document`, `XsdCheck`, ...; the
 mutable `Input` is filled while documents are created; `Summary` is computed), with own validation records so it does
-not depend on `ph-xmlperm-xsd` (the CLI converts `XsdCheckResult`). `XMLPermReportJsonWriter` (ph-json) and
-`XMLPermReportXmlWriter` (MicroDOM, namespace `urn:fdc:helger.com:2026:xmlperm:report:1`, schema
+not depend on `ph-xmlperm-xsd` (the CLI converts `XsdCheckResult`). `XmlPermReportJsonWriter` (ph-json) and
+`XmlPermReportXmlWriter` (MicroDOM, namespace `urn:fdc:helger.com:2026:xmlperm:report:1`, schema
 `schemas/xmlperm-report-1.xsd`) write the same structure; the test validates the XML against the XSD with phoxtrot.
 Field names are documented in the README - keep model, both writers, the XSD and the README in sync. No timestamps, so
 reports are reproducible.
 
 ### ph-xmlperm-cli
-picocli client (`com.helger.xmlperm.cli.XMLPermCli`, shaded JAR), structure copied from `../ph-scuba` (`CliLogOptions`,
+picocli client (`com.helger.xmlperm.cli.XmlPermCli`, shaded JAR), structure copied from `../ph-scuba` (`CliLogOptions`,
 `CliLogHandler`, headline via method, `isVerboseRequested` before any logger exists, exception handler -> exit 3).
 Commands `generate` and `check` share `AbstractInputCommand` (mixins `CliEngineOptions`, `CliXsdOptions`) and
 `InputProcessor` (analyse, generate only if writing or validating, serialise once for writing and validating,
-fill the `XMLPermReport.Input`); `mutators` lists the registry. `generate` writes the report (`--report-format
-json|xml|both`, `--no-report`). Exit codes in `XMLPermCli` (0 ok,
+fill the `XmlPermReport.Input`); `mutators` lists the registry. `generate` writes the report (`--report-format
+json|xml|both`, `--no-report`). Exit codes in `XmlPermCli` (0 ok,
 1 failure, 2 usage, 3 technical). Tests run in-process via `CliRunner`.
 
 ### Tests
-Mutator tests use inline documents and exact expected output via `XMLPermTestHelper.assertResults` (XML
+Mutator tests use inline documents and exact expected output via `XmlPermTestHelper.assertResults` (XML
 declaration and final newline stripped). Expectations are derived from the rules, not snapshotted.
 
 ## Documentation

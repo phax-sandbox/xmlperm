@@ -16,7 +16,7 @@
  */
 package com.helger.xmlperm.core.mutator;
 
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertSingleError;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -26,8 +26,8 @@ import org.junit.Test;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.xmlperm.api.IMutationVariant;
-import com.helger.xmlperm.core.XMLPermSettings;
-import com.helger.xmlperm.core.XMLPermTestHelper;
+import com.helger.xmlperm.core.XmlPermSettings;
+import com.helger.xmlperm.core.XmlPermTestHelper;
 
 /**
  * Test class for class {@link DateTimeMutator}.
@@ -43,7 +43,7 @@ public final class DateTimeMutatorTest
   private static ICommonsList <String> _values (@NonNull final String sParams, @NonNull final String sContent)
   {
     final ICommonsList <String> ret = new CommonsArrayList <> ();
-    for (final String s : XMLPermTestHelper.generate ("<r><?xmute mutator=\"datetime\" " + sParams + "?><a>" + sContent + "</a></r>"))
+    for (final String s : XmlPermTestHelper.generate ("<r><?xmute mutator=\"datetime\" " + sParams + "?><a>" + sContent + "</a></r>"))
       ret.add (s.equals ("<r><a/></r>") ? "" : s.substring (PREFIX.length (), s.length () - SUFFIX.length ()));
     return ret;
   }
@@ -51,8 +51,8 @@ public final class DateTimeMutatorTest
   @NonNull
   private static ICommonsList <Boolean> _knownInvalid (@NonNull final String sParams, @NonNull final String sContent)
   {
-    return XMLPermTestHelper.analyze ("<r><?xmute mutator=\"datetime\" " + sParams + "?><a>" + sContent + "</a></r>",
-                                      new XMLPermSettings ())
+    return XmlPermTestHelper.analyze ("<r><?xmute mutator=\"datetime\" " + sParams + "?><a>" + sContent + "</a></r>",
+                                      new XmlPermSettings ())
                             .getAllDeclarations ()
                             .getFirstOrNull ()
                             .getAllTargets ()

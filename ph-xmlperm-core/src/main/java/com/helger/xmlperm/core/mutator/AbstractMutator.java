@@ -37,7 +37,7 @@ import com.helger.collection.commons.ICommonsOrderedSet;
 import com.helger.xmlperm.api.EMutationTargetType;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
-import com.helger.xmlperm.api.IMutatorSPI;
+import com.helger.xmlperm.api.IMutatorSpi;
 import com.helger.xmlperm.api.MutatorParam;
 
 /**
@@ -45,7 +45,7 @@ import com.helger.xmlperm.api.MutatorParam;
  *
  * @author Philip Helger
  */
-public abstract class AbstractMutator implements IMutatorSPI
+public abstract class AbstractMutator implements IMutatorSpi
 {
   private final String m_sName;
   private final ICommonsList <String> m_aAliases;

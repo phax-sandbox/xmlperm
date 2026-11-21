@@ -81,12 +81,12 @@ public final class DeclarationParser
     while (true)
     {
       // Skip leading whitespace
-      final int nBeforeWS = nPos;
+      final int nBeforeWs = nPos;
       while (nPos < nLen && _isWhitespace (sData.charAt (nPos)))
         nPos++;
       if (nPos >= nLen)
         break;
-      if (nPos == nBeforeWS && nPos > 0)
+      if (nPos == nBeforeWs && nPos > 0)
       {
         aErrorHandler.accept ("Expected whitespace before position " + (nPos + 1) + " of the declaration");
         return null;

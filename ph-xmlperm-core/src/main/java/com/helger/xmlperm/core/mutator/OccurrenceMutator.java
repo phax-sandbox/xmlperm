@@ -38,7 +38,7 @@ import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
 import com.helger.xmlperm.api.SchemaElementInfo;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>occurrence</code>: changes the number of sibling elements with the name of the
@@ -102,16 +102,16 @@ public final class OccurrenceMutator extends AbstractMutator
     if (nCount < aSiblings.size ())
     {
       for (int i = aSiblings.size () - 1; i >= nCount; --i)
-        XMLPermDOMHelper.removeWithPrecedingWhitespace (aSiblings.get (i));
+        XmlPermDomHelper.removeWithPrecedingWhitespace (aSiblings.get (i));
     }
     else
     {
-      final Text aWS = XMLPermDOMHelper.getPrecedingWhitespace (aLast);
+      final Text aWs = XmlPermDomHelper.getPrecedingWhitespace (aLast);
       final Node aRef = aLast.getNextSibling ();
       for (int i = aSiblings.size (); i < nCount; ++i)
       {
-        if (aWS != null)
-          aParent.insertBefore (aWS.cloneNode (false), aRef);
+        if (aWs != null)
+          aParent.insertBefore (aWs.cloneNode (false), aRef);
         aParent.insertBefore (aLast.cloneNode (true), aRef);
       }
     }

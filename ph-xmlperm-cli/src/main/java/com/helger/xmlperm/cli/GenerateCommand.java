@@ -27,10 +27,10 @@ import org.jspecify.annotations.NonNull;
 import com.helger.base.log.ILogHandler;
 import com.helger.collection.commons.CommonsHashMap;
 import com.helger.collection.commons.ICommonsMap;
-import com.helger.xmlperm.report.CXMLPermReport;
-import com.helger.xmlperm.report.XMLPermReport;
-import com.helger.xmlperm.report.XMLPermReportJsonWriter;
-import com.helger.xmlperm.report.XMLPermReportXmlWriter;
+import com.helger.xmlperm.report.CXmlPermReport;
+import com.helger.xmlperm.report.XmlPermReport;
+import com.helger.xmlperm.report.XmlPermReportJsonWriter;
+import com.helger.xmlperm.report.XmlPermReportXmlWriter;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -45,9 +45,9 @@ import picocli.CommandLine.ParameterException;
 @Command (name = "generate",
           mixinStandardHelpOptions = true,
           description = { "Create the mutated documents of the inputs and write them to a directory, together with the report '" +
-                          CXMLPermReport.DEFAULT_FILENAME_JSON +
+                          CXmlPermReport.DEFAULT_FILENAME_JSON +
                           "' and/or '" +
-                          CXMLPermReport.DEFAULT_FILENAME_XML +
+                          CXmlPermReport.DEFAULT_FILENAME_XML +
                           "'.",
                           "The documents are named <input>-<declaration>-<variant>.xml, in combine mode <input>-c<index>.xml." })
 public final class GenerateCommand extends AbstractInputCommand
@@ -119,20 +119,20 @@ public final class GenerateCommand extends AbstractInputCommand
   }
 
   @Override
-  protected void onFinished (@NonNull final ILogHandler aLog, @NonNull final XMLPermReport aReport) throws IOException
+  protected void onFinished (@NonNull final ILogHandler aLog, @NonNull final XmlPermReport aReport) throws IOException
   {
     if (m_bNoReport)
       return;
     if (!FORMAT_XML.equals (m_sReportFormat))
     {
-      final Path aFile = m_aOutputDir.toPath ().resolve (CXMLPermReport.DEFAULT_FILENAME_JSON);
-      Files.writeString (aFile, XMLPermReportJsonWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
+      final Path aFile = m_aOutputDir.toPath ().resolve (CXmlPermReport.DEFAULT_FILENAME_JSON);
+      Files.writeString (aFile, XmlPermReportJsonWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
       aLog.info ("Wrote the report '" + aFile + "'");
     }
     if (!FORMAT_JSON.equals (m_sReportFormat))
     {
-      final Path aFile = m_aOutputDir.toPath ().resolve (CXMLPermReport.DEFAULT_FILENAME_XML);
-      Files.writeString (aFile, XMLPermReportXmlWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
+      final Path aFile = m_aOutputDir.toPath ().resolve (CXmlPermReport.DEFAULT_FILENAME_XML);
+      Files.writeString (aFile, XmlPermReportXmlWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
       aLog.info ("Wrote the report '" + aFile + "'");
     }
   }

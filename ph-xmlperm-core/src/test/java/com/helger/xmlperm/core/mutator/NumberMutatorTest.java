@@ -16,8 +16,8 @@
  */
 package com.helger.xmlperm.core.mutator;
 
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertResults;
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertResults;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertSingleError;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -29,8 +29,8 @@ import org.junit.Test;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.xmlperm.api.SchemaTypeInfo;
-import com.helger.xmlperm.core.XMLPermSettings;
-import com.helger.xmlperm.core.XMLPermTestHelper;
+import com.helger.xmlperm.core.XmlPermSettings;
+import com.helger.xmlperm.core.XmlPermTestHelper;
 
 /**
  * Test class for class {@link NumberMutator}.
@@ -50,7 +50,7 @@ public final class NumberMutatorTest
   private static ICommonsList <String> _values (@NonNull final String sParams, @NonNull final String sContent)
   {
     final ICommonsList <String> ret = new CommonsArrayList <> ();
-    for (final String s : XMLPermTestHelper.generate ("<r><?xmute mutator=\"number\" " + sParams + "?><a>" + sContent + "</a></r>"))
+    for (final String s : XmlPermTestHelper.generate ("<r><?xmute mutator=\"number\" " + sParams + "?><a>" + sContent + "</a></r>"))
       if (s.equals ("<r><a/></r>"))
         ret.add ("");
       else
@@ -180,7 +180,7 @@ public final class NumberMutatorTest
   public void testSchemaTypeInfo ()
   {
     // Only the element at [0, 1] has a type: xs:int with a lower bound
-    final XMLPermSettings aSettings = new XMLPermSettings ().setSchemaTypeSource ( (sDoc,
+    final XmlPermSettings aSettings = new XmlPermSettings ().setSchemaTypeSource ( (sDoc,
                                                                                     aWarn) -> (aPath,
                                                                                                aAttr) -> aPath.equals (List.of (Integer.valueOf (0),
                                                                                                                                 Integer.valueOf (1))) &&
@@ -201,14 +201,14 @@ public final class NumberMutatorTest
                                            "<r><b/><a>0</a></r>",
                                            "<r><b/><a>2147483647</a></r>",
                                            "<r><b/><a>2147483648</a></r>"),
-                  XMLPermTestHelper.generate ("<r><?xmute mutator=\"number\" mode=\"boundary\" xpath=\"a/text()\"?><b/><a>5</a></r>",
+                  XmlPermTestHelper.generate ("<r><?xmute mutator=\"number\" mode=\"boundary\" xpath=\"a/text()\"?><b/><a>5</a></r>",
                                               aSettings));
     // The type is integer, so the integer specific invalid value is created
-    assertTrue (XMLPermTestHelper.generate ("<r><b/><?xmute mutator=\"number\" mode=\"invalid\"?><a>5</a></r>", aSettings)
+    assertTrue (XmlPermTestHelper.generate ("<r><b/><?xmute mutator=\"number\" mode=\"invalid\"?><a>5</a></r>", aSettings)
                                  .contains ("<r><b/><a>1.0</a></r>"));
     // No type for other nodes
     assertEquals (1,
-                  XMLPermTestHelper.analyze ("<r><?xmute mutator=\"number\" mode=\"boundary\"?><b>1</b><a>5</a></r>",
+                  XmlPermTestHelper.analyze ("<r><?xmute mutator=\"number\" mode=\"boundary\"?><b>1</b><a>5</a></r>",
                                              aSettings)
                                    .getErrorList ()
                                    .getErrorCount ());

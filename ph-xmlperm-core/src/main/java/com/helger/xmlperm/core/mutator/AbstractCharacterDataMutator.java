@@ -30,7 +30,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Abstract base class for mutators that replace the character content of a target: the text
@@ -113,7 +113,7 @@ public abstract class AbstractCharacterDataMutator extends AbstractMutator
                                                                @NonNull final IMutationTarget aTarget)
   {
     final ICommonsList <IMutationVariant> ret = new CommonsArrayList <> ();
-    if (aTarget.getType () == EMutationTargetType.ELEMENT && XMLPermDOMHelper.hasChildElements (aTarget.getNode ()))
+    if (aTarget.getType () == EMutationTargetType.ELEMENT && XmlPermDomHelper.hasChildElements (aTarget.getNode ()))
     {
       aCtx.error ("The mutator '" + getName () + "' requires an element without child elements, but " +
                   aTarget.getDisplayName () +
@@ -121,11 +121,11 @@ public abstract class AbstractCharacterDataMutator extends AbstractMutator
       return ret;
     }
 
-    final ICommonsList <NewValue> aValues = getNewValues (aCtx, aTarget, XMLPermDOMHelper.getCharacterContent (aTarget));
+    final ICommonsList <NewValue> aValues = getNewValues (aCtx, aTarget, XmlPermDomHelper.getCharacterContent (aTarget));
     if (aValues != null)
       for (final NewValue aValue : aValues)
       {
-        final String sError = XMLPermDOMHelper.getCharacterContentError (aTarget.getType (), aValue.value ());
+        final String sError = XmlPermDomHelper.getCharacterContentError (aTarget.getType (), aValue.value ());
         if (sError != null)
         {
           aCtx.error ("The value '" + getDisplayValue (aValue.value ()) + "' cannot be used: " + sError);
@@ -134,7 +134,7 @@ public abstract class AbstractCharacterDataMutator extends AbstractMutator
         final String sNewValue = aValue.value ();
         ret.add (IMutationVariant.of (aValue.name (),
                                       aValue.knownInvalid (),
-                                      t -> XMLPermDOMHelper.setCharacterContent (t, sNewValue)));
+                                      t -> XmlPermDomHelper.setCharacterContent (t, sNewValue)));
       }
     return ret;
   }

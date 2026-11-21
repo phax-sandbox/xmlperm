@@ -28,11 +28,11 @@ import com.helger.base.id.IHasID;
  */
 public enum ESeedSource implements IHasID <String>
 {
-  /** Set explicitly by the caller ({@link XMLPermSettings#setSeed(long)}, CLI <code>--seed</code>) */
+  /** Set explicitly by the caller ({@link XmlPermSettings#setSeed(long)}, CLI <code>--seed</code>) */
   PARAMETER ("parameter"),
   /** The <code>seed</code> of the document declaration */
   DOCUMENT ("document"),
-  /** Neither: {@link XMLPermSettings#DEFAULT_SEED} */
+  /** Neither: {@link XmlPermSettings#DEFAULT_SEED} */
   DEFAULT ("default");
 
   private final String m_sID;

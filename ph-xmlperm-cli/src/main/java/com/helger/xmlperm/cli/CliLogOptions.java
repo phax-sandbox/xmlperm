@@ -62,7 +62,7 @@ final class CliLogOptions
                                                aSpec.commandLine ().getErr (),
                                                m_bVerbose,
                                                m_bQuiet);
-    ret.info (XMLPermCli.getHeadline ());
+    ret.info (XmlPermCli.getHeadline ());
     return ret;
   }
 }

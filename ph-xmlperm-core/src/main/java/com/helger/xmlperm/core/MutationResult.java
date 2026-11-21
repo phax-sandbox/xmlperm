@@ -195,7 +195,7 @@ public final class MutationResult
   }
 
   /**
-   * Serialise the document to a stream with {@link XMLPermSerializer}. The stream is not closed.
+   * Serialise the document to a stream with {@link XmlPermSerializer}. The stream is not closed.
    *
    * @param aOS
    *        The stream to write to. May not be <code>null</code>.
@@ -204,15 +204,15 @@ public final class MutationResult
    */
   public void writeTo (@NonNull final OutputStream aOS) throws IOException
   {
-    XMLPermSerializer.write (m_aDoc, aOS);
+    XmlPermSerializer.write (m_aDoc, aOS);
   }
 
   /**
-   * @return The document serialised with {@link XMLPermSerializer}. Never <code>null</code>.
+   * @return The document serialised with {@link XmlPermSerializer}. Never <code>null</code>.
    */
   public byte @NonNull [] getAsBytes ()
   {
-    return XMLPermSerializer.getAsBytes (m_aDoc);
+    return XmlPermSerializer.getAsBytes (m_aDoc);
   }
 
   @Override

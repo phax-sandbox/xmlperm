@@ -16,8 +16,8 @@
  */
 package com.helger.xmlperm.core.mutator;
 
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertResults;
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertResults;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertSingleError;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
@@ -27,9 +27,9 @@ import org.junit.Test;
 import com.helger.collection.commons.CommonsHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.diagnostics.error.IError;
-import com.helger.xmlperm.core.XMLPermAnalysis;
-import com.helger.xmlperm.core.XMLPermSettings;
-import com.helger.xmlperm.core.XMLPermTestHelper;
+import com.helger.xmlperm.core.XmlPermAnalysis;
+import com.helger.xmlperm.core.XmlPermSettings;
+import com.helger.xmlperm.core.XmlPermTestHelper;
 
 /**
  * Test class for {@link DuplicateMutator}, {@link MoveMutator} and {@link ReorderMutator}.
@@ -67,7 +67,7 @@ public final class StructureMutatorsTest
                    "<r>\n  <a>1</a>\n  <a>2</a>\n  <a>2</a>\n  <b/>\n</r>",
                    "<r>\n  <a>1</a>\n  <a>2</a>\n  <a>2</a>\n  <a>2</a>\n  <b/>\n</r>");
     // Counts outside min and max are known invalid
-    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze (sXML, new XMLPermSettings ());
+    final XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze (sXML, new XmlPermSettings ());
     final ICommonsList <Boolean> aKnownInvalid = aAnalysis.getAllDeclarations ()
                                                           .getFirstOrNull ()
                                                           .getAllTargets ()
@@ -113,7 +113,7 @@ public final class StructureMutatorsTest
 
   private static ICommonsList <Boolean> _getKnownInvalid (final String sXML)
   {
-    return XMLPermTestHelper.analyze (sXML, new XMLPermSettings ())
+    return XmlPermTestHelper.analyze (sXML, new XmlPermSettings ())
                             .getAllDeclarations ()
                             .getFirstOrNull ()
                             .getAllTargets ()
@@ -174,7 +174,7 @@ public final class StructureMutatorsTest
   @Test
   public void testAttributeOrder ()
   {
-    final ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"attribute-order\"?><a x=\"1\" y=\"2\" z=\"3\"/></r>");
+    final ICommonsList <String> aResults = XmlPermTestHelper.generate ("<r><?xmute mutator=\"attribute-order\"?><a x=\"1\" y=\"2\" z=\"3\"/></r>");
     assertEquals (2, aResults.size ());
     assertEquals ("<r><a z=\"3\" y=\"2\" x=\"1\"/></r>", aResults.get (0));
     // Random, but neither the original nor the reverse order
@@ -219,8 +219,8 @@ public final class StructureMutatorsTest
   @Test
   public void testReorderMax ()
   {
-    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze ("<?xmute mutator=\"reorder\" max=\"2\"?>\n" + ABC,
-                                                                 new XMLPermSettings ());
+    final XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze ("<?xmute mutator=\"reorder\" max=\"2\"?>\n" + ABC,
+                                                                 new XmlPermSettings ());
     assertEquals (2, aAnalysis.getTotalVariantCount ());
     final IError aWarning = aAnalysis.getErrorList ().getFirstOrNull ();
     assertTrue (aWarning.toString (), aWarning.getErrorText (null).contains ("Only the first 2 of 5 permutations"));
@@ -232,17 +232,17 @@ public final class StructureMutatorsTest
   {
     final String sXML = "<?xmute mutator=\"reorder\" mode=\"random\" count=\"4\"?>\n" +
                         "<r><a/><b/><c/><d/><e/></r>";
-    final ICommonsList <String> aResults = XMLPermTestHelper.generate (sXML);
+    final ICommonsList <String> aResults = XmlPermTestHelper.generate (sXML);
     assertEquals (4, aResults.size ());
     assertEquals (4, new CommonsHashSet <> (aResults).size ());
     assertTrue (!aResults.contains ("<r><a/><b/><c/><d/><e/></r>"));
     // Reproducible
-    assertEquals (aResults, XMLPermTestHelper.generate (sXML));
-    assertNotEquals (aResults, XMLPermTestHelper.generate (sXML, new XMLPermSettings ().setSeed (1)));
+    assertEquals (aResults, XmlPermTestHelper.generate (sXML));
+    assertNotEquals (aResults, XmlPermTestHelper.generate (sXML, new XmlPermSettings ().setSeed (1)));
 
     // Asking for more than possible creates all
     assertEquals (5,
-                  XMLPermTestHelper.generate ("<?xmute mutator=\"reorder\" mode=\"random\" count=\"50\"?>\n" + ABC)
+                  XmlPermTestHelper.generate ("<?xmute mutator=\"reorder\" mode=\"random\" count=\"50\"?>\n" + ABC)
                                    .size ());
   }
 

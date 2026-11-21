@@ -36,7 +36,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermEncoding;
+import com.helger.xmlperm.core.XmlPermEncoding;
 
 /**
  * Mutator <code>encoding</code>: writes the whole document in another character encoding - UTF-16
@@ -120,7 +120,7 @@ public final class EncodingMutator extends AbstractMutator
     return true;
   }
 
-  private static boolean _hasNonASCIIRecursive (@NonNull final Node aNode)
+  private static boolean _hasNonAsciiRecursive (@NonNull final Node aNode)
   {
     final String sValue = aNode.getNodeValue ();
     if (sValue != null && !StandardCharsets.US_ASCII.newEncoder ().canEncode (sValue))
@@ -130,10 +130,10 @@ public final class EncodingMutator extends AbstractMutator
     final NamedNodeMap aAttrs = aNode.getAttributes ();
     if (aAttrs != null)
       for (int i = 0; i < aAttrs.getLength (); ++i)
-        if (_hasNonASCIIRecursive (aAttrs.item (i)))
+        if (_hasNonAsciiRecursive (aAttrs.item (i)))
           return true;
     for (Node aChild = aNode.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
-      if (_hasNonASCIIRecursive (aChild))
+      if (_hasNonAsciiRecursive (aChild))
         return true;
     return false;
   }
@@ -156,14 +156,14 @@ public final class EncodingMutator extends AbstractMutator
     final Node aRoot = aTarget.getNode ();
     for (final String sEncoding : aEncodings)
     {
-      final XMLPermEncoding aEncoding = switch (sEncoding)
+      final XmlPermEncoding aEncoding = switch (sEncoding)
       {
-        case ENC_UTF16 -> new XMLPermEncoding (StandardCharsets.UTF_16BE, "UTF-16", EUnicodeBOM.BOM_UTF_16_BIG_ENDIAN);
-        case ENC_UTF16LE -> new XMLPermEncoding (StandardCharsets.UTF_16LE, "UTF-16LE", null);
-        case ENC_UTF8_BOM -> new XMLPermEncoding (StandardCharsets.UTF_8, "UTF-8", EUnicodeBOM.BOM_UTF_8);
-        case ENC_ISO_8859_1 -> new XMLPermEncoding (StandardCharsets.ISO_8859_1, "ISO-8859-1", null);
-        case ENC_US_ASCII -> new XMLPermEncoding (StandardCharsets.US_ASCII, "US-ASCII", null);
-        default -> new XMLPermEncoding (StandardCharsets.UTF_8, "ISO-8859-1", null);
+        case ENC_UTF16 -> new XmlPermEncoding (StandardCharsets.UTF_16BE, "UTF-16", EUnicodeBOM.BOM_UTF_16_BIG_ENDIAN);
+        case ENC_UTF16LE -> new XmlPermEncoding (StandardCharsets.UTF_16LE, "UTF-16LE", null);
+        case ENC_UTF8_BOM -> new XmlPermEncoding (StandardCharsets.UTF_8, "UTF-8", EUnicodeBOM.BOM_UTF_8);
+        case ENC_ISO_8859_1 -> new XmlPermEncoding (StandardCharsets.ISO_8859_1, "ISO-8859-1", null);
+        case ENC_US_ASCII -> new XmlPermEncoding (StandardCharsets.US_ASCII, "US-ASCII", null);
+        default -> new XmlPermEncoding (StandardCharsets.UTF_8, "ISO-8859-1", null);
       };
       final Charset aCharset = aEncoding.charset ();
       if (!_canEncodeMarkupRecursive (aRoot, aCharset.newEncoder ()))
@@ -171,7 +171,7 @@ public final class EncodingMutator extends AbstractMutator
         aCtx.warn ("The encoding '" + sEncoding + "' cannot represent all characters of names, comments, processing instructions and CDATA sections and is skipped");
         continue;
       }
-      if (ENC_WRONG_DECLARATION.equals (sEncoding) && !_hasNonASCIIRecursive (aRoot))
+      if (ENC_WRONG_DECLARATION.equals (sEncoding) && !_hasNonAsciiRecursive (aRoot))
       {
         // Without non-ASCII characters the wrong declaration makes no difference
         continue;

@@ -32,12 +32,12 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermDOMHelper;
+import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>move</code>: moves the target element to another position among its sibling
  * elements. The element is moved together with its unit (the whitespace, comments and processing
- * instructions directly before it, see {@link XMLPermDOMHelper#getUnit(Element)}).
+ * instructions directly before it, see {@link XmlPermDomHelper#getUnit(Element)}).
  * <p>
  * Positions: <code>first</code> (before the first sibling element), <code>last</code> (after the
  * last sibling element), <code>before-previous</code> (swap with the previous sibling element) and
@@ -90,19 +90,19 @@ public final class MoveMutator extends AbstractMutator
   private static void _move (@NonNull final Element aElement, @NonNull final String sPos)
   {
     final Node aParent = aElement.getParentNode ();
-    final ICommonsList <Element> aSiblings = XMLPermDOMHelper.getChildElements (aParent);
+    final ICommonsList <Element> aSiblings = XmlPermDomHelper.getChildElements (aParent);
     final int nIndex = aSiblings.indexOf (aElement);
 
     // Determine the reference node before anything is detached
     @Nullable
     final Node aRef = switch (sPos)
     {
-      case POS_FIRST -> XMLPermDOMHelper.getUnit (aSiblings.getFirstOrNull ()).getFirstOrNull ();
+      case POS_FIRST -> XmlPermDomHelper.getUnit (aSiblings.getFirstOrNull ()).getFirstOrNull ();
       case POS_LAST -> aSiblings.getLastOrNull ().getNextSibling ();
-      case POS_BEFORE_PREVIOUS -> XMLPermDOMHelper.getUnit (aSiblings.get (nIndex - 1)).getFirstOrNull ();
+      case POS_BEFORE_PREVIOUS -> XmlPermDomHelper.getUnit (aSiblings.get (nIndex - 1)).getFirstOrNull ();
       default -> aSiblings.get (nIndex + 1).getNextSibling ();
     };
-    final ICommonsList <Node> aUnit = XMLPermDOMHelper.getUnit (aElement);
+    final ICommonsList <Node> aUnit = XmlPermDomHelper.getUnit (aElement);
     for (final Node aNode : aUnit)
       aParent.removeChild (aNode);
     for (final Node aNode : aUnit)
@@ -121,7 +121,7 @@ public final class MoveMutator extends AbstractMutator
       return ret;
 
     final Element aElement = (Element) aTarget.getNode ();
-    final ICommonsList <Element> aSiblings = XMLPermDOMHelper.getChildElements (aElement.getParentNode ());
+    final ICommonsList <Element> aSiblings = XmlPermDomHelper.getChildElements (aElement.getParentNode ());
     final int nIndex = aSiblings.indexOf (aElement);
     for (final String sPos : aPositions)
     {

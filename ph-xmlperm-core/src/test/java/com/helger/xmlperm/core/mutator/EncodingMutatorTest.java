@@ -16,7 +16,7 @@
  */
 package com.helger.xmlperm.core.mutator;
 
-import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
+import static com.helger.xmlperm.core.XmlPermTestHelper.assertSingleError;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -35,12 +35,12 @@ import com.helger.collection.commons.ICommonsList;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.xml.sax.InputSourceFactory;
 import com.helger.xmlperm.core.MutationResult;
-import com.helger.xmlperm.core.XMLPermAnalysis;
-import com.helger.xmlperm.core.XMLPermDOMReader;
-import com.helger.xmlperm.core.XMLPermEngine;
-import com.helger.xmlperm.core.XMLPermSerializer;
-import com.helger.xmlperm.core.XMLPermSettings;
-import com.helger.xmlperm.core.XMLPermTestHelper;
+import com.helger.xmlperm.core.XmlPermAnalysis;
+import com.helger.xmlperm.core.XmlPermDomReader;
+import com.helger.xmlperm.core.XmlPermEngine;
+import com.helger.xmlperm.core.XmlPermSerializer;
+import com.helger.xmlperm.core.XmlPermSettings;
+import com.helger.xmlperm.core.XmlPermTestHelper;
 
 /**
  * Test class for class {@link EncodingMutator}.
@@ -52,10 +52,10 @@ public final class EncodingMutatorTest
   @NonNull
   private static ICommonsList <MutationResult> _generate (@NonNull final String sXML)
   {
-    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze (sXML, new XMLPermSettings ());
+    final XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze (sXML, new XmlPermSettings ());
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
     final ICommonsList <MutationResult> ret = new CommonsArrayList <> ();
-    new XMLPermEngine ().generate (aAnalysis, ret::add);
+    new XmlPermEngine ().generate (aAnalysis, ret::add);
     return ret;
   }
 
@@ -63,7 +63,7 @@ public final class EncodingMutatorTest
   private static Document _parse (final byte @NonNull [] aBytes)
   {
     final ErrorList aErrors = new ErrorList ();
-    final Document ret = XMLPermDOMReader.read (InputSourceFactory.create (aBytes), aErrors);
+    final Document ret = XmlPermDomReader.read (InputSourceFactory.create (aBytes), aErrors);
     assertNotNull (aErrors.toString (), ret);
     return ret;
   }
@@ -79,7 +79,7 @@ public final class EncodingMutatorTest
       final byte [] aBytes = aResult.getAsBytes ();
       final String sName = aResult.getAllAppliedMutations ().getFirstOrNull ().variantName ();
       final Document aDoc = _parse (aBytes);
-      final String sText = XMLPermSerializer.getAsString (aBytes, aResult.getDocument ());
+      final String sText = XmlPermSerializer.getAsString (aBytes, aResult.getDocument ());
       if (i < 5)
       {
         // The content survives the round trip
@@ -120,12 +120,12 @@ public final class EncodingMutatorTest
                   aTexts);
 
     // Combined with an encoding, the declaration names that encoding
-    final XMLPermSettings aCombine = new XMLPermSettings ().setCombine (true);
-    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze ("<?xmute mutator=\"encoding\" encodings=\"iso-8859-1\"?>" +
+    final XmlPermSettings aCombine = new XmlPermSettings ().setCombine (true);
+    final XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze ("<?xmute mutator=\"encoding\" encodings=\"iso-8859-1\"?>" +
                                                                  "<?xmute mutator=\"xml-declaration\"?><r/>",
                                                                  aCombine);
     final ICommonsList <String> aCombined = new CommonsArrayList <> ();
-    new XMLPermEngine (aCombine).generate (aAnalysis, x -> aCombined.add (new String (x.getAsBytes (), StandardCharsets.ISO_8859_1)));
+    new XmlPermEngine (aCombine).generate (aAnalysis, x -> aCombined.add (new String (x.getAsBytes (), StandardCharsets.ISO_8859_1)));
     assertEquals ("<?xml version='1.0' encoding='ISO-8859-1'?>\n<r/>\n", aCombined.get (2));
   }
 

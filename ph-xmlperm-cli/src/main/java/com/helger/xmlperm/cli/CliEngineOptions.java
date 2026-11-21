@@ -18,7 +18,7 @@ package com.helger.xmlperm.cli;
 
 import org.jspecify.annotations.NonNull;
 
-import com.helger.xmlperm.core.XMLPermSettings;
+import com.helger.xmlperm.core.XmlPermSettings;
 
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -35,20 +35,20 @@ final class CliEngineOptions
   @Option (names = "--seed",
            paramLabel = "NUMBER",
            description = "The seed for random values. Overrides the seed of the document declaration (default: the seed of the document declaration, else " +
-                         XMLPermSettings.DEFAULT_SEED +
+                         XmlPermSettings.DEFAULT_SEED +
                          "). The same seed creates the same documents.")
   Long m_aSeed;
 
   /** <code>true</code> for combine mode. */
   @Option (names = "--combine",
            description = "Create the cartesian product of the variants of all declarations, instead of one document per variant.")
-  boolean m_bCombine = XMLPermSettings.DEFAULT_COMBINE;
+  boolean m_bCombine = XmlPermSettings.DEFAULT_COMBINE;
 
   /** The maximum number of documents in combine mode. */
   @Option (names = "--max-combinations",
            paramLabel = "NUMBER",
            description = "The maximum number of documents per input in combine mode (default: ${DEFAULT-VALUE}).")
-  long m_nMaxCombinations = XMLPermSettings.DEFAULT_MAX_COMBINATIONS;
+  long m_nMaxCombinations = XmlPermSettings.DEFAULT_MAX_COMBINATIONS;
 
   /** Constructor. Called by picocli. */
   CliEngineOptions ()
@@ -64,11 +64,11 @@ final class CliEngineOptions
    *         if an option value is invalid
    */
   @NonNull
-  XMLPermSettings createSettings (@NonNull final CommandSpec aSpec)
+  XmlPermSettings createSettings (@NonNull final CommandSpec aSpec)
   {
     if (m_nMaxCombinations <= 0)
       throw new ParameterException (aSpec.commandLine (), "The value of --max-combinations must be greater than 0");
-    final XMLPermSettings ret = new XMLPermSettings ().setCombine (m_bCombine).setMaxCombinations (m_nMaxCombinations);
+    final XmlPermSettings ret = new XmlPermSettings ().setCombine (m_bCombine).setMaxCombinations (m_nMaxCombinations);
     if (m_aSeed != null)
       ret.setSeed (m_aSeed.longValue ());
     return ret;

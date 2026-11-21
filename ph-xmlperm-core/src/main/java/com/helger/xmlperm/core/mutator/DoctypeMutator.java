@@ -30,7 +30,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLPermDoctype;
+import com.helger.xmlperm.core.XmlPermDoctype;
 
 /**
  * Mutator <code>doctype</code>: adds a document type declaration, to test that consumers reject
@@ -83,28 +83,28 @@ public final class DoctypeMutator extends AbstractMutator
                                                                      "Comma separated payloads: doctype, internal-subset, internal-entity, external-entity, external-dtd, parameter-entity (default: all)")));
   }
 
-  private static void _apply (@NonNull final Element aRoot, @NonNull final XMLPermDoctype aDoctype)
+  private static void _apply (@NonNull final Element aRoot, @NonNull final XmlPermDoctype aDoctype)
   {
     aDoctype.setOnDocument (aRoot.getOwnerDocument ());
     if (aDoctype.entityReference () != null)
-      aRoot.insertBefore (aRoot.getOwnerDocument ().createTextNode (XMLPermDoctype.PLACEHOLDER), aRoot.getFirstChild ());
+      aRoot.insertBefore (aRoot.getOwnerDocument ().createTextNode (XmlPermDoctype.PLACEHOLDER), aRoot.getFirstChild ());
   }
 
   @NonNull
-  private static XMLPermDoctype _create (@NonNull final String sPayload, @NonNull final String sRoot)
+  private static XmlPermDoctype _create (@NonNull final String sPayload, @NonNull final String sRoot)
   {
     final String sReference = "&" + ENTITY_NAME + ";";
     return switch (sPayload)
     {
-      case PAYLOAD_DOCTYPE -> new XMLPermDoctype ("<!DOCTYPE " + sRoot + ">", null);
-      case PAYLOAD_INTERNAL_SUBSET -> new XMLPermDoctype ("<!DOCTYPE " + sRoot + " [<!ELEMENT " + sRoot + " ANY>]>", null);
-      case PAYLOAD_INTERNAL_ENTITY -> new XMLPermDoctype ("<!DOCTYPE " + sRoot + " [<!ENTITY " + ENTITY_NAME + " \"" + ENTITY_NAME + "\">]>",
+      case PAYLOAD_DOCTYPE -> new XmlPermDoctype ("<!DOCTYPE " + sRoot + ">", null);
+      case PAYLOAD_INTERNAL_SUBSET -> new XmlPermDoctype ("<!DOCTYPE " + sRoot + " [<!ELEMENT " + sRoot + " ANY>]>", null);
+      case PAYLOAD_INTERNAL_ENTITY -> new XmlPermDoctype ("<!DOCTYPE " + sRoot + " [<!ENTITY " + ENTITY_NAME + " \"" + ENTITY_NAME + "\">]>",
                                                           sReference);
-      case PAYLOAD_EXTERNAL_ENTITY -> new XMLPermDoctype ("<!DOCTYPE " + sRoot + " [<!ENTITY " + ENTITY_NAME + " SYSTEM \"" +
+      case PAYLOAD_EXTERNAL_ENTITY -> new XmlPermDoctype ("<!DOCTYPE " + sRoot + " [<!ENTITY " + ENTITY_NAME + " SYSTEM \"" +
                                                           EXTERNAL_ENTITY_SYSTEM_ID + "\">]>",
                                                           sReference);
-      case PAYLOAD_EXTERNAL_DTD -> new XMLPermDoctype ("<!DOCTYPE " + sRoot + " SYSTEM \"" + EXTERNAL_DTD_SYSTEM_ID + "\">", null);
-      default -> new XMLPermDoctype ("<!DOCTYPE " + sRoot + " [<!ENTITY % " + ENTITY_NAME + " \"\">%" + ENTITY_NAME + ";]>", null);
+      case PAYLOAD_EXTERNAL_DTD -> new XmlPermDoctype ("<!DOCTYPE " + sRoot + " SYSTEM \"" + EXTERNAL_DTD_SYSTEM_ID + "\">", null);
+      default -> new XmlPermDoctype ("<!DOCTYPE " + sRoot + " [<!ENTITY % " + ENTITY_NAME + " \"\">%" + ENTITY_NAME + ";]>", null);
     };
   }
 
@@ -125,7 +125,7 @@ public final class DoctypeMutator extends AbstractMutator
     final String sRoot = aTarget.getNode ().getNodeName ();
     for (final String sPayload : aPayloads)
     {
-      final XMLPermDoctype aDoctype = _create (sPayload, sRoot);
+      final XmlPermDoctype aDoctype = _create (sPayload, sRoot);
       ret.add (IMutationVariant.of (sPayload, t -> _apply ((Element) t.getNode (), aDoctype)));
     }
     return ret;

@@ -53,7 +53,7 @@ final class MutationContext implements IMutationContext
   private static final String FRAGMENT_WRAPPER = "xmlperm-fragment";
 
   private final MutationParameters m_aParams;
-  private final MapBasedNamespaceContext m_aNSCtx;
+  private final MapBasedNamespaceContext m_aNsCtx;
   private final Random m_aRandom;
   private final Consumer <String> m_aErrorHandler;
   private final Consumer <String> m_aWarningHandler;
@@ -61,7 +61,7 @@ final class MutationContext implements IMutationContext
   private final Function <IMutationTarget, SchemaElementInfo> m_aSchemaElementResolver;
 
   MutationContext (@NonNull final MutationParameters aParams,
-                   @NonNull final MapBasedNamespaceContext aNSCtx,
+                   @NonNull final MapBasedNamespaceContext aNsCtx,
                    @NonNull final Random aRandom,
                    @NonNull final Consumer <String> aErrorHandler,
                    @NonNull final Consumer <String> aWarningHandler,
@@ -69,7 +69,7 @@ final class MutationContext implements IMutationContext
                    @NonNull final Function <IMutationTarget, SchemaElementInfo> aSchemaElementResolver)
   {
     m_aParams = aParams;
-    m_aNSCtx = aNSCtx;
+    m_aNsCtx = aNsCtx;
     m_aRandom = aRandom;
     m_aErrorHandler = aErrorHandler;
     m_aWarningHandler = aWarningHandler;
@@ -86,7 +86,7 @@ final class MutationContext implements IMutationContext
   @NonNull
   public MapBasedNamespaceContext getNamespaceContext ()
   {
-    return m_aNSCtx;
+    return m_aNsCtx;
   }
 
   @NonNull
@@ -120,7 +120,7 @@ final class MutationContext implements IMutationContext
     // that the fragment can use the same prefixes
     final StringBuilder aSB = new StringBuilder ();
     aSB.append ('<').append (FRAGMENT_WRAPPER);
-    for (final Map.Entry <String, String> aEntry : m_aNSCtx.getPrefixToNamespaceURIMap ().entrySet ())
+    for (final Map.Entry <String, String> aEntry : m_aNsCtx.getPrefixToNamespaceURIMap ().entrySet ())
     {
       aSB.append (" xmlns");
       if (!XMLConstants.DEFAULT_NS_PREFIX.equals (aEntry.getKey ()))
@@ -130,7 +130,7 @@ final class MutationContext implements IMutationContext
     aSB.append ('>').append (sFragment).append ("</").append (FRAGMENT_WRAPPER).append ('>');
 
     final ErrorList aErrorList = new ErrorList ();
-    final Document aDoc = XMLPermDOMReader.read (new StringSAXInputSource (aSB.toString ()), aErrorList);
+    final Document aDoc = XmlPermDomReader.read (new StringSAXInputSource (aSB.toString ()), aErrorList);
     if (aDoc == null)
     {
       final IError aFirst = aErrorList.getFirstOrNull ();

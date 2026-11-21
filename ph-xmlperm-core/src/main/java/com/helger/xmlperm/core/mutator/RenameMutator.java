@@ -31,7 +31,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
-import com.helger.xmlperm.core.XMLName;
+import com.helger.xmlperm.core.XmlName;
 
 /**
  * Mutator <code>rename</code>: changes the name and/or namespace of the target element or
@@ -74,10 +74,10 @@ public final class RenameMutator extends AbstractMutator
                                                            "'true' to remove the namespace, keeping the local name")));
   }
 
-  private static void _rename (@NonNull final IMutationTarget aTarget, @NonNull final XMLName aName)
+  private static void _rename (@NonNull final IMutationTarget aTarget, @NonNull final XmlName aName)
   {
     final Node aNode = aTarget.getNode ();
-    aNode.getOwnerDocument ().renameNode (aNode, aName.namespaceURI (), aName.qname ());
+    aNode.getOwnerDocument ().renameNode (aNode, aName.namespaceUri (), aName.qname ());
   }
 
   @NonNull
@@ -94,10 +94,10 @@ public final class RenameMutator extends AbstractMutator
     final String sQName = aNode.getNodeName ();
     final String sLocalName = aNode.getLocalName ();
 
-    final ICommonsList <XMLName> aNames = new CommonsArrayList <> ();
+    final ICommonsList <XmlName> aNames = new CommonsArrayList <> ();
     for (final String sName : aCtx.getParameters ().getAllSplit (PARAM_NAME, ",", true))
     {
-      final XMLName aName = XMLName.resolve (sName, aCtx.getNamespaceContext (), bElement, aCtx::error);
+      final XmlName aName = XmlName.resolve (sName, aCtx.getNamespaceContext (), bElement, aCtx::error);
       if (aName == null)
         return ret;
       aNames.add (aName);
@@ -110,10 +110,10 @@ public final class RenameMutator extends AbstractMutator
         return ret;
       }
       final String sNewQName = bElement || sQName.indexOf (':') >= 0 ? sQName : ATTRIBUTE_PREFIX + ":" + sQName;
-      aNames.add (new XMLName (sNamespace, sNewQName));
+      aNames.add (new XmlName (sNamespace, sNewQName));
     }
     if (aNoNamespace.booleanValue ())
-      aNames.add (new XMLName (null, sLocalName));
+      aNames.add (new XmlName (null, sLocalName));
     if (aNames.isEmpty ())
     {
       aCtx.error ("At least one of the keys '" + PARAM_NAME + "', '" + PARAM_NAMESPACE + "' and '" +
@@ -121,12 +121,12 @@ public final class RenameMutator extends AbstractMutator
       return ret;
     }
 
-    for (final XMLName aName : aNames)
+    for (final XmlName aName : aNames)
     {
       if (!bElement)
       {
         // Renaming to the name of another existing attribute would fail
-        final Attr aExisting = aTarget.getOwnerElement ().getAttributeNodeNS (aName.namespaceURI (), aName.getLocalName ());
+        final Attr aExisting = aTarget.getOwnerElement ().getAttributeNodeNS (aName.namespaceUri (), aName.getLocalName ());
         if (aExisting != null && aExisting != aNode)
         {
           aCtx.error ("The " + aTarget.getDisplayName () + " cannot be renamed to '" + aName.qname () +
@@ -136,7 +136,7 @@ public final class RenameMutator extends AbstractMutator
       }
       final String sVariantName = "rename to " +
                                   aName.qname () +
-                                  (aName.namespaceURI () == null ? " (no namespace)" : " {" + aName.namespaceURI () + "}");
+                                  (aName.namespaceUri () == null ? " (no namespace)" : " {" + aName.namespaceUri () + "}");
       ret.add (IMutationVariant.of (sVariantName, t -> _rename (t, aName)));
     }
     return ret;

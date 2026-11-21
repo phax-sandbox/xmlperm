@@ -25,7 +25,7 @@ import com.helger.base.log.ILogHandler;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.xmlperm.api.EMutationTargetType;
-import com.helger.xmlperm.api.IMutatorSPI;
+import com.helger.xmlperm.api.IMutatorSpi;
 import com.helger.xmlperm.api.MutatorParam;
 import com.helger.xmlperm.core.MutatorRegistry;
 
@@ -61,7 +61,7 @@ public final class MutatorsCommand implements Callable <Integer>
   public MutatorsCommand ()
   {}
 
-  private static void _print (@NonNull final PrintWriter aPW, @NonNull final IMutatorSPI aMutator)
+  private static void _print (@NonNull final PrintWriter aPW, @NonNull final IMutatorSpi aMutator)
   {
     final StringBuilder aSB = new StringBuilder (aMutator.getName ());
     if (aMutator.getAllAliases ().isNotEmpty ())
@@ -94,7 +94,7 @@ public final class MutatorsCommand implements Callable <Integer>
   /**
    * Print the mutators.
    *
-   * @return {@link XMLPermCli#EXIT_OK} or {@link XMLPermCli#EXIT_FAILURE} if a name is unknown.
+   * @return {@link XmlPermCli#EXIT_OK} or {@link XmlPermCli#EXIT_FAILURE} if a name is unknown.
    */
   public Integer call ()
   {
@@ -102,14 +102,14 @@ public final class MutatorsCommand implements Callable <Integer>
     final ILogHandler aLog = m_aLogOptions.createLogHandler (m_aSpec, true);
     final MutatorRegistry aRegistry = MutatorRegistry.getDefaultInstance ();
 
-    final ICommonsList <IMutatorSPI> aMutators = new CommonsArrayList <> ();
+    final ICommonsList <IMutatorSpi> aMutators = new CommonsArrayList <> ();
     int nUnknown = 0;
     if (m_aNames == null || m_aNames.length == 0)
       aMutators.addAll (aRegistry.getAllMutators ());
     else
       for (final String sName : m_aNames)
       {
-        final IMutatorSPI aMutator = aRegistry.getMutatorOfName (sName);
+        final IMutatorSpi aMutator = aRegistry.getMutatorOfName (sName);
         if (aMutator == null)
         {
           aLog.error ("The mutator '" + sName + "' is unknown");
@@ -121,7 +121,7 @@ public final class MutatorsCommand implements Callable <Integer>
 
     final PrintWriter aPW = m_aSpec.commandLine ().getOut ();
     boolean bFirst = true;
-    for (final IMutatorSPI aMutator : aMutators)
+    for (final IMutatorSpi aMutator : aMutators)
     {
       if (!bFirst)
         aPW.println ();
@@ -129,6 +129,6 @@ public final class MutatorsCommand implements Callable <Integer>
       _print (aPW, aMutator);
     }
     aPW.flush ();
-    return Integer.valueOf (nUnknown > 0 ? XMLPermCli.EXIT_FAILURE : XMLPermCli.EXIT_OK);
+    return Integer.valueOf (nUnknown > 0 ? XmlPermCli.EXIT_FAILURE : XmlPermCli.EXIT_OK);
   }
 }

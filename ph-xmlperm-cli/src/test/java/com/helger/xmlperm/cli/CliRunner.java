@@ -51,7 +51,7 @@ final class CliRunner
   {
     final StringWriter aOut = new StringWriter ();
     final StringWriter aErr = new StringWriter ();
-    final CommandLine aCmd = XMLPermCli.createCommandLine ();
+    final CommandLine aCmd = XmlPermCli.createCommandLine ();
     aCmd.setOut (new PrintWriter (aOut));
     aCmd.setErr (new PrintWriter (aErr));
     final int nExitCode = aCmd.execute (aArgs);

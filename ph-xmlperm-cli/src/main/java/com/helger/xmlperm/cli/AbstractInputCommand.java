@@ -31,12 +31,12 @@ import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.phoxtrot.xsd.XsdInvalidException;
 import com.helger.phoxtrot.xsd.XsdUnsupportedException;
-import com.helger.xmlperm.core.XMLPermEngine;
-import com.helger.xmlperm.core.XMLPermSettings;
-import com.helger.xmlperm.report.XMLPermReport;
-import com.helger.xmlperm.xsd.XMLPermXPath31Evaluator;
-import com.helger.xmlperm.xsd.XMLPermXsdTypeSource;
-import com.helger.xmlperm.xsd.XMLPermXsdValidator;
+import com.helger.xmlperm.core.XmlPermEngine;
+import com.helger.xmlperm.core.XmlPermSettings;
+import com.helger.xmlperm.report.XmlPermReport;
+import com.helger.xmlperm.xsd.XmlPermXPath31Evaluator;
+import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
+import com.helger.xmlperm.xsd.XmlPermXsdValidator;
 
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
@@ -123,14 +123,14 @@ abstract class AbstractInputCommand implements Callable <Integer>
    * @throws IOException
    *         if writing fails
    */
-  protected abstract void onFinished (@NonNull ILogHandler aLog, @NonNull XMLPermReport aReport) throws IOException;
+  protected abstract void onFinished (@NonNull ILogHandler aLog, @NonNull XmlPermReport aReport) throws IOException;
 
   /**
    * Process all inputs.
    *
-   * @return {@link XMLPermCli#EXIT_OK} on success, {@link XMLPermCli#EXIT_FAILURE} if an input has
+   * @return {@link XmlPermCli#EXIT_OK} on success, {@link XmlPermCli#EXIT_FAILURE} if an input has
    *         errors or a document does not meet its XML Schema expectation, and
-   *         {@link XMLPermCli#EXIT_ERROR} if the XML Schema cannot be used.
+   *         {@link XmlPermCli#EXIT_ERROR} if the XML Schema cannot be used.
    * @throws Exception
    *         On technical errors
    */
@@ -141,10 +141,10 @@ abstract class AbstractInputCommand implements Callable <Integer>
       CliHelper.checkInputFile (m_aSpec, aFile);
     checkArguments ();
     // XPath 3.1 is always available in the client
-    final XMLPermSettings aSettings = m_aEngineOptions.createSettings (m_aSpec)
-                                                      .setXPath31Evaluator (new XMLPermXPath31Evaluator ());
+    final XmlPermSettings aSettings = m_aEngineOptions.createSettings (m_aSpec)
+                                                      .setXPath31Evaluator (new XmlPermXPath31Evaluator ());
 
-    final XMLPermXsdValidator aValidator;
+    final XmlPermXsdValidator aValidator;
     try
     {
       aValidator = m_aXsdOptions.createValidator (m_aSpec);
@@ -152,32 +152,32 @@ abstract class AbstractInputCommand implements Callable <Integer>
     catch (final XsdInvalidException | XsdUnsupportedException ex)
     {
       aLog.error ("The XML Schema cannot be used: " + ex.getMessage ());
-      return Integer.valueOf (XMLPermCli.EXIT_ERROR);
+      return Integer.valueOf (XmlPermCli.EXIT_ERROR);
     }
     // The schema also provides the types of the targets, e.g. the bounds for the number mutator
     if (aValidator != null)
-      aSettings.setSchemaTypeSource (new XMLPermXsdTypeSource (aValidator.getSchema ()));
+      aSettings.setSchemaTypeSource (new XmlPermXsdTypeSource (aValidator.getSchema ()));
 
     final InputProcessor aProcessor = new InputProcessor (aLog,
-                                                          new XMLPermEngine (aSettings),
+                                                          new XmlPermEngine (aSettings),
                                                           aValidator,
                                                           prepareOutputDir (aLog),
                                                           isListDeclarations ());
-    final XMLPermReport.Schema aSchema;
+    final XmlPermReport.Schema aSchema;
     if (m_aXsdOptions.isValidationRequested ())
     {
       final ICommonsList <String> aXsdFiles = new CommonsArrayList <> ();
       for (final File aXsdFile : m_aXsdOptions.getAllXsdFiles ())
         aXsdFiles.add (aXsdFile.getPath ());
-      aSchema = new XMLPermReport.Schema (aXsdFiles, m_aXsdOptions.m_sXsdVersion);
+      aSchema = new XmlPermReport.Schema (aXsdFiles, m_aXsdOptions.m_sXsdVersion);
     }
     else
       aSchema = null;
-    final XMLPermReport aReport = new XMLPermReport (XMLPermReport.Settings.of (aSettings, aSchema));
+    final XmlPermReport aReport = new XmlPermReport (XmlPermReport.Settings.of (aSettings, aSchema));
     for (final File aFile : m_aFiles)
       aReport.addInput (aProcessor.process (aFile, getBaseName (aFile)));
 
     onFinished (aLog, aReport);
-    return Integer.valueOf (aProcessor.hasFailures () ? XMLPermCli.EXIT_FAILURE : XMLPermCli.EXIT_OK);
+    return Integer.valueOf (aProcessor.hasFailures () ? XmlPermCli.EXIT_FAILURE : XmlPermCli.EXIT_OK);
   }
 }
