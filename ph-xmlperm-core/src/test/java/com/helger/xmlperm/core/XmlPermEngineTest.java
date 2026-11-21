@@ -332,6 +332,29 @@ public final class XmlPermEngineTest
   }
 
   @Test
+  public void testSchematronRuleIDs ()
+  {
+    final String sXML = "<r>" +
+                        "<?xmute mutator=\"values\" values=\"x\" schematron-invalid=\" BR-1  BR-2 \" schematron-valid=\"BR-3\"?><a/>" +
+                        "<?xmute mutator=\"values\" values=\"y\" schematron-valid=\"BR-1 BR-4\"?><b/>" +
+                        "</r>";
+    final XmlPermSettings aCombine = new XmlPermSettings ().setCombine (true);
+    final XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze (sXML, aCombine);
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final MutationDeclaration aDecl = aAnalysis.getAllDeclarations ().getFirstOrNull ();
+    // Split at any whitespace
+    assertEquals ("[BR-1, BR-2]", aDecl.getSchematronInvalidRuleIDs ().toString ());
+    assertEquals ("[BR-3]", aDecl.getSchematronValidRuleIDs ().toString ());
+
+    final ICommonsList <MutationResult> aResults = new CommonsArrayList <> ();
+    new XmlPermEngine (aCombine).generate (aAnalysis, aResults::add);
+    assertEquals (1, aResults.size ());
+    // Joined; BR-1 is expected to fire by the first declaration, so it is not expected to stay silent
+    assertEquals ("[BR-1, BR-2]", aResults.getFirstOrNull ().getSchematronRuleIDsToFire ().toString ());
+    assertEquals ("[BR-3, BR-4]", aResults.getFirstOrNull ().getSchematronRuleIDsNotToFire ().toString ());
+  }
+
+  @Test
   public void testRegistry ()
   {
     final MutatorRegistry aRegistry = MutatorRegistry.getDefaultInstance ();

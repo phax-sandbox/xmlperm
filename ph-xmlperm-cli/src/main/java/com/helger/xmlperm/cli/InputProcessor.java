@@ -37,6 +37,9 @@ import com.helger.xmlperm.core.XmlPermAnalysis;
 import com.helger.xmlperm.core.XmlPermEngine;
 import com.helger.xmlperm.core.XmlPermSerializer;
 import com.helger.xmlperm.report.XmlPermReport;
+import com.helger.xmlperm.schematron.SchematronCheckResult;
+import com.helger.xmlperm.schematron.SchematronFiredRule;
+import com.helger.xmlperm.schematron.XmlPermSchematronValidator;
 import com.helger.xmlperm.xsd.EXsdVerdict;
 import com.helger.xmlperm.xsd.XmlPermXsdValidator;
 import com.helger.xmlperm.xsd.XsdCheckResult;
@@ -53,6 +56,7 @@ final class InputProcessor
   private final ILogHandler m_aLog;
   private final XmlPermEngine m_aEngine;
   private final XmlPermXsdValidator m_aValidator;
+  private final XmlPermSchematronValidator m_aSchValidator;
   private final Path m_aOutputDir;
   private final boolean m_bListDeclarations;
 
@@ -78,6 +82,7 @@ final class InputProcessor
   InputProcessor (@NonNull final ILogHandler aLog,
                   @NonNull final XmlPermEngine aEngine,
                   @Nullable final XmlPermXsdValidator aValidator,
+                  @Nullable final XmlPermSchematronValidator aSchValidator,
                   @Nullable final Path aOutputDir,
                   final boolean bListDeclarations)
   {
@@ -86,6 +91,7 @@ final class InputProcessor
     m_aLog = aLog;
     m_aEngine = aEngine;
     m_aValidator = aValidator;
+    m_aSchValidator = aSchValidator;
     m_aOutputDir = aOutputDir;
     m_bListDeclarations = bListDeclarations;
   }
@@ -170,7 +176,6 @@ final class InputProcessor
                                                       aResult.getSchemaExpectation ());
     if (!aCheck.isExpectationMet ())
     {
-      m_nUnmetExpectations++;
       if (aCheck.verdict () == EXsdVerdict.NO_VERDICT)
         m_aLog.error ("'" +
                       sFilename +
@@ -191,6 +196,45 @@ final class InputProcessor
         m_aLog.warn ("The XML Schema validator cannot decide about '" + sFilename + "'");
       else
         m_aLog.debug ("'" + sFilename + "' is " + aCheck.verdict ().getID () + " as expected");
+    return aCheck;
+  }
+
+  private static XmlPermReport.@NonNull SchematronCheck _getReportSchematronCheck (@NonNull final SchematronCheckResult aCheck)
+  {
+    final ICommonsList <XmlPermReport.SchematronRule> aRules = new CommonsArrayList <> ();
+    for (final SchematronFiredRule aRule : aCheck.fired ())
+      aRules.add (new XmlPermReport.SchematronRule (aRule.id (),
+                                                    aRule.report (),
+                                                    aRule.flag (),
+                                                    aRule.location (),
+                                                    aRule.test (),
+                                                    aRule.text ()));
+    return new XmlPermReport.SchematronCheck (new CommonsArrayList <> (aCheck.toFire ()),
+                                              new CommonsArrayList <> (aCheck.notToFire ()),
+                                              aRules,
+                                              aCheck.isExpectationMet (),
+                                              aCheck.error ());
+  }
+
+  @Nullable
+  private SchematronCheckResult _checkSchematron (@NonNull final MutationResult aResult,
+                                                  final byte @NonNull [] aBytes,
+                                                  @NonNull final String sFilename)
+  {
+    if (m_aSchValidator == null)
+      return null;
+    final SchematronCheckResult aCheck = m_aSchValidator.check (aResult, aBytes);
+    if (aCheck.error () != null)
+      m_aLog.error ("'" + sFilename + "': " + aCheck.error ());
+    if (!aCheck.isExpectationMet ())
+    {
+      if (aCheck.getMissingRuleIDs ().isNotEmpty ())
+        m_aLog.error ("'" + sFilename + "' is expected to fire the Schematron rule(s) " + aCheck.getMissingRuleIDs () + ", but they did not fire");
+      if (aCheck.getUnexpectedRuleIDs ().isNotEmpty ())
+        m_aLog.error ("'" + sFilename + "' is expected not to fire the Schematron rule(s) " + aCheck.getUnexpectedRuleIDs () + ", but they fired");
+    }
+    else
+      m_aLog.debug ("'" + sFilename + "' fired the Schematron rule(s) " + aCheck.getFiredRuleIDs () + " as expected");
     return aCheck;
   }
 
@@ -233,9 +277,19 @@ final class InputProcessor
 
     if (m_aValidator != null)
       _checkBaseDocument (aFile, aAnalysis, ret);
+    if (m_aSchValidator != null)
+    {
+      // For information only: the document without mutations has no Schematron expectation
+      final SchematronCheckResult aBase = m_aSchValidator.checkBaseDocument (aAnalysis);
+      ret.setBaseDocumentSchematron (_getReportSchematronCheck (aBase));
+      if (aBase.fired ().isNotEmpty ())
+        m_aLog.warn ("The document '" + aFile.getPath () + "' without mutations fires the Schematron rule(s) " +
+                     aBase.getFiredRuleIDs ());
+    }
 
     // Creating documents is only needed to write or to validate them
-    if (m_aOutputDir != null || m_aValidator != null)
+    final boolean bValidate = m_aValidator != null || m_aSchValidator != null;
+    if (m_aOutputDir != null || bValidate)
     {
       final long nUnmetBefore = m_nUnmetExpectations;
       final long nCreated = m_aEngine.generate (aAnalysis, aResult -> {
@@ -245,24 +299,31 @@ final class InputProcessor
         if (m_aOutputDir != null)
           Files.write (m_aOutputDir.resolve (sFilename), aBytes);
         final XsdCheckResult aCheck = _checkDocument (aResult, aBytes, sFilename);
-        ret.addDocument (XmlPermReport.Document.of (aResult, sFilename, aCheck == null ? null : _getReportCheck (aCheck)));
+        final SchematronCheckResult aSchCheck = _checkSchematron (aResult, aBytes, sFilename);
+        // A document counts once, even if both validations fail
+        if (aCheck != null && !aCheck.isExpectationMet () || aSchCheck != null && !aSchCheck.isExpectationMet ())
+          m_nUnmetExpectations++;
+        ret.addDocument (XmlPermReport.Document.of (aResult,
+                                                    sFilename,
+                                                    aCheck == null ? null : _getReportCheck (aCheck),
+                                                    aSchCheck == null ? null : _getReportSchematronCheck (aSchCheck)));
       });
       m_nDocuments += nCreated;
 
       if (m_aOutputDir != null)
         m_aLog.info ("Wrote " + nCreated + " document(s) of '" + aFile.getPath () + "' to '" + m_aOutputDir + "'");
-      if (m_aValidator != null)
+      if (bValidate)
       {
         final long nUnmet = m_nUnmetExpectations - nUnmetBefore;
         if (nUnmet == 0)
-          m_aLog.info ("All " + nCreated + " document(s) of '" + aFile.getPath () + "' meet their XML Schema expectation");
+          m_aLog.info ("All " + nCreated + " document(s) of '" + aFile.getPath () + "' meet their expectations");
         else
           m_aLog.error (nUnmet +
                         " of " +
                         nCreated +
                         " document(s) of '" +
                         aFile.getPath () +
-                        "' do not meet their XML Schema expectation");
+                        "' do not meet their expectations");
       }
     }
     return ret;

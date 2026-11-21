@@ -72,6 +72,10 @@ public final class XmlPermReportJsonWriter
       aMutators.add (aMutatorJson);
     }
     ret.add ("mutators", aMutators);
+    if (aSettings.schematron () != null)
+      ret.add ("schematron",
+               new JsonObject ().add ("files", _getStringArray (aSettings.schematron ().files ()))
+                                .add ("converter", aSettings.schematron ().converter ()));
     if (aSettings.resourceDirectories ().isNotEmpty ())
       ret.add ("resourceDirectories", _getStringArray (aSettings.resourceDirectories ()));
     return ret;
@@ -127,6 +131,34 @@ public final class XmlPermReportJsonWriter
   }
 
   @NonNull
+  private static IJsonObject _getSchematronCheck (final XmlPermReport.@NonNull SchematronCheck aCheck)
+  {
+    final IJsonObject ret = new JsonObject ();
+    if (aCheck.toFire ().isNotEmpty ())
+      ret.add ("toFire", _getStringArray (aCheck.toFire ()));
+    if (aCheck.notToFire ().isNotEmpty ())
+      ret.add ("notToFire", _getStringArray (aCheck.notToFire ()));
+    ret.add ("expectationMet", aCheck.expectationMet ()).addIfNotNull ("error", aCheck.error ());
+    if (aCheck.fired ().isNotEmpty ())
+    {
+      final IJsonArray aFired = new JsonArray ();
+      for (final XmlPermReport.SchematronRule aRule : aCheck.fired ())
+      {
+        final IJsonObject aRuleJson = new JsonObject ().addIfNotNull ("id", aRule.id ());
+        if (aRule.report ())
+          aRuleJson.add ("report", true);
+        aRuleJson.addIfNotNull ("flag", aRule.flag ())
+                 .add ("location", aRule.location ())
+                 .add ("test", aRule.test ())
+                 .add ("text", aRule.text ());
+        aFired.add (aRuleJson);
+      }
+      ret.add ("fired", aFired);
+    }
+    return ret;
+  }
+
+  @NonNull
   private static IJsonObject _getDocument (final XmlPermReport.@NonNull Document aDoc)
   {
     final IJsonArray aMutations = new JsonArray ();
@@ -146,6 +178,8 @@ public final class XmlPermReportJsonWriter
                                                             aDoc.getSchemaExpectationSourceID ());
     if (aDoc.xsd () != null)
       ret.add ("xsd", _getXsdCheck (aDoc.xsd ()));
+    if (aDoc.schematron () != null)
+      ret.add ("schematron", _getSchematronCheck (aDoc.schematron ()));
     return ret;
   }
 
@@ -174,8 +208,15 @@ public final class XmlPermReportJsonWriter
     for (final XmlPermReport.Declaration aDecl : aInput.getAllDeclarations ())
       aDecls.add (_getDeclaration (aDecl));
     ret.add ("declarations", aDecls);
-    if (aInput.getBaseDocument () != null)
-      ret.add ("baseDocument", new JsonObject ().add ("xsd", _getXsdCheck (aInput.getBaseDocument ())));
+    if (aInput.getBaseDocument () != null || aInput.getBaseDocumentSchematron () != null)
+    {
+      final IJsonObject aBase = new JsonObject ();
+      if (aInput.getBaseDocument () != null)
+        aBase.add ("xsd", _getXsdCheck (aInput.getBaseDocument ()));
+      if (aInput.getBaseDocumentSchematron () != null)
+        aBase.add ("schematron", _getSchematronCheck (aInput.getBaseDocumentSchematron ()));
+      ret.add ("baseDocument", aBase);
+    }
     final IJsonArray aDocs = new JsonArray ();
     for (final XmlPermReport.Document aDoc : aInput.getAllDocuments ())
       aDocs.add (_getDocument (aDoc));

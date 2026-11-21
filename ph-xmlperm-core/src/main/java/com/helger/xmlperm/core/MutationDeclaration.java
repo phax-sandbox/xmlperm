@@ -23,8 +23,11 @@ import com.helger.annotation.Nonnegative;
 import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.tostring.ToStringGenerator;
+import com.helger.cache.regex.RegExHelper;
 import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.collection.commons.ICommonsOrderedSet;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.IMutatorSpi;
 import com.helger.xmlperm.api.MutationParameters;
@@ -186,6 +189,43 @@ public final class MutationDeclaration
   public String getDescription ()
   {
     return m_aParams == null ? null : m_aParams.getFirst (CXmlPerm.KEY_DESCRIPTION);
+  }
+
+  @NonNull
+  private ICommonsOrderedSet <String> _getRuleIDs (@NonNull final String sKey)
+  {
+    final ICommonsOrderedSet <String> ret = new CommonsLinkedHashSet <> ();
+    if (m_aParams != null)
+      for (final String sValue : m_aParams.getAll (sKey))
+        if (sValue != null)
+          for (final String sID : RegExHelper.getSplitToArray (sValue.trim (), "\\s+"))
+            if (!sID.isEmpty ())
+              ret.add (sID);
+    return ret;
+  }
+
+  /**
+   * @return The IDs of the Schematron rules that must not fire for a document with this mutation,
+   *         from the key <code>schematron-valid</code> (separated by whitespace). Never
+   *         <code>null</code> but maybe empty.
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsOrderedSet <String> getSchematronValidRuleIDs ()
+  {
+    return _getRuleIDs (CXmlPerm.KEY_SCHEMATRON_VALID);
+  }
+
+  /**
+   * @return The IDs of the Schematron rules that must fire for a document with this mutation, from
+   *         the key <code>schematron-invalid</code> (separated by whitespace). Never
+   *         <code>null</code> but maybe empty.
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsOrderedSet <String> getSchematronInvalidRuleIDs ()
+  {
+    return _getRuleIDs (CXmlPerm.KEY_SCHEMATRON_INVALID);
   }
 
   /**

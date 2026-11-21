@@ -56,6 +56,27 @@
       <artifactId>ph-xmlperm-genericode</artifactId>
     </dependency>
     <dependency>
+      <groupId>com.helger.xmlperm</groupId>
+      <artifactId>ph-xmlperm-schematron</artifactId>
+    </dependency>
+    <!-- Schematron in the client: conversion with SchXslt2, the ISO skeleton or precompiled XSLT, run with phoxtrot -->
+    <dependency>
+      <groupId>com.helger.schematron</groupId>
+      <artifactId>ph-schematron-schxslt2</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.helger.schematron</groupId>
+      <artifactId>ph-schematron-isosch</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.helger.schematron</groupId>
+      <artifactId>ph-schematron-xslt</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.helger.schematron</groupId>
+      <artifactId>ph-schematron-phoxtrot</artifactId>
+    </dependency>
+    <dependency>
       <groupId>com.sun.xml.bind</groupId>
       <artifactId>jaxb-impl</artifactId>
     </dependency>

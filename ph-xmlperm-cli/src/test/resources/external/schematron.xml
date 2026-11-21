@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Doc xmlns="urn:test" xmlns:t="urn:test">
+  <?xmute mutator="remove" schematron-invalid="DOC-01"?>
+  <ID>1</ID>
+  <?xmute mutator="values" values="5,0" schematron-valid="DOC-01"?>
+  <Amount currencyID="EUR">100.00</Amount>
+  <?xmute mutator="values" values="-1" xpath="t:Amount" schematron-valid="DOC-02" description="Wrongly declared"?>
+</Doc>

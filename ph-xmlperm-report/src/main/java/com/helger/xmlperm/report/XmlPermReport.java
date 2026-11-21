@@ -78,6 +78,18 @@ public final class XmlPermReport
   {}
 
   /**
+   * The Schematrons used for validation.
+   *
+   * @param files
+   *        The Schematron or XSLT files as given.
+   * @param converter
+   *        How Schematron files are converted, e.g. <code>schxslt2</code>; <code>xslt</code> for
+   *        precompiled XSLT files.
+   */
+  public record SchematronSettings (@NonNull ICommonsList <String> files, @NonNull @Nonempty String converter)
+  {}
+
+  /**
    * The effective settings of the run.
    *
    * @param combine
@@ -94,13 +106,16 @@ public final class XmlPermReport
    *        The registered mutators.
    * @param resourceDirectories
    *        The further folders declarations may read files from (besides the folder of each input).
+   * @param schematron
+   *        The Schematrons used for validation, <code>null</code> if none.
    */
   public record Settings (boolean combine,
                           @Nullable Long maxCombinations,
                           @Nullable Long seed,
                           @Nullable Schema schema,
                           @NonNull ICommonsList <Mutator> mutators,
-                          @NonNull ICommonsList <String> resourceDirectories)
+                          @NonNull ICommonsList <String> resourceDirectories,
+                          @Nullable SchematronSettings schematron)
   {
     /**
      * Create the settings part from the engine settings.
@@ -109,10 +124,14 @@ public final class XmlPermReport
      *        The engine settings. May not be <code>null</code>.
      * @param aSchema
      *        The XML Schema used for validation. May be <code>null</code>.
+     * @param aSchematron
+     *        The Schematrons used for validation. May be <code>null</code>.
      * @return The settings. Never <code>null</code>.
      */
     @NonNull
-    public static Settings of (@NonNull final XmlPermSettings aSettings, @Nullable final Schema aSchema)
+    public static Settings of (@NonNull final XmlPermSettings aSettings,
+                               @Nullable final Schema aSchema,
+                               @Nullable final SchematronSettings aSchematron)
     {
       final ICommonsList <Mutator> aMutators = new CommonsArrayList <> ();
       for (final IMutatorSpi aMutator : aSettings.getMutatorRegistry ().getAllMutators ())
@@ -125,7 +144,8 @@ public final class XmlPermReport
                            aSettings.isSeedExplicit () ? Long.valueOf (aSettings.getSeed ()) : null,
                            aSchema,
                            aMutators,
-                           aResourceDirectories);
+                           aResourceDirectories,
+                           aSchematron);
     }
   }
 
@@ -292,6 +312,51 @@ public final class XmlPermReport
   {}
 
   /**
+   * A Schematron rule that fired.
+   *
+   * @param id
+   *        The ID of the assertion or report, <code>null</code> if none.
+   * @param report
+   *        <code>true</code> for a successful report, <code>false</code> for a failed assertion.
+   * @param flag
+   *        The flag, <code>null</code> if none.
+   * @param location
+   *        The XPath of the node.
+   * @param test
+   *        The test expression.
+   * @param text
+   *        The message text.
+   */
+  public record SchematronRule (@Nullable String id,
+                                boolean report,
+                                @Nullable String flag,
+                                @NonNull String location,
+                                @NonNull String test,
+                                @NonNull String text)
+  {}
+
+  /**
+   * The Schematron validation of a document.
+   *
+   * @param toFire
+   *        The IDs of the rules that must fire.
+   * @param notToFire
+   *        The IDs of the rules that must not fire.
+   * @param fired
+   *        The rules that fired.
+   * @param expectationMet
+   *        <code>true</code> if the expectations are met.
+   * @param error
+   *        The error text if the validation failed, else <code>null</code>.
+   */
+  public record SchematronCheck (@NonNull ICommonsList <String> toFire,
+                                 @NonNull ICommonsList <String> notToFire,
+                                 @NonNull ICommonsList <SchematronRule> fired,
+                                 boolean expectationMet,
+                                 @Nullable String error)
+  {}
+
+  /**
    * A mutation applied to a document.
    *
    * @param declaration
@@ -323,12 +388,15 @@ public final class XmlPermReport
    *        meaningful if the expectation is not unspecified.
    * @param xsd
    *        The XML Schema validation, <code>null</code> if not validated.
+   * @param schematron
+   *        The Schematron validation, <code>null</code> if not validated.
    */
   public record Document (@NonNull @Nonempty String file,
                           @NonNull ICommonsList <Mutation> mutations,
                           @NonNull EExpectedValidity schemaExpectation,
                           boolean schemaExpectationDerived,
-                          @Nullable XsdCheck xsd)
+                          @Nullable XsdCheck xsd,
+                          @Nullable SchematronCheck schematron)
   {
     /**
      * @return <code>declared</code> or <code>derived</code>, or <code>null</code> if there is no
@@ -349,12 +417,15 @@ public final class XmlPermReport
      *        The file name. May neither be <code>null</code> nor empty.
      * @param aXsd
      *        The XML Schema validation. May be <code>null</code>.
+     * @param aSchematron
+     *        The Schematron validation. May be <code>null</code>.
      * @return The document. Never <code>null</code>.
      */
     @NonNull
     public static Document of (@NonNull final MutationResult aResult,
                                @NonNull @Nonempty final String sFile,
-                               @Nullable final XsdCheck aXsd)
+                               @Nullable final XsdCheck aXsd,
+                               @Nullable final SchematronCheck aSchematron)
     {
       final ICommonsList <Mutation> aMutations = new CommonsArrayList <> ();
       for (final MutationResult.AppliedMutation aApplied : aResult.getAllAppliedMutations ())
@@ -366,7 +437,8 @@ public final class XmlPermReport
                            aMutations,
                            aResult.getSchemaExpectation (),
                            aResult.isSchemaExpectationDerived (),
-                           aXsd);
+                           aXsd,
+                           aSchematron);
     }
   }
 
@@ -380,7 +452,8 @@ public final class XmlPermReport
    * @param documents
    *        The number of created documents.
    * @param expectationsNotMet
-   *        The number of validated documents that do not meet their expectation.
+   *        The number of validated documents that do not meet their XML Schema or Schematron
+   *        expectation.
    */
   public record Summary (@Nonnegative int inputs,
                          @Nonnegative int failedInputs,
@@ -407,6 +480,7 @@ public final class XmlPermReport
     private final ICommonsList <Message> m_aMessages = new CommonsArrayList <> ();
     private final ICommonsList <Declaration> m_aDeclarations = new CommonsArrayList <> ();
     private XsdCheck m_aBaseDocument;
+    private SchematronCheck m_aBaseDocumentSchematron;
     private final ICommonsList <Document> m_aDocuments = new CommonsArrayList <> ();
 
     /**
@@ -523,6 +597,25 @@ public final class XmlPermReport
       return this;
     }
 
+    /** @return The Schematron validation of the input without mutations, <code>null</code> if none. */
+    @Nullable
+    public SchematronCheck getBaseDocumentSchematron ()
+    {
+      return m_aBaseDocumentSchematron;
+    }
+
+    /**
+     * @param aBaseDocumentSchematron
+     *        The Schematron validation of the input without mutations. May be <code>null</code>.
+     * @return this for chaining
+     */
+    @NonNull
+    public Input setBaseDocumentSchematron (@Nullable final SchematronCheck aBaseDocumentSchematron)
+    {
+      m_aBaseDocumentSchematron = aBaseDocumentSchematron;
+      return this;
+    }
+
     /** @return The created documents. Never <code>null</code>. */
     @NonNull
     @ReturnsMutableCopy
@@ -623,7 +716,8 @@ public final class XmlPermReport
       final List <Document> aDocs = aInput.m_aDocuments;
       nDocuments += aDocs.size ();
       for (final Document aDoc : aDocs)
-        if (aDoc.xsd () != null && !aDoc.xsd ().expectationMet ())
+        if (aDoc.xsd () != null && !aDoc.xsd ().expectationMet () ||
+            aDoc.schematron () != null && !aDoc.schematron ().expectationMet ())
           nNotMet++;
     }
     return new Summary (m_aInputs.size (), nFailed, nDocuments, nNotMet);

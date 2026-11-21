@@ -29,6 +29,7 @@ Each generated document contains exactly one mutation and none of the declaratio
 * **`ph-xmlperm-api`** - the mutation model and the mutator SPI (`IMutatorSpi`, `IMutationTarget`, `IMutationVariant`, `IMutationContext`, `MutationParameters`).
 * **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XmlPermEngine`).
 * **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XmlPermXsdValidator`), and the schema types of the targets for mutators such as `number` (`XmlPermXsdTypeSource`).
+* **`ph-xmlperm-schematron`** - optional Schematron validation of the generated documents against their declared rule expectations (`XmlPermSchematronValidator`). It depends only on the ph-schematron API: the application chooses the conversion and the XSLT processor (see "Schematron validation").
 * **`ph-xmlperm-genericode`** - genericode 1.0 code lists for the `enumeration` mutator, read with [ph-genericode](https://github.com/phax/ph-genericode) (`GenericodeCodeListLoader`). It needs a JAXB runtime (e.g. `com.sun.xml.bind:jaxb-impl`), which the application provides.
 * **`ph-xmlperm-report`** - the report of a run (settings, seeds, declarations, documents, expectations, validation results) and its JSON and XML writers (`XmlPermReport`, XML Schema `schemas/xmlperm-report-1.xsd`).
 * **`ph-xmlperm-cli`** - the command line client (an executable JAR, not part of the BOM).
@@ -84,7 +85,7 @@ Common keys, valid for every mutator:
 | `node` | Kind of the next sibling to select: `element` (default), `text`, `cdata` or `comment` |
 | `attribute` | Attribute name(s) on the selected element(s). May be repeated |
 | `schema-valid`, `schema-invalid` | Expected XML Schema validation result (see "XML Schema validation") |
-| `schematron-valid`, `schematron-invalid` | Expected Schematron rule IDs, separated by whitespace, e.g. `schematron-invalid="BR-DE-5 BR-DE-6"` (parsed, not yet evaluated) |
+| `schematron-valid`, `schematron-invalid` | Schematron rule IDs, separated by whitespace, that must not fire / must fire, e.g. `schematron-invalid="BR-DE-5 BR-DE-6"` (see "Schematron validation") |
 
 ### Files referenced by declarations
 
@@ -307,9 +308,31 @@ documents are ignored. If the validator cannot decide because a construct is not
 verdict is `NO_VERDICT`, which only meets an unspecified expectation. `checkBaseDocument` validates
 the input without mutations (and without declarations), which is expected to be valid.
 
-Schematron expectations (`schematron-valid`, `schematron-invalid`) are lists of rule IDs separated by
-whitespace (rule IDs are `xs:ID` values and cannot contain whitespace). They are parsed and written to
-the report, but not yet evaluated.
+## Schematron validation
+
+`schematron-invalid` lists the IDs of the Schematron rules (assertions or reports) that must fire for a
+document with this mutation, `schematron-valid` the IDs that must not fire; both are separated by
+whitespace (rule IDs are `xs:ID` values). Rules that are not listed may fire or not. In combine mode
+the lists of all mutations of a document are joined; an ID that one mutation expects to fire is not
+expected to stay silent.
+
+The module `ph-xmlperm-schematron` validates each generated document - the serialised bytes - with one
+or more Schematrons and compares the IDs of the fired rules (failed assertions and successful reports of
+the SVRL) with these expectations. It only depends on the API of
+[ph-schematron](https://github.com/phax/ph-schematron) and takes ready `ISchematronResource`s, so the
+application chooses the conversion (`ph-schematron-schxslt2`, `-isosch`, `-schxslt`, or `-xslt` for
+precompiled XSLT) and the XSLT processor (`ph-schematron-phoxtrot` or `-saxon`). The pure engine and
+the engine factory of ph-schematron are not needed - both would bring Saxon:
+
+```java
+final ISchematronResource aSch = SchematronResourceSchXslt2.builderFromFile ("rules.sch").build ();
+final XmlPermSchematronValidator aValidator = new XmlPermSchematronValidator (List.of (aSch));
+final SchematronCheckResult aCheck = aValidator.check (aResult, aResult.getAsBytes ());
+```
+
+The command line client converts Schematron files with SchXslt2 (default) or the ISO skeleton and runs
+them with phoxtrot; it contains no Saxon. The input without mutations is validated too, for
+information.
 
 ## Command line client
 
@@ -337,6 +360,9 @@ Options of `generate` and `check`:
 | `--max-combinations NUMBER` | The maximum number of documents per input in combine mode (default 10000) |
 | `--xsd FILE` | Validate every document against this XML Schema and compare the result with the expectation. May be repeated |
 | `--xsd-version VERSION` | `1.0` (default) or `1.1` |
+| `--sch FILE` | Validate every created document against this Schematron and compare the fired rules with the declared expectations (repeatable) |
+| `--sch-converter CONVERTER` | How `--sch` files are converted to XSLT: `schxslt2` (default) or `iso` (ISO skeleton) |
+| `--sch-xslt FILE` | Like `--sch`, with a Schematron already converted to XSLT (repeatable) |
 | `--no-report` | (`generate` only) Do not write the report |
 | `--report-format FORMAT` | (`generate` only) The format of the report: `json` (default, `xmlperm-report.json`), `xml` (`xmlperm-report.xml`) or `both` |
 | `-q`, `--quiet` | Only print warnings and errors |
@@ -400,7 +426,11 @@ a run over the test file `ph-xmlperm-cli/src/test/resources/external/simple.xml`
   to the top level if present.
 * `messages` - the warnings and errors of the analysis (`level`, `line` if known, `text`), if any.
   An input with errors has no `documents`.
-* `baseDocument` - only with `--xsd`: the validation of the input without mutations.
+* `baseDocument` - only with `--xsd` or `--sch`: the validations of the input without mutations.
+* `schematron` (in documents and `baseDocument`) - only with `--sch`/`--sch-xslt`: the rule IDs that
+  must fire (`toFire`) and must not fire (`notToFire`), whether the expectation is met, an `error` if
+  the validation failed, and every fired rule (`id`, `report` for successful reports, `flag`,
+  `location`, `test`, `text`). The `settings` contain the Schematron `files` and the `converter`.
 * `documents` - every created document with its file name (relative to the output directory),
   the applied mutation(s) (several in combine mode; `knownInvalid` marks a variant the mutator
   knows to be invalid), the expectation with its source (`declared` or `derived`, only if there is
@@ -484,6 +514,7 @@ v1.0.0 - work in progress
 * Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
 * XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
 * The `pattern` mutator (`ph-xmlperm-xsd`) creates values matching and violating XSD pattern facets, from a parameter or the schema type
+* Schematron validation against the `schematron-valid`/`schematron-invalid` rule expectations (`ph-xmlperm-schematron`, only the ph-schematron API; the CLI uses SchXslt2 or the ISO skeleton with phoxtrot)
 * The `boolean` mutator for `xs:boolean` values
 * The `enumeration` (`codelist`) mutator for code lists, from a parameter, a genericode file (`ph-xmlperm-genericode`) or the schema enumeration
 * Files referenced by declarations are confined to the folder of the input and configured resource folders

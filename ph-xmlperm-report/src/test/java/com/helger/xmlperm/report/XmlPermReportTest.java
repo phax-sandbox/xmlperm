@@ -62,7 +62,9 @@ public final class XmlPermReportTest
     final XmlPermSettings aSettings = new XmlPermSettings ();
     final XmlPermReport aReport = new XmlPermReport (XmlPermReport.Settings.of (aSettings,
                                                                                 new XmlPermReport.Schema (new CommonsArrayList <> ("r.xsd"),
-                                                                                                          "1.0")));
+                                                                                                          "1.0"),
+                                                                                new XmlPermReport.SchematronSettings (new CommonsArrayList <> ("r.sch"),
+                                                                                                                      "schxslt2")));
     final XmlPermEngine aEngine = new XmlPermEngine (aSettings);
     final XmlPermAnalysis aAnalysis = aEngine.analyze (XML.getBytes (StandardCharsets.UTF_8), "r.xml");
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
@@ -79,7 +81,19 @@ public final class XmlPermReportTest
                                                                                                                                                   "Bad <value> & more",
                                                                                                                                                   "/r[1]/a[1]")))
                                                                : null;
-      aInput.addDocument (XmlPermReport.Document.of (x, x.getSuggestedFilename ("r"), aCheck));
+      // And a Schematron check of the second document with a fired rule
+      final XmlPermReport.SchematronCheck aSch = x.getIndex () == 2 ? new XmlPermReport.SchematronCheck (new CommonsArrayList <> ("BR-01"),
+                                                                                                         new CommonsArrayList <> (),
+                                                                                                         new CommonsArrayList <> (new XmlPermReport.SchematronRule ("BR-01",
+                                                                                                                                                                    false,
+                                                                                                                                                                    "fatal",
+                                                                                                                                                                    "/r[1]",
+                                                                                                                                                                    "a < 10",
+                                                                                                                                                                    "Too <big>")),
+                                                                                                         true,
+                                                                                                         null)
+                                                                   : null;
+      aInput.addDocument (XmlPermReport.Document.of (x, x.getSuggestedFilename ("r"), aCheck, aSch));
     });
     aReport.addInput (aInput);
     return aReport;
@@ -132,6 +146,10 @@ public final class XmlPermReportTest
                   aDocs.getObjectAtIndex (0).getAsObject ("xsd").getAsArray ("errors").getObjectAtIndex (0).getAsString ("code"));
 
     assertEquals (1, aJson.getAsObject ("summary").getAsInt ("expectationsNotMet"));
+    assertEquals ("schxslt2", aJson.getAsObject ("settings").getAsObject ("schematron").getAsString ("converter"));
+    final IJsonObject aSch = aDocs.getObjectAtIndex (1).getAsObject ("schematron");
+    assertEquals ("BR-01", aSch.getAsArray ("toFire").getAsString (0));
+    assertEquals ("fatal", aSch.getAsArray ("fired").getObjectAtIndex (0).getAsString ("flag"));
     assertTrue (XmlPermReportJsonWriter.getAsString (_createReport (), null).endsWith ("}\n"));
   }
 
@@ -143,6 +161,7 @@ public final class XmlPermReportTest
     assertTrue (sXml, sXml.contains ("seedSource=\"document\""));
     assertTrue (sXml, sXml.contains ("schemaExpectationSource=\"derived\""));
     assertTrue (sXml, sXml.contains ("Bad &lt;value&gt; &amp; more"));
+    assertTrue (sXml, sXml.contains ("<toFire>BR-01</toFire>"));
 
     final XsdSchema aSchema = XsdSchema.compileFiles (List.of (Path.of ("src/main/resources/" + CXmlPermReport.XSD_PATH)),
                                                       EXsdVersion.V10,

@@ -69,6 +69,7 @@
     <picocli.version>4.7.7</picocli.version>
     <ph-genericode.version>8.1.0</ph-genericode.version>
     <jaxb-impl.version>4.0.9</jaxb-impl.version>
+    <ph-schematron.version>11.0.0</ph-schematron.version>
   </properties>
 
   <dependencyManagement>
@@ -113,6 +114,24 @@
         <groupId>com.helger.xmlperm</groupId>
         <artifactId>ph-xmlperm-genericode</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.xmlperm</groupId>
+        <artifactId>ph-xmlperm-schematron</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>com.helger.schematron</groupId>
+        <artifactId>ph-schematron-bom</artifactId>
+        <version>${ph-schematron.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.phoxtrot</groupId>
+        <artifactId>phoxtrot-xslt</artifactId>
+        <version>${phoxtrot.version}</version>
       </dependency>
 
       <dependency>
@@ -166,6 +185,7 @@
     <module>ph-xmlperm-xsd</module>
     <module>ph-xmlperm-report</module>
     <module>ph-xmlperm-genericode</module>
+    <module>ph-xmlperm-schematron</module>
     <module>ph-xmlperm-cli</module>
   </modules>
 </project>

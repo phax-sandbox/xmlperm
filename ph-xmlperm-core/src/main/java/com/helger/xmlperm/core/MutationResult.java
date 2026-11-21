@@ -27,7 +27,9 @@ import com.helger.annotation.Nonnegative;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.tostring.ToStringGenerator;
+import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.collection.commons.ICommonsOrderedSet;
 
 /**
  * A single generated document. In single mode it contains exactly one applied mutation, in combine
@@ -149,6 +151,38 @@ public final class MutationResult
         bAllValid = false;
     }
     return bAllValid && m_aAppliedMutations.isNotEmpty () ? EExpectedValidity.VALID : EExpectedValidity.UNSPECIFIED;
+  }
+
+  /**
+   * @return The IDs of the Schematron rules that must fire for this document: the
+   *         <code>schematron-invalid</code> IDs of all applied mutations. Never <code>null</code>.
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsOrderedSet <String> getSchematronRuleIDsToFire ()
+  {
+    final ICommonsOrderedSet <String> ret = new CommonsLinkedHashSet <> ();
+    for (final AppliedMutation aApplied : m_aAppliedMutations)
+      ret.addAll (aApplied.declaration ().getSchematronInvalidRuleIDs ());
+    return ret;
+  }
+
+  /**
+   * @return The IDs of the Schematron rules that must not fire for this document: the
+   *         <code>schematron-valid</code> IDs of all applied mutations, except those another
+   *         mutation expects to fire. Never <code>null</code>.
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsOrderedSet <String> getSchematronRuleIDsNotToFire ()
+  {
+    final ICommonsOrderedSet <String> aToFire = getSchematronRuleIDsToFire ();
+    final ICommonsOrderedSet <String> ret = new CommonsLinkedHashSet <> ();
+    for (final AppliedMutation aApplied : m_aAppliedMutations)
+      for (final String sID : aApplied.declaration ().getSchematronValidRuleIDs ())
+        if (!aToFire.contains (sID))
+          ret.add (sID);
+    return ret;
   }
 
   /**

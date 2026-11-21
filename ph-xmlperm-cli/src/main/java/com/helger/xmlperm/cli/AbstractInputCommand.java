@@ -34,6 +34,7 @@ import com.helger.phoxtrot.xsd.XsdUnsupportedException;
 import com.helger.xmlperm.core.XmlPermEngine;
 import com.helger.xmlperm.core.XmlPermSettings;
 import com.helger.xmlperm.report.XmlPermReport;
+import com.helger.xmlperm.schematron.XmlPermSchematronValidator;
 import com.helger.xmlperm.xsd.XmlPermXPath31Evaluator;
 import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
 import com.helger.xmlperm.xsd.XmlPermXsdValidator;
@@ -66,6 +67,9 @@ abstract class AbstractInputCommand implements Callable <Integer>
   /** The optional XML Schema validation. */
   @Mixin
   CliXsdOptions m_aXsdOptions;
+
+  @Mixin
+  CliSchematronOptions m_aSchOptions;
 
   /** The input documents. */
   @Parameters (paramLabel = "FILE", arity = "1..*", description = "The XML documents with mutation declarations.")
@@ -154,6 +158,16 @@ abstract class AbstractInputCommand implements Callable <Integer>
       aLog.error ("The XML Schema cannot be used: " + ex.getMessage ());
       return Integer.valueOf (XmlPermCli.EXIT_ERROR);
     }
+    final XmlPermSchematronValidator aSchValidator;
+    try
+    {
+      aSchValidator = m_aSchOptions.createValidator (m_aSpec);
+    }
+    catch (final IllegalStateException ex)
+    {
+      aLog.error (ex.getMessage ());
+      return Integer.valueOf (XmlPermCli.EXIT_ERROR);
+    }
     // The schema also provides the types of the targets, e.g. the bounds for the number mutator
     if (aValidator != null)
       aSettings.setSchemaTypeSource (new XmlPermXsdTypeSource (aValidator.getSchema ()));
@@ -161,6 +175,7 @@ abstract class AbstractInputCommand implements Callable <Integer>
     final InputProcessor aProcessor = new InputProcessor (aLog,
                                                           new XmlPermEngine (aSettings),
                                                           aValidator,
+                                                          aSchValidator,
                                                           prepareOutputDir (aLog),
                                                           isListDeclarations ());
     final XmlPermReport.Schema aSchema;
@@ -173,7 +188,7 @@ abstract class AbstractInputCommand implements Callable <Integer>
     }
     else
       aSchema = null;
-    final XmlPermReport aReport = new XmlPermReport (XmlPermReport.Settings.of (aSettings, aSchema));
+    final XmlPermReport aReport = new XmlPermReport (XmlPermReport.Settings.of (aSettings, aSchema, m_aSchOptions.getReportSettings ()));
     for (final File aFile : m_aFiles)
       aReport.addInput (aProcessor.process (aFile, getBaseName (aFile)));
 

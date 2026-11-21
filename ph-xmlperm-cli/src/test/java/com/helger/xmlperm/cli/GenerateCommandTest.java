@@ -44,6 +44,8 @@ public final class GenerateCommandTest
 {
   private static final String SIMPLE_XML = "src/test/resources/external/simple.xml";
   private static final String SIMPLE_XSD = "src/test/resources/external/simple.xsd";
+  private static final String SCHEMATRON_XML = "src/test/resources/external/schematron.xml";
+  private static final String SCHEMATRON_SCH = "src/test/resources/external/schematron.sch";
 
   @Rule
   public final TemporaryFolder m_aTempFolder = new TemporaryFolder ();
@@ -136,6 +138,44 @@ public final class GenerateCommandTest
 
     assertEquals (XmlPermCli.EXIT_USAGE,
                   CliRunner.run ("generate", "--report-format", "yaml", "-o", aDir2.getPath (), SIMPLE_XML).exitCode ());
+  }
+
+  @Test
+  public void testGenerateSchematron () throws Exception
+  {
+    for (final String sConverter : new String [] { "schxslt2", "iso" })
+    {
+      final File aDir = m_aTempFolder.newFolder ();
+      final CliResult aResult = CliRunner.run ("generate",
+                                               "-q",
+                                               "-o",
+                                               aDir.getPath (),
+                                               "--sch",
+                                               SCHEMATRON_SCH,
+                                               "--sch-converter",
+                                               sConverter,
+                                               SCHEMATRON_XML);
+      // The wrongly declared expectation fails
+      assertEquals (sConverter + ": " + aResult.err (), XmlPermCli.EXIT_FAILURE, aResult.exitCode ());
+
+      final IJsonObject aReport = JsonReader.builder ()
+                                            .source (new File (aDir, CXmlPermReport.DEFAULT_FILENAME_JSON))
+                                            .readAsObject ();
+      assertEquals (sConverter, aReport.getAsObject ("settings").getAsObject ("schematron").getAsString ("converter"));
+      final IJsonArray aDocs = aReport.getAsArray ("inputs").getObjectAtIndex (0).getAsArray ("documents");
+      assertEquals (4, aDocs.size ());
+      final IJsonObject aRemoved = aDocs.getObjectAtIndex (0).getAsObject ("schematron");
+      assertEquals ("DOC-01", aRemoved.getAsArray ("toFire").getAsString (0));
+      assertEquals ("DOC-01", aRemoved.getAsArray ("fired").getObjectAtIndex (0).getAsString ("id"));
+      assertTrue (aRemoved.getAsBoolean ("expectationMet"));
+      // Amount 0 fires DOC-02, which is not part of the expectation
+      assertTrue (aDocs.getObjectAtIndex (2).getAsObject ("schematron").getAsBoolean ("expectationMet"));
+      assertFalse (aDocs.getObjectAtIndex (3).getAsObject ("schematron").getAsBoolean ("expectationMet"));
+      assertEquals (1, aReport.getAsObject ("summary").getAsInt ("expectationsNotMet"));
+    }
+    assertEquals (XmlPermCli.EXIT_USAGE,
+                  CliRunner.run ("check", "--sch", SCHEMATRON_SCH, "--sch-converter", "magic", SCHEMATRON_XML).exitCode ());
+    assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("check", "--sch", "missing.sch", SCHEMATRON_XML).exitCode ());
   }
 
   @Test

@@ -20,9 +20,11 @@ The project is "XMLPerm" (XML permutations). GitHub repository `phax/xmlperm`, M
 
 ## Architecture
 
-**Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd`, `ph-xmlperm-report` and `ph-xmlperm-genericode` (each on core only) <- `ph-xmlperm-cli`. Schematron
-expectations (`schematron-valid`/`-invalid`, rule IDs separated by whitespace) are parsed and written to the report, but
-not evaluated yet.
+**Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd`, `ph-xmlperm-report`,
+`ph-xmlperm-genericode` and `ph-xmlperm-schematron` (each on core only) <- `ph-xmlperm-cli`. Schematron expectations
+(`schematron-valid`/`-invalid`, rule IDs separated by whitespace; `MutationDeclaration.getSchematron*RuleIDs`,
+combined per document in `MutationResult.getSchematronRuleIDsToFire`/`NotToFire`) are evaluated by
+`ph-xmlperm-schematron`.
 
 ### ph-xmlperm-bom
 BOM of all library modules. Add new library modules here; a CLI module is deliberately not part of it.
@@ -108,6 +110,14 @@ the type. Nodes are keyed by the element-only position path
 (`XmlPermDomHelper.getElementPath`), which both parsers agree on. Mutators read it via
 `IMutationContext.getSchemaTypeInfo`; without a source it is `null` and mutators use their parameters only - every
 mutator must keep working without a schema. The CLI sets the source whenever `--xsd` is given.
+
+### ph-xmlperm-schematron
+`XmlPermSchematronValidator` takes ready `ISchematronResource`s and depends only on `ph-schematron-api` - never add a
+converter, processor, `-engine-factory` or `-pure-xpath` (the last two pull Saxon) to this module; the application or the
+CLI chooses them. Fired rules = SVRL failed asserts + successful reports (`SVRLHelper`), compared by ID in
+`SchematronCheckResult`. The CLI (`CliSchematronOptions`: `--sch`, `--sch-converter schxslt2|iso`, `--sch-xslt`) bundles
+`-schxslt2`, `-isosch`, `-xslt` and `-phoxtrot` only - no Saxon in the shaded JAR. ph-schematron 11.0.0 builds against
+phoxtrot 0.3.0; the parent manages `phoxtrot-xslt` at `phoxtrot.version` so all phoxtrot modules converge.
 
 ### ph-xmlperm-genericode
 `GenericodeCodeListLoader` implements the api `ICodeListLoaderSpi` (ServiceLoader, format `genericode` = key of the

@@ -82,12 +82,42 @@
     <xs:attribute name="name" type="xs:string" use="required"/>
   </xs:complexType>
 
+  <xs:complexType name="SchematronSettingsType">
+    <xs:sequence>
+      <xs:element name="file" type="xs:string" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="converter" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="SchematronRuleType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="id" type="xs:string"/>
+        <xs:attribute name="report" type="xs:boolean"/>
+        <xs:attribute name="flag" type="xs:string"/>
+        <xs:attribute name="location" type="xs:string" use="required"/>
+        <xs:attribute name="test" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="SchematronCheckType">
+    <xs:sequence>
+      <xs:element name="toFire" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="notToFire" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="fired" type="SchematronRuleType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="expectationMet" type="xs:boolean" use="required"/>
+    <xs:attribute name="error" type="xs:string"/>
+  </xs:complexType>
+
   <xs:complexType name="SettingsType">
     <xs:annotation>
       <xs:documentation>The effective settings. seed only if the caller set it, maxCombinations only in combine mode, xsd and xsdVersion only with a schema.</xs:documentation>
     </xs:annotation>
     <xs:sequence>
       <xs:element name="xsd" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="schematron" type="SchematronSettingsType" minOccurs="0"/>
       <xs:element name="resourceDirectory" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="mutator" type="MutatorType" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
@@ -157,7 +187,8 @@
 
   <xs:complexType name="BaseDocumentType">
     <xs:sequence>
-      <xs:element name="xsd" type="XsdCheckType"/>
+      <xs:element name="xsd" type="XsdCheckType" minOccurs="0"/>
+      <xs:element name="schematron" type="SchematronCheckType" minOccurs="0"/>
     </xs:sequence>
   </xs:complexType>
 
@@ -172,6 +203,7 @@
     <xs:sequence>
       <xs:element name="mutation" type="MutationType" maxOccurs="unbounded"/>
       <xs:element name="xsd" type="XsdCheckType" minOccurs="0"/>
+      <xs:element name="schematron" type="SchematronCheckType" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute name="file" type="xs:string" use="required"/>
     <xs:attribute name="schemaExpectation" type="ExpectationType" use="required"/>
