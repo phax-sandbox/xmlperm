@@ -70,6 +70,18 @@ public interface IMutationContext
   Node parseFragment (@NonNull String sFragment);
 
   /**
+   * Get what the schema says about the character content of a target.
+   *
+   * @param aTarget
+   *        The target. May not be <code>null</code>.
+   * @return <code>null</code> if no {@link ISchemaTypeSource} is configured, or if the schema
+   *         assigns no simple type to the target (comments, element-only content, absent
+   *         attributes, nodes the schema does not cover).
+   */
+  @Nullable
+  SchemaTypeInfo getSchemaTypeInfo (@NonNull IMutationTarget aTarget);
+
+  /**
    * Add an error for the current declaration. Declarations with errors are not executed.
    *
    * @param sErrorText

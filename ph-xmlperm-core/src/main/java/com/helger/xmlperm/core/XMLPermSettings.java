@@ -17,11 +17,13 @@
 package com.helger.xmlperm.core;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonnegative;
 import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
+import com.helger.xmlperm.api.ISchemaTypeSource;
 
 /**
  * Settings for {@link XMLPermEngine}.
@@ -43,6 +45,7 @@ public class XMLPermSettings
   private boolean m_bCombine = DEFAULT_COMBINE;
   private long m_nMaxCombinations = DEFAULT_MAX_COMBINATIONS;
   private MutatorRegistry m_aMutatorRegistry = MutatorRegistry.getDefaultInstance ();
+  private ISchemaTypeSource m_aSchemaTypeSource;
 
   /**
    * Create settings with all default values.
@@ -151,6 +154,29 @@ public class XMLPermSettings
   }
 
   /**
+   * @return The source of schema types for the targets, or <code>null</code> if mutators only use
+   *         their parameters (the default).
+   */
+  @Nullable
+  public ISchemaTypeSource getSchemaTypeSource ()
+  {
+    return m_aSchemaTypeSource;
+  }
+
+  /**
+   * @param aSchemaTypeSource
+   *        The source of schema types for the targets, e.g. an XML Schema. May be
+   *        <code>null</code> for none.
+   * @return this for chaining
+   */
+  @NonNull
+  public XMLPermSettings setSchemaTypeSource (@Nullable final ISchemaTypeSource aSchemaTypeSource)
+  {
+    m_aSchemaTypeSource = aSchemaTypeSource;
+    return this;
+  }
+
+  /**
    * @return A copy of these settings. Never <code>null</code>.
    */
   @NonNull
@@ -158,7 +184,8 @@ public class XMLPermSettings
   {
     final XMLPermSettings ret = new XMLPermSettings ().setCombine (m_bCombine)
                                                       .setMaxCombinations (m_nMaxCombinations)
-                                                      .setMutatorRegistry (m_aMutatorRegistry);
+                                                      .setMutatorRegistry (m_aMutatorRegistry)
+                                                      .setSchemaTypeSource (m_aSchemaTypeSource);
     if (m_bSeedExplicit)
       ret.setSeed (m_nSeed);
     return ret;
@@ -171,6 +198,7 @@ public class XMLPermSettings
                                        .append ("SeedExplicit", m_bSeedExplicit)
                                        .append ("Combine", m_bCombine)
                                        .append ("MaxCombinations", m_nMaxCombinations)
+                                       .appendIfNotNull ("SchemaTypeSource", m_aSchemaTypeSource)
                                        .getToString ();
   }
 }

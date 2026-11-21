@@ -21,7 +21,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
+import javax.xml.XMLConstants;
+import javax.xml.namespace.QName;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
@@ -30,6 +33,7 @@ import javax.xml.stream.XMLStreamReader;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.ProcessingInstruction;
 
@@ -47,10 +51,14 @@ import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.sax.InputSourceFactory;
 import com.helger.xmlperm.api.EMutationTargetType;
+import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.IMutatorSPI;
 import com.helger.xmlperm.api.MutationParameters;
+import com.helger.xmlperm.api.ISchemaTypeLookup;
+import com.helger.xmlperm.api.ISchemaTypeSource;
 import com.helger.xmlperm.api.MutatorParam;
+import com.helger.xmlperm.api.SchemaTypeInfo;
 
 /**
  * The XMLPerm engine. It works in two steps:
@@ -257,6 +265,31 @@ public final class XMLPermEngine
     return new DocumentDeclaration (sNotation, aSeed);
   }
 
+  @Nullable
+  private static SchemaTypeInfo _getSchemaTypeInfo (@NonNull final ISchemaTypeLookup aLookup,
+                                                    @NonNull final IMutationTarget aTarget)
+  {
+    final Node aNode = aTarget.getNode ();
+    if (aNode == null)
+      return null;
+    return switch (aTarget.getType ())
+    {
+      case ELEMENT -> aLookup.getTypeInfo (XMLPermDOMHelper.getElementPath ((Element) aNode), null);
+      case ATTRIBUTE -> {
+        final String sNamespaceURI = aNode.getNamespaceURI ();
+        final String sLocalName = aNode.getLocalName () != null ? aNode.getLocalName () : aNode.getNodeName ();
+        yield aLookup.getTypeInfo (XMLPermDOMHelper.getElementPath (aTarget.getOwnerElement ()),
+                                   new QName (sNamespaceURI == null ? XMLConstants.NULL_NS_URI : sNamespaceURI,
+                                              sLocalName));
+      }
+      // The text of an element is governed by the type of the element
+      case TEXT, CDATA -> aNode.getParentNode () instanceof final Element aParent ? aLookup.getTypeInfo (XMLPermDOMHelper.getElementPath (aParent),
+                                                                                                           null)
+                                                                                 : null;
+      default -> null;
+    };
+  }
+
   private static void _validateKeys (@NonNull final MutationParameters aParams,
                                      @NonNull final IMutatorSPI aMutator,
                                      @NonNull final MutationContext aCtx)
@@ -451,6 +484,18 @@ public final class XMLPermEngine
                                  .errorText ("The document contains no mutation declaration")
                                  .build ());
 
+    // The schema types are taken from the document as written, before anything is changed
+    final ISchemaTypeSource aTypeSource = m_aSettings.getSchemaTypeSource ();
+    final ISchemaTypeLookup aTypeLookup = aTypeSource == null || aPIs.isEmpty () ? null
+                                                                                : aTypeSource.assess (XMLPermSerializer.getAsString (aDoc),
+                                                                                                      sWarningText -> aErrorList.add (SingleError.builderWarn ()
+                                                                                                                                                 .errorLocation (new SimpleLocation (sResourceID))
+                                                                                                                                                 .errorText (sWarningText)
+                                                                                                                                                 .build ()));
+    final Function <IMutationTarget, SchemaTypeInfo> aTypeResolver = aTypeLookup == null ? x -> null
+                                                                                         : x -> _getSchemaTypeInfo (aTypeLookup,
+                                                                                                                    x);
+
     for (int i = 0; i < aPIs.size (); ++i)
     {
       final ProcessingInstruction aPI = aPIs.get (i);
@@ -478,7 +523,7 @@ public final class XMLPermEngine
       }, sWarningText -> aErrorList.add (SingleError.builderWarn ()
                                                     .errorLocation (aLocation)
                                                     .errorText (sPrefix + sWarningText)
-                                                    .build ()));
+                                                    .build ()), aTypeResolver);
       _processDeclaration (aPI, aDecl, aCtx, aParams);
     }
 

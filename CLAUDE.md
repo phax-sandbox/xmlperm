@@ -71,6 +71,13 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
 `MutationDeclaration.getSchemaExpectation`, `MutationResult.getSchemaExpectation` combines several declarations:
 any invalid -> invalid, all valid -> valid, else unspecified). Validation works on the serialised text, so it judges
 exactly the written bytes; error lines refer to the generated document.
+`XMLPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
+declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
+node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to `SchemaTypeInfo` with
+`XsdSimpleTypeView.getEffectiveFacets` (built-in bounds included). Nodes are keyed by the element-only position path
+(`XMLPermDOMHelper.getElementPath`), which both parsers agree on. Mutators read it via
+`IMutationContext.getSchemaTypeInfo`; without a source it is `null` and mutators use their parameters only - every
+mutator must keep working without a schema. The CLI sets the source whenever `--xsd` is given.
 
 ### ph-xmlperm-cli
 picocli client (`com.helger.xmlperm.cli.XMLPermCli`, shaded JAR), structure copied from `../ph-scuba` (`CliLogOptions`,

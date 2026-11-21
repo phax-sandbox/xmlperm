@@ -34,6 +34,7 @@ import com.helger.phoxtrot.xsd.XsdInvalidException;
 import com.helger.phoxtrot.xsd.XsdUnsupportedException;
 import com.helger.xmlperm.core.XMLPermEngine;
 import com.helger.xmlperm.core.XMLPermSettings;
+import com.helger.xmlperm.xsd.XMLPermXsdTypeSource;
 import com.helger.xmlperm.xsd.XMLPermXsdValidator;
 
 import picocli.CommandLine.Mixin;
@@ -150,6 +151,9 @@ abstract class AbstractInputCommand implements Callable <Integer>
       aLog.error ("The XML Schema cannot be used: " + ex.getMessage ());
       return Integer.valueOf (XMLPermCli.EXIT_ERROR);
     }
+    // The schema also provides the types of the targets, e.g. the bounds for the number mutator
+    if (aValidator != null)
+      aSettings.setSchemaTypeSource (new XMLPermXsdTypeSource (aValidator.getSchema ()));
 
     final InputProcessor aProcessor = new InputProcessor (aLog,
                                                           new XMLPermEngine (aSettings),

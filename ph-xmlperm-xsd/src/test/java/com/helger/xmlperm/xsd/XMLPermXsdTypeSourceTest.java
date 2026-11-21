@@ -1,0 +1,118 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.xsd;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.jspecify.annotations.NonNull;
+import org.junit.Test;
+
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.ICommonsList;
+import com.helger.diagnostics.error.IError;
+import com.helger.phoxtrot.xpath.context.EXsdVersion;
+import com.helger.phoxtrot.xsd.XsdSchema;
+import com.helger.phoxtrot.xsd.XsdSchemaSource;
+import com.helger.xmlperm.core.XMLPermAnalysis;
+import com.helger.xmlperm.core.XMLPermEngine;
+import com.helger.xmlperm.core.XMLPermSettings;
+
+/**
+ * Test class for class {@link XMLPermXsdTypeSource}.
+ *
+ * @author Philip Helger
+ */
+public final class XMLPermXsdTypeSourceTest
+{
+  private static final String SCHEMA = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t'" +
+                                       " targetNamespace='urn:t' elementFormDefault='qualified'>" +
+                                       "<xs:simpleType name='Amount'><xs:restriction base='xs:decimal'>" +
+                                       "<xs:minInclusive value='0'/><xs:maxExclusive value='1000'/>" +
+                                       "<xs:fractionDigits value='2'/></xs:restriction></xs:simpleType>" +
+                                       "<xs:complexType name='AmountQty'><xs:simpleContent><xs:extension base='t:Amount'>" +
+                                       "<xs:attribute name='qty' type='xs:byte'/></xs:extension></xs:simpleContent>" +
+                                       "</xs:complexType>" +
+                                       "<xs:element name='doc'><xs:complexType><xs:sequence>" +
+                                       "<xs:element name='a1' type='t:Amount'/>" +
+                                       "<xs:element name='a2' type='t:AmountQty'/>" +
+                                       "<xs:element name='a3' type='t:Amount'/>" +
+                                       "<xs:element name='note' type='xs:string'/>" +
+                                       "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+
+  @NonNull
+  private static ICommonsList <String> _values (@NonNull final ICommonsList <String> aDocs,
+                                                final int nFrom,
+                                                final int nTo,
+                                                @NonNull final String sRegEx)
+  {
+    final Pattern aPattern = Pattern.compile (sRegEx);
+    final ICommonsList <String> ret = new CommonsArrayList <> ();
+    for (int i = nFrom; i < nTo; ++i)
+    {
+      final Matcher aMatcher = aPattern.matcher (aDocs.get (i));
+      assertTrue (aDocs.get (i), aMatcher.find ());
+      ret.add (aMatcher.group (1));
+    }
+    return ret;
+  }
+
+  @Test
+  public void testNumberFromSchema ()
+  {
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final String sXML = "<doc xmlns='urn:t'>\n" +
+                        "  <?xmute mutator=\"number\" mode=\"boundary\"?>\n" +
+                        "  <a1>12.50</a1>\n" +
+                        "  <?xmute mutator=\"number\" mode=\"boundary\" attribute=\"qty\"?>\n" +
+                        "  <a2 qty=\"5\">1</a2>\n" +
+                        "  <?xmute mutator=\"number\" mode=\"boundary\" max-inclusive=\"10\"?>\n" +
+                        "  <a3>3</a3>\n" +
+                        "  <?xmute mutator=\"number\" mode=\"invalid\"?>\n" +
+                        "  <note>x</note>\n" +
+                        "</doc>";
+    final XMLPermAnalysis aAnalysis = aEngine.analyze (sXML.getBytes (StandardCharsets.UTF_8), "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+
+    // A string type is reported, its facets are not used
+    final ICommonsList <String> aWarnings = new CommonsArrayList <> ();
+    for (final IError aError : aAnalysis.getErrorList ())
+      aWarnings.add (aError.getErrorText (Locale.ROOT));
+    assertEquals (aWarnings.toString (), 1, aWarnings.size ());
+    assertTrue (aWarnings.getFirstOrNull (), aWarnings.getFirstOrNull ().contains ("is based on 'xs:string'"));
+
+    final ICommonsList <String> aDocs = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> aDocs.add (new String (x.getAsBytes (), StandardCharsets.UTF_8)));
+    assertEquals (4 + 4 + 4 + 13, aDocs.size ());
+
+    // Bounds and unit (fraction digits) from the named simple type
+    assertEquals (new CommonsArrayList <> ("0", "-0.01", "1000", "999.99"), _values (aDocs, 0, 4, "<a1>([^<]*)</a1>"));
+    // The attribute of a complex type with simple content: the built-in bounds of xs:byte
+    assertEquals (new CommonsArrayList <> ("-128", "-129", "127", "128"), _values (aDocs, 4, 8, "qty=\"([^\"]*)\""));
+    // A parameter replaces the schema bound of its side only
+    assertEquals (new CommonsArrayList <> ("0", "-0.01", "10", "10.01"), _values (aDocs, 8, 12, "<a3>([^<]*)</a3>"));
+  }
+}

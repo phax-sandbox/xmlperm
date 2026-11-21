@@ -28,7 +28,7 @@ Each generated document contains exactly one mutation and none of the declaratio
 * **`ph-xmlperm-bom`** - the Bill of Materials (BOM) that contains the versions of all XMLPerm artifacts for use in `<dependencyManagement>`.
 * **`ph-xmlperm-api`** - the mutation model and the mutator SPI (`IMutatorSPI`, `IMutationTarget`, `IMutationVariant`, `IMutationContext`, `MutationParameters`).
 * **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XMLPermEngine`).
-* **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XMLPermXsdValidator`).
+* **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XMLPermXsdValidator`), and the schema types of the targets for mutators such as `number` (`XMLPermXsdTypeSource`).
 * **`ph-xmlperm-cli`** - the command line client (an executable JAR, not part of the BOM).
 
 ## Declaration notation
@@ -161,6 +161,12 @@ Notes:
   `precision`, `lexical` and `relative` need a current value that is a number of the type
   (surrounding whitespace is ignored); requesting `boundary` or `precision` without the keys they
   need is an error, with the default modes they are skipped.
+
+  With an XML Schema (`--xsd`, or an `ISchemaTypeSource` in the settings) the type, the bounds and the
+  digit facets come from the type that governs the target, including the bounds of built-in types
+  such as `xs:byte` or `xs:positiveInteger`. Parameters win: `type` replaces the schema type, and a
+  bound parameter replaces the schema bounds of its side (lower or upper). For a target whose
+  schema type is not numeric a warning is reported and only the parameters are used.
 * Qualified names in `name` (for `rename` and `wrap`) are resolved like in XML: a prefix must be
   bound at the declaration, an unprefixed element name is in the default namespace in scope, an
   unprefixed attribute name has no namespace.
@@ -363,6 +369,7 @@ v1.0.0 - work in progress
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)
+* Optional schema types for the targets: with an XML Schema, `number` takes the type, bounds and digits from the type that governs the target
 * Command line client with the commands `generate`, `check` and `mutators`, and a JSON manifest of each run
 * Own DOM serialiser, about twice as fast as the JDK identity transformer with the same output
 

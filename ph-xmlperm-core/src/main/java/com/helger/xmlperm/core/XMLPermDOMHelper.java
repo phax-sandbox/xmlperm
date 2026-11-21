@@ -85,6 +85,31 @@ public final class XMLPermDOMHelper
   }
 
   /**
+   * Get the position of an element as 0-based indices among the element children, from the
+   * document node down. The document element is <code>[0]</code>. Other node kinds do not count, so
+   * the path is the same in every parse of the same document.
+   *
+   * @param aElement
+   *        The element. May not be <code>null</code>.
+   * @return The path. Never <code>null</code> nor empty.
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public static ICommonsList <Integer> getElementPath (@NonNull final Element aElement)
+  {
+    final ICommonsList <Integer> ret = new CommonsArrayList <> ();
+    for (Node aCur = aElement; aCur instanceof Element; aCur = aCur.getParentNode ())
+    {
+      int nIndex = 0;
+      for (Node aSibling = aCur.getPreviousSibling (); aSibling != null; aSibling = aSibling.getPreviousSibling ())
+        if (aSibling.getNodeType () == Node.ELEMENT_NODE)
+          nIndex++;
+      ret.add (0, Integer.valueOf (nIndex));
+    }
+    return ret;
+  }
+
+  /**
    * Get the whitespace-only text node directly preceding the passed node.
    *
    * @param aNode

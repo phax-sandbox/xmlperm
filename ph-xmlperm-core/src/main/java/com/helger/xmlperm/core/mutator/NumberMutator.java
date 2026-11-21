@@ -33,14 +33,18 @@ import com.helger.collection.commons.ICommonsSet;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.MutatorParam;
+import com.helger.xmlperm.api.SchemaTypeInfo;
 
 /**
  * Mutator <code>number</code>: replaces numeric character content with values around the limits of
  * the number (<code>boundary</code>), with more digits than allowed (<code>precision</code>), with
  * other spellings of the same value (<code>lexical</code>), with values that are no number of the
  * type (<code>invalid</code>) and with values derived from the current value
- * (<code>relative</code>). The limits are named like the XML Schema facets. Variants with the
- * current content or with the value of an earlier variant are skipped.
+ * (<code>relative</code>). The limits are named like the XML Schema facets. Without a parameter,
+ * the type, limits and digits are taken from the schema type of the target, if the context has
+ * one ({@link IMutationContext#getSchemaTypeInfo(IMutationTarget)}); a bound parameter replaces the
+ * schema bounds of its side. Variants with the current content or with the value of an earlier
+ * variant are skipped.
  *
  * @author Philip Helger
  */
@@ -146,10 +150,23 @@ public final class NumberMutator extends AbstractCharacterDataMutator
                                   @NonNull final String sType,
                                   @NonNull final String sKey,
                                   final boolean bLower,
-                                  final boolean bInclusive)
+                                  final boolean bInclusive,
+                                  @Nullable final String sSchemaValue)
   {
     if (!aCtx.getParameters ().has (sKey))
-      return null;
+    {
+      if (sSchemaValue == null)
+        return null;
+      final BigDecimal aSchemaValue = _parse (sType, sSchemaValue);
+      if (aSchemaValue == null)
+      {
+        // E.g. INF as bound of a double
+        aCtx.warn ("The schema facet '" + sKey + "' with the value '" + sSchemaValue + "' is not a finite " + sType +
+                   " number and is not used");
+        return null;
+      }
+      return new Limit (sKey, aSchemaValue, bLower, bInclusive);
+    }
     final String sValue = aCtx.getParameters ().getFirst (sKey);
     final BigDecimal aValue = sValue == null ? null : _parse (sType, sValue);
     if (aValue == null)
@@ -158,6 +175,35 @@ public final class NumberMutator extends AbstractCharacterDataMutator
       return null;
     }
     return new Limit (sKey, aValue, bLower, bInclusive);
+  }
+
+  /**
+   * @param sBuiltinType
+   *        The local name of a built-in XML Schema type.
+   * @return The number type to use for it, or <code>null</code> if it is not numeric.
+   */
+  @Nullable
+  private static String _getSchemaNumberType (@NonNull final String sBuiltinType)
+  {
+    return switch (sBuiltinType)
+    {
+      case "decimal" -> TYPE_DECIMAL;
+      case "integer",
+           "nonPositiveInteger",
+           "negativeInteger",
+           "long",
+           "int",
+           "short",
+           "byte",
+           "nonNegativeInteger",
+           "unsignedLong",
+           "unsignedInt",
+           "unsignedShort",
+           "unsignedByte",
+           "positiveInteger" -> TYPE_INTEGER;
+      case "double", "float" -> TYPE_DOUBLE;
+      default -> null;
+    };
   }
 
   @NonNull
@@ -336,19 +382,43 @@ public final class NumberMutator extends AbstractCharacterDataMutator
       aCtx.error ("The key '" + PARAM_TYPE + "' requires exactly one value");
       return null;
     }
-    final String sType = aType.getFirstOrNull ();
+    String sType = aType.getFirstOrNull ();
 
-    final Integer aTotalDigits = aCtx.getParameters ().has (PARAM_TOTAL_DIGITS) ? aTotalDigitsParam : null;
-    Integer aFractionDigits = aCtx.getParameters ().has (PARAM_FRACTION_DIGITS) ? aFractionDigitsParam : null;
-    if (TYPE_DOUBLE.equals (sType) && (aTotalDigits != null || aFractionDigits != null))
+    // Parameters win, the schema provides what they leave open
+    SchemaTypeInfo aSchema = aCtx.getSchemaTypeInfo (aTarget);
+    if (aSchema != null)
     {
-      aCtx.error ("The keys '" + PARAM_TOTAL_DIGITS + "' and '" + PARAM_FRACTION_DIGITS +
-                  "' cannot be used with the type '" + TYPE_DOUBLE + "'");
-      return null;
+      final String sSchemaType = _getSchemaNumberType (aSchema.builtinType ());
+      if (sSchemaType == null)
+      {
+        aCtx.warn ("The schema type '" + aSchema.typeName () + "' of " + aTarget.getDisplayName () +
+                   " is not numeric (it is based on 'xs:" + aSchema.builtinType () + "'), so its facets are not used");
+        aSchema = null;
+      }
+      else
+        if (!aCtx.getParameters ().has (PARAM_TYPE))
+          sType = sSchemaType;
+    }
+
+    final boolean bTotalDigitsParam = aCtx.getParameters ().has (PARAM_TOTAL_DIGITS);
+    final boolean bFractionDigitsParam = aCtx.getParameters ().has (PARAM_FRACTION_DIGITS);
+    Integer aTotalDigits = bTotalDigitsParam ? aTotalDigitsParam : aSchema != null ? aSchema.totalDigits () : null;
+    Integer aFractionDigits = bFractionDigitsParam ? aFractionDigitsParam
+                                                   : aSchema != null ? aSchema.fractionDigits () : null;
+    if (TYPE_DOUBLE.equals (sType))
+    {
+      if (bTotalDigitsParam || bFractionDigitsParam)
+      {
+        aCtx.error ("The keys '" + PARAM_TOTAL_DIGITS + "' and '" + PARAM_FRACTION_DIGITS +
+                    "' cannot be used with the type '" + TYPE_DOUBLE + "'");
+        return null;
+      }
+      aTotalDigits = null;
+      aFractionDigits = null;
     }
     if (TYPE_INTEGER.equals (sType))
     {
-      if (aFractionDigits != null && aFractionDigits.intValue () != 0)
+      if (bFractionDigitsParam && aFractionDigits.intValue () != 0)
       {
         aCtx.error ("The type '" + TYPE_INTEGER + "' only allows the value 0 for '" + PARAM_FRACTION_DIGITS + "'");
         return null;
@@ -363,10 +433,37 @@ public final class NumberMutator extends AbstractCharacterDataMutator
       return null;
     }
 
-    final Limit aMinIncl = _getLimit (aCtx, sType, PARAM_MIN_INCLUSIVE, true, true);
-    final Limit aMinExcl = _getLimit (aCtx, sType, PARAM_MIN_EXCLUSIVE, true, false);
-    final Limit aMaxIncl = _getLimit (aCtx, sType, PARAM_MAX_INCLUSIVE, false, true);
-    final Limit aMaxExcl = _getLimit (aCtx, sType, PARAM_MAX_EXCLUSIVE, false, false);
+    // A side with a parameter does not use the schema
+    final boolean bLowerParam = aCtx.getParameters ().has (PARAM_MIN_INCLUSIVE) ||
+                                aCtx.getParameters ().has (PARAM_MIN_EXCLUSIVE);
+    final boolean bUpperParam = aCtx.getParameters ().has (PARAM_MAX_INCLUSIVE) ||
+                                aCtx.getParameters ().has (PARAM_MAX_EXCLUSIVE);
+    final SchemaTypeInfo aLowerSchema = bLowerParam ? null : aSchema;
+    final SchemaTypeInfo aUpperSchema = bUpperParam ? null : aSchema;
+    final Limit aMinIncl = _getLimit (aCtx,
+                                      sType,
+                                      PARAM_MIN_INCLUSIVE,
+                                      true,
+                                      true,
+                                      aLowerSchema == null ? null : aLowerSchema.minInclusive ());
+    final Limit aMinExcl = _getLimit (aCtx,
+                                      sType,
+                                      PARAM_MIN_EXCLUSIVE,
+                                      true,
+                                      false,
+                                      aLowerSchema == null ? null : aLowerSchema.minExclusive ());
+    final Limit aMaxIncl = _getLimit (aCtx,
+                                      sType,
+                                      PARAM_MAX_INCLUSIVE,
+                                      false,
+                                      true,
+                                      aUpperSchema == null ? null : aUpperSchema.maxInclusive ());
+    final Limit aMaxExcl = _getLimit (aCtx,
+                                      sType,
+                                      PARAM_MAX_EXCLUSIVE,
+                                      false,
+                                      false,
+                                      aUpperSchema == null ? null : aUpperSchema.maxExclusive ());
     if (aCtx.getParameters ().has (PARAM_MIN_INCLUSIVE) && aMinIncl == null ||
         aCtx.getParameters ().has (PARAM_MIN_EXCLUSIVE) && aMinExcl == null ||
         aCtx.getParameters ().has (PARAM_MAX_INCLUSIVE) && aMaxIncl == null ||
@@ -391,7 +488,9 @@ public final class NumberMutator extends AbstractCharacterDataMutator
       aLimits.add (aMax);
 
     // Modes without the information they need are skipped if not requested explicitly
-    final boolean bHasPrecision = aTotalDigits != null || aCtx.getParameters ().has (PARAM_FRACTION_DIGITS);
+    final boolean bHasPrecision = aTotalDigits != null ||
+                                  bFractionDigitsParam ||
+                                  aFractionDigits != null && !TYPE_INTEGER.equals (sType);
     if (aLimits.isEmpty () || !bHasPrecision)
     {
       if (bExplicitModes)
@@ -400,13 +499,13 @@ public final class NumberMutator extends AbstractCharacterDataMutator
         {
           aCtx.error ("The mode '" + MODE_BOUNDARY + "' requires at least one of the keys '" + PARAM_MIN_INCLUSIVE +
                       "', '" + PARAM_MAX_INCLUSIVE + "', '" + PARAM_MIN_EXCLUSIVE + "' and '" + PARAM_MAX_EXCLUSIVE +
-                      "'");
+                      "', or a schema type with bounds");
           return null;
         }
         if (!bHasPrecision && aModes.contains (MODE_PRECISION))
         {
           aCtx.error ("The mode '" + MODE_PRECISION + "' requires at least one of the keys '" + PARAM_TOTAL_DIGITS +
-                      "' and '" + PARAM_FRACTION_DIGITS + "'");
+                      "' and '" + PARAM_FRACTION_DIGITS + "', or a schema type with digit facets");
           return null;
         }
       }

@@ -19,12 +19,17 @@ package com.helger.xmlperm.core.mutator;
 import static com.helger.xmlperm.core.XMLPermTestHelper.assertResults;
 import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
 
 import org.jspecify.annotations.NonNull;
 import org.junit.Test;
 
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.xmlperm.api.SchemaTypeInfo;
+import com.helger.xmlperm.core.XMLPermSettings;
 import com.helger.xmlperm.core.XMLPermTestHelper;
 
 /**
@@ -169,6 +174,42 @@ public final class NumberMutatorTest
 
     // With limits and digits all five modes are used
     assertEquals ("0", _values ("min-inclusive=\"0\" total-digits=\"3\"", "5").getFirstOrNull ());
+  }
+
+  @Test
+  public void testSchemaTypeInfo ()
+  {
+    // Only the element at [0, 1] has a type: xs:int with a lower bound
+    final XMLPermSettings aSettings = new XMLPermSettings ().setSchemaTypeSource ( (sDoc,
+                                                                                    aWarn) -> (aPath,
+                                                                                               aAttr) -> aPath.equals (List.of (Integer.valueOf (0),
+                                                                                                                                Integer.valueOf (1))) &&
+                                                                                                         aAttr == null ? new SchemaTypeInfo ("int",
+                                                                                                                                             "anonymous",
+                                                                                                                                             "1",
+                                                                                                                                             "2147483647",
+                                                                                                                                             null,
+                                                                                                                                             null,
+                                                                                                                                             null,
+                                                                                                                                             Integer.valueOf (0),
+                                                                                                                                             new CommonsArrayList <> ())
+                                                                                                                       : null);
+    // A text node target uses the type of its parent element
+    assertEquals (new CommonsArrayList <> ("<r><b/><a>1</a></r>",
+                                           "<r><b/><a>0</a></r>",
+                                           "<r><b/><a>2147483647</a></r>",
+                                           "<r><b/><a>2147483648</a></r>"),
+                  XMLPermTestHelper.generate ("<r><?xmute mutator=\"number\" mode=\"boundary\" xpath=\"a/text()\"?><b/><a>5</a></r>",
+                                              aSettings));
+    // The type is integer, so the integer specific invalid value is created
+    assertTrue (XMLPermTestHelper.generate ("<r><b/><?xmute mutator=\"number\" mode=\"invalid\"?><a>5</a></r>", aSettings)
+                                 .contains ("<r><b/><a>1.0</a></r>"));
+    // No type for other nodes
+    assertEquals (1,
+                  XMLPermTestHelper.analyze ("<r><?xmute mutator=\"number\" mode=\"boundary\"?><b>1</b><a>5</a></r>",
+                                             aSettings)
+                                   .getErrorList ()
+                                   .getErrorCount ());
   }
 
   @Test

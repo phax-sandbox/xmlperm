@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import javax.xml.XMLConstants;
 
@@ -35,7 +36,9 @@ import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.sax.StringSAXInputSource;
 import com.helger.xmlperm.api.IMutationContext;
+import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.MutationParameters;
+import com.helger.xmlperm.api.SchemaTypeInfo;
 
 /**
  * Default implementation of {@link IMutationContext} for a single declaration.
@@ -53,18 +56,21 @@ final class MutationContext implements IMutationContext
   private final Random m_aRandom;
   private final Consumer <String> m_aErrorHandler;
   private final Consumer <String> m_aWarningHandler;
+  private final Function <IMutationTarget, SchemaTypeInfo> m_aSchemaTypeResolver;
 
   MutationContext (@NonNull final MutationParameters aParams,
                    @NonNull final MapBasedNamespaceContext aNSCtx,
                    @NonNull final Random aRandom,
                    @NonNull final Consumer <String> aErrorHandler,
-                   @NonNull final Consumer <String> aWarningHandler)
+                   @NonNull final Consumer <String> aWarningHandler,
+                   @NonNull final Function <IMutationTarget, SchemaTypeInfo> aSchemaTypeResolver)
   {
     m_aParams = aParams;
     m_aNSCtx = aNSCtx;
     m_aRandom = aRandom;
     m_aErrorHandler = aErrorHandler;
     m_aWarningHandler = aWarningHandler;
+    m_aSchemaTypeResolver = aSchemaTypeResolver;
   }
 
   @NonNull
@@ -83,6 +89,12 @@ final class MutationContext implements IMutationContext
   public Random getRandom ()
   {
     return m_aRandom;
+  }
+
+  @Nullable
+  public SchemaTypeInfo getSchemaTypeInfo (@NonNull final IMutationTarget aTarget)
+  {
+    return m_aSchemaTypeResolver.apply (aTarget);
   }
 
   @NonNull
