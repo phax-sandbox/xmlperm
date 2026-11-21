@@ -51,7 +51,8 @@ public final class PatternMutatorTest
   private static final String SUFFIX = "</a></r>";
 
   @NonNull
-  private static ICommonsList <MutationResult> _generate (@NonNull final XmlPermEngine aEngine, @NonNull final String sXML)
+  private static ICommonsList <MutationResult> _generate (@NonNull final XmlPermEngine aEngine,
+                                                          @NonNull final String sXML)
   {
     final XmlPermAnalysis aAnalysis = aEngine.analyze (sXML.getBytes (StandardCharsets.UTF_8), "test.xml");
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
@@ -88,7 +89,7 @@ public final class PatternMutatorTest
       final String sValue = _getValue (aResult);
       final boolean bKnownInvalid = aResult.getAllAppliedMutations ().getFirstOrNull ().knownInvalid ();
       // Every value is verified: known invalid exactly for the values that do not match
-      assertEquals (sValue, !aMatcher.matches (sValue), bKnownInvalid);
+      assertTrue (sValue, aMatcher.matches (sValue) != bKnownInvalid);
       (bKnownInvalid ? aViolating : aMatching).add (sValue);
     }
     assertTrue (aMatching.toString (), aMatching.containsAll (new CommonsArrayList <> ("AA0", "AA00000000000")));
@@ -138,7 +139,7 @@ public final class PatternMutatorTest
     {
       final ICommonsList <String> aErrors = new CommonsArrayList <> ();
       for (final IError aError : new XmlPermEngine ().analyze (sXML.getBytes (StandardCharsets.UTF_8), "t.xml")
-                                                      .getErrorList ())
+                                                     .getErrorList ())
         if (aError.isError ())
           aErrors.add (aError.getErrorText (Locale.ROOT));
       assertEquals (aErrors.toString (), 1, aErrors.size ());

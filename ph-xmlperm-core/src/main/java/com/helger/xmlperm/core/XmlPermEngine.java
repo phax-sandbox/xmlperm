@@ -53,15 +53,14 @@ import com.helger.diagnostics.error.SingleError;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.sax.InputSourceFactory;
-import com.helger.xmlperm.api.EMutationTargetType;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.IMutatorSpi;
-import com.helger.xmlperm.api.MutationParameters;
 import com.helger.xmlperm.api.ISchemaTypeLookup;
 import com.helger.xmlperm.api.ISchemaTypeSource;
 import com.helger.xmlperm.api.IXPathDocumentEvaluator;
 import com.helger.xmlperm.api.IXPathEvaluator;
+import com.helger.xmlperm.api.MutationParameters;
 import com.helger.xmlperm.api.MutatorParam;
 import com.helger.xmlperm.api.SchemaElementInfo;
 import com.helger.xmlperm.api.SchemaTypeInfo;
@@ -69,9 +68,9 @@ import com.helger.xmlperm.api.SchemaTypeInfo;
 /**
  * The XMLPerm engine. It works in two steps:
  * <ol>
- * <li>{@link #analyze(byte[], String)} parses a document, finds all mutation declarations,
- * resolves their targets and lets the mutators create the variants. All problems are collected in
- * the error list of the returned {@link XmlPermAnalysis}.</li>
+ * <li>{@link #analyze(byte[], String)} parses a document, finds all mutation declarations, resolves
+ * their targets and lets the mutators create the variants. All problems are collected in the error
+ * list of the returned {@link XmlPermAnalysis}.</li>
  * <li>{@link #generate(XmlPermAnalysis, IThrowingConsumer)} creates the mutated documents one by
  * one and passes them to a consumer, which may write them to disk, validate them or keep them in
  * memory.</li>
@@ -107,8 +106,8 @@ public final class XmlPermEngine
    * Create an engine with the passed settings.
    *
    * @param aSettings
-   *        The settings to use. May not be <code>null</code>. They are copied, so later changes have
-   *        no effect.
+   *        The settings to use. May not be <code>null</code>. They are copied, so later changes
+   *        have no effect.
    */
   public XmlPermEngine (@NonNull final XmlPermSettings aSettings)
   {
@@ -203,7 +202,9 @@ public final class XmlPermEngine
    * @param seed
    *        The seed for random values. <code>null</code> if not set.
    */
-  private record DocumentDeclaration (@Nullable String notation, @Nullable Long seed, @Nullable EXPathVersion xpathVersion)
+  private record DocumentDeclaration (@Nullable String notation,
+                                      @Nullable Long seed,
+                                      @Nullable EXPathVersion xpathVersion)
   {}
 
   /**
@@ -231,8 +232,13 @@ public final class XmlPermEngine
     {
       if (!CXmlPerm.isDocumentKey (sKey) || aParams.getCount (sKey) != 1)
       {
-        aErrorHandler.accept ("The document declaration may only contain the keys '" + CXmlPerm.KEY_NOTATION +
-                              "', '" + CXmlPerm.KEY_SEED + "' and '" + CXmlPerm.KEY_XPATH_VERSION + "', each once");
+        aErrorHandler.accept ("The document declaration may only contain the keys '" +
+                              CXmlPerm.KEY_NOTATION +
+                              "', '" +
+                              CXmlPerm.KEY_SEED +
+                              "' and '" +
+                              CXmlPerm.KEY_XPATH_VERSION +
+                              "', each once");
         return null;
       }
       if (aParams.getFirst (sKey) == null)
@@ -251,8 +257,15 @@ public final class XmlPermEngine
           sNotation = sTarget;
       if (sNotation == null)
       {
-        aErrorHandler.accept ("Invalid value '" + sValue + "' of key '" + CXmlPerm.KEY_NOTATION + "'. Allowed are '" +
-                              CXmlPerm.PI_TARGET_XMUTE + "' and '" + CXmlPerm.PI_TARGET_XMLPERM + "'");
+        aErrorHandler.accept ("Invalid value '" +
+                              sValue +
+                              "' of key '" +
+                              CXmlPerm.KEY_NOTATION +
+                              "'. Allowed are '" +
+                              CXmlPerm.PI_TARGET_XMUTE +
+                              "' and '" +
+                              CXmlPerm.PI_TARGET_XMLPERM +
+                              "'");
         return null;
       }
     }
@@ -264,7 +277,11 @@ public final class XmlPermEngine
       aSeed = StringParser.parseLongObj (sValue.trim ());
       if (aSeed == null)
       {
-        aErrorHandler.accept ("Invalid value '" + sValue + "' of key '" + CXmlPerm.KEY_SEED + "'. An integer is required");
+        aErrorHandler.accept ("Invalid value '" +
+                              sValue +
+                              "' of key '" +
+                              CXmlPerm.KEY_SEED +
+                              "'. An integer is required");
         return null;
       }
     }
@@ -275,9 +292,15 @@ public final class XmlPermEngine
       eXPathVersion = EXPathVersion.getFromIDOrNull (sValue.trim ());
       if (eXPathVersion == null)
       {
-        aErrorHandler.accept ("Invalid value '" + sValue + "' of key '" + CXmlPerm.KEY_XPATH_VERSION +
-                              "'. Allowed are '" + EXPathVersion.XPATH_10.getID () + "' and '" +
-                              EXPathVersion.XPATH_31.getID () + "'");
+        aErrorHandler.accept ("Invalid value '" +
+                              sValue +
+                              "' of key '" +
+                              CXmlPerm.KEY_XPATH_VERSION +
+                              "'. Allowed are '" +
+                              EXPathVersion.XPATH_10.getID () +
+                              "' and '" +
+                              EXPathVersion.XPATH_31.getID () +
+                              "'");
         return null;
       }
     }
@@ -294,7 +317,8 @@ public final class XmlPermEngine
     return switch (aTarget.getType ())
     {
       case ELEMENT -> aLookup.getTypeInfo (XmlPermDomHelper.getElementPath ((Element) aNode), null);
-      case ATTRIBUTE -> {
+      case ATTRIBUTE ->
+      {
         final String sNamespaceUri = aNode.getNamespaceURI ();
         final String sLocalName = aNode.getLocalName () != null ? aNode.getLocalName () : aNode.getNodeName ();
         yield aLookup.getTypeInfo (XmlPermDomHelper.getElementPath (aTarget.getOwnerElement ()),
@@ -303,8 +327,7 @@ public final class XmlPermEngine
       }
       // The text of an element is governed by the type of the element
       case TEXT, CDATA -> aNode.getParentNode () instanceof final Element aParent ? aLookup.getTypeInfo (XmlPermDomHelper.getElementPath (aParent),
-                                                                                                           null)
-                                                                                 : null;
+                                                                                                         null) : null;
       default -> null;
     };
   }
@@ -345,7 +368,10 @@ public final class XmlPermEngine
       if (aParams.getAll (sKey).isNotEmpty ())
         aCtx.error ("The key '" + sKey + "' is a flag and may not have a value");
     if (aParams.has (CXmlPerm.KEY_SCHEMA_VALID) && aParams.has (CXmlPerm.KEY_SCHEMA_INVALID))
-      aCtx.error ("The keys '" + CXmlPerm.KEY_SCHEMA_VALID + "' and '" + CXmlPerm.KEY_SCHEMA_INVALID +
+      aCtx.error ("The keys '" +
+                  CXmlPerm.KEY_SCHEMA_VALID +
+                  "' and '" +
+                  CXmlPerm.KEY_SCHEMA_INVALID +
                   "' cannot be combined");
 
     // Keys with a value
@@ -399,10 +425,10 @@ public final class XmlPermEngine
       return;
 
     final ICommonsList <MutationTarget> aTargets = TargetResolver.resolve (aPi,
-                                                                            aParams,
-                                                                            aCtx.getNamespaceContext (),
-                                                                            aXPathEvaluator,
-                                                                            aCtx::error);
+                                                                           aParams,
+                                                                           aCtx.getNamespaceContext (),
+                                                                           aXPathEvaluator,
+                                                                           aCtx::error);
     if (aTargets == null)
       return;
 
@@ -434,8 +460,8 @@ public final class XmlPermEngine
    * @param sResourceID
    *        An ID of the document used in error locations, e.g. the file name. May be
    *        <code>null</code>.
-   * @return The analysis. Never <code>null</code>. Check {@link XmlPermAnalysis#hasErrors()}
-   *         before generating.
+   * @return The analysis. Never <code>null</code>. Check {@link XmlPermAnalysis#hasErrors()} before
+   *         generating.
    */
   @NonNull
   public XmlPermAnalysis analyze (final byte @NonNull [] aXML, @Nullable final String sResourceID)
@@ -455,7 +481,8 @@ public final class XmlPermEngine
   {
     if (aRoots.isEmpty ())
     {
-      aErrorHandler.accept ("The file '" + sPath +
+      aErrorHandler.accept ("The file '" +
+                            sPath +
                             "' cannot be read: the input has no folder and no resource folder is configured");
       return null;
     }
@@ -502,10 +529,10 @@ public final class XmlPermEngine
    *        An ID of the document used in error locations, e.g. the file name. May be
    *        <code>null</code>.
    * @param aBaseDirectory
-   *        The folder of the document, from which declarations may read files (besides the
-   *        resource folders of the settings). May be <code>null</code>.
-   * @return The analysis. Never <code>null</code>. Check {@link XmlPermAnalysis#hasErrors()}
-   *         before generating.
+   *        The folder of the document, from which declarations may read files (besides the resource
+   *        folders of the settings). May be <code>null</code>.
+   * @return The analysis. Never <code>null</code>. Check {@link XmlPermAnalysis#hasErrors()} before
+   *         generating.
    */
   @NonNull
   public XmlPermAnalysis analyze (final byte @NonNull [] aXML,
@@ -549,14 +576,14 @@ public final class XmlPermEngine
       if (aParams != null && aParams.getAllKeys ().containsAny (CXmlPerm::isDocumentKey))
       {
         final DocumentDeclaration aChecked = _checkDocumentDeclaration (aPi,
-                                               aParams,
-                                               aDocDeclPi != null,
-                                               sErrorText -> aErrorList.add (SingleError.builderError ()
-                                                                                        .errorLocation (new SimpleLocation (sResourceID,
-                                                                                                                            nLine,
-                                                                                                                            -1))
-                                                                                        .errorText (sErrorText)
-                                                                                        .build ()));
+                                                                        aParams,
+                                                                        aDocDeclPi != null,
+                                                                        sErrorText -> aErrorList.add (SingleError.builderError ()
+                                                                                                                 .errorLocation (new SimpleLocation (sResourceID,
+                                                                                                                                                     nLine,
+                                                                                                                                                     -1))
+                                                                                                                 .errorText (sErrorText)
+                                                                                                                 .build ()));
         if (aChecked != null)
         {
           aDocDeclPi = aPi;
@@ -572,7 +599,8 @@ public final class XmlPermEngine
     final String sNotation = aDocDecl == null ? null : aDocDecl.notation ();
     // An explicitly set seed overrides the one of the document
     final ESeedSource eSeedSource = m_aSettings.isSeedExplicit () ? ESeedSource.PARAMETER
-                                                                  : aDocDecl != null && aDocDecl.seed () != null ? ESeedSource.DOCUMENT
+                                                                  : aDocDecl != null && aDocDecl.seed () != null
+                                                                                                                 ? ESeedSource.DOCUMENT
                                                                                                                  : ESeedSource.DEFAULT;
     final long nSeed = eSeedSource == ESeedSource.DOCUMENT ? aDocDecl.seed ().longValue () : m_aSettings.getSeed ();
     if (sNotation != null)
@@ -590,11 +618,17 @@ public final class XmlPermEngine
           aPis.containsAny (x -> CXmlPerm.PI_TARGET_XMLPERM.equals (x.getTarget ())))
         aErrorList.add (SingleError.builderError ()
                                    .errorLocation (new SimpleLocation (sResourceID))
-                                   .errorText ("The document uses both '" + CXmlPerm.PI_TARGET_XMUTE + "' and '" +
+                                   .errorText ("The document uses both '" +
+                                               CXmlPerm.PI_TARGET_XMUTE +
+                                               "' and '" +
                                                CXmlPerm.PI_TARGET_XMLPERM +
                                                "' declarations. Select one with a document declaration like <?" +
-                                               CXmlPerm.PI_TARGET_XMLPERM + " " + CXmlPerm.KEY_NOTATION +
-                                               "=\"" + CXmlPerm.PI_TARGET_XMUTE + "\"?> before the root element")
+                                               CXmlPerm.PI_TARGET_XMLPERM +
+                                               " " +
+                                               CXmlPerm.KEY_NOTATION +
+                                               "=\"" +
+                                               CXmlPerm.PI_TARGET_XMUTE +
+                                               "\"?> before the root element")
                                    .build ());
 
     if (aPis.isEmpty ())
@@ -613,8 +647,10 @@ public final class XmlPermEngine
       if (aXPath31 == null)
         aErrorList.add (SingleError.builderError ()
                                    .errorLocation (new SimpleLocation (sResourceID))
-                                   .errorText ("The document uses XPath " + eXPathVersion.getID () +
-                                               ", but no XPath " + eXPathVersion.getID () +
+                                   .errorText ("The document uses XPath " +
+                                               eXPathVersion.getID () +
+                                               ", but no XPath " +
+                                               eXPathVersion.getID () +
                                                " evaluator is registered (it is part of ph-xmlperm-xsd)")
                                    .build ());
       else
@@ -632,11 +668,11 @@ public final class XmlPermEngine
     // The schema types are taken from the document as written, before anything is changed
     final ISchemaTypeSource aTypeSource = m_aSettings.getSchemaTypeSource ();
     final ISchemaTypeLookup aTypeLookup = aTypeSource == null || aPis.isEmpty () ? null
-                                                                                : aTypeSource.assess (XmlPermSerializer.getAsString (aDoc),
-                                                                                                      sWarningText -> aErrorList.add (SingleError.builderWarn ()
-                                                                                                                                                 .errorLocation (new SimpleLocation (sResourceID))
-                                                                                                                                                 .errorText (sWarningText)
-                                                                                                                                                 .build ()));
+                                                                                 : aTypeSource.assess (XmlPermSerializer.getAsString (aDoc),
+                                                                                                       sWarningText -> aErrorList.add (SingleError.builderWarn ()
+                                                                                                                                                  .errorLocation (new SimpleLocation (sResourceID))
+                                                                                                                                                  .errorText (sWarningText)
+                                                                                                                                                  .build ()));
     final Function <IMutationTarget, SchemaTypeInfo> aTypeResolver = aTypeLookup == null ? x -> null
                                                                                          : x -> _getSchemaTypeInfo (aTypeLookup,
                                                                                                                     x);
@@ -655,29 +691,44 @@ public final class XmlPermEngine
       final String sPrefix = "Declaration " + aDecl.getIndex () + ": ";
       final MutationParameters aParams = DeclarationParser.parse (aPi.getData (), sErrorText -> {
         aDecl.setHasErrors ();
-        aErrorList.add (SingleError.builderError ().errorLocation (aLocation).errorText (sPrefix + sErrorText).build ());
+        aErrorList.add (SingleError.builderError ()
+                                   .errorLocation (aLocation)
+                                   .errorText (sPrefix + sErrorText)
+                                   .build ());
       });
       if (aParams == null)
         continue;
       aDecl.setParameters (aParams);
 
-      // Each declaration gets its own random generator, so that the values of one declaration do not
+      // Each declaration gets its own random generator, so that the values of one declaration do
+      // not
       // depend on the other declarations
       final Random aRandom = new Random (nSeed * 31 + aDecl.getIndex ());
       final MapBasedNamespaceContext aNsCtx = XmlPermDomHelper.getInScopeNamespaceContext (aPi);
       final MutationContext aCtx = new MutationContext (aParams, aNsCtx, aRandom, sErrorText -> {
         aDecl.setHasErrors ();
-        aErrorList.add (SingleError.builderError ().errorLocation (aLocation).errorText (sPrefix + sErrorText).build ());
-      }, sWarningText -> aErrorList.add (SingleError.builderWarn ()
-                                                    .errorLocation (aLocation)
-                                                    .errorText (sPrefix + sWarningText)
-                                                    .build ()), aTypeResolver, aElementResolver, sPath -> _resolveResource (sPath, aResourceRoots, sErrorText -> {
-                                                      aDecl.setHasErrors ();
-                                                      aErrorList.add (SingleError.builderError ()
-                                                                                 .errorLocation (aLocation)
-                                                                                 .errorText (sPrefix + sErrorText)
-                                                                                 .build ());
-                                                    }));
+        aErrorList.add (SingleError.builderError ()
+                                   .errorLocation (aLocation)
+                                   .errorText (sPrefix + sErrorText)
+                                   .build ());
+      },
+                                                        sWarningText -> aErrorList.add (SingleError.builderWarn ()
+                                                                                                   .errorLocation (aLocation)
+                                                                                                   .errorText (sPrefix +
+                                                                                                               sWarningText)
+                                                                                                   .build ()),
+                                                        aTypeResolver,
+                                                        aElementResolver,
+                                                        sPath -> _resolveResource (sPath,
+                                                                                   aResourceRoots,
+                                                                                   sErrorText -> {
+                                                                                     aDecl.setHasErrors ();
+                                                                                     aErrorList.add (SingleError.builderError ()
+                                                                                                                .errorLocation (aLocation)
+                                                                                                                .errorText (sPrefix +
+                                                                                                                            sErrorText)
+                                                                                                                .build ());
+                                                                                   }));
       _processDeclaration (aPi, aDecl, aCtx, aParams, aFinalXPathEvaluator);
     }
 
@@ -856,8 +907,8 @@ public final class XmlPermEngine
   }
 
   /**
-   * Analyse a document and generate all mutated documents into a list. This is a convenience
-   * method for small inputs and tests.
+   * Analyse a document and generate all mutated documents into a list. This is a convenience method
+   * for small inputs and tests.
    *
    * @param aXML
    *        The XML document. May not be <code>null</code>.

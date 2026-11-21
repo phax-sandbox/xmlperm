@@ -53,7 +53,7 @@ public final class XmlPermReportXmlWriter
   private static void _appendSettings (@NonNull final IMicroElement aParent,
                                        final XmlPermReport.@NonNull Settings aSettings)
   {
-    final IMicroElement eSettings = aParent.appendElement (NS, "settings");
+    final IMicroElement eSettings = aParent.addElementNS (NS, "settings");
     _setIfNotNull (eSettings, "seed", aSettings.seed ());
     eSettings.setAttribute ("combine", aSettings.combine ());
     _setIfNotNull (eSettings, "maxCombinations", aSettings.maxCombinations ());
@@ -61,29 +61,29 @@ public final class XmlPermReportXmlWriter
     {
       eSettings.setAttribute ("xsdVersion", aSettings.schema ().version ());
       for (final String sFile : aSettings.schema ().files ())
-        eSettings.appendElement (NS, "xsd").appendText (sFile);
+        eSettings.addElementNS (NS, "xsd").addText (sFile);
     }
     if (aSettings.schematron () != null)
     {
-      final IMicroElement eSch = eSettings.appendElement (NS, "schematron")
+      final IMicroElement eSch = eSettings.addElementNS (NS, "schematron")
                                           .setAttribute ("converter", aSettings.schematron ().converter ());
       for (final String sFile : aSettings.schematron ().files ())
-        eSch.appendElement (NS, "file").appendText (sFile);
+        eSch.addElementNS (NS, "file").addText (sFile);
     }
     for (final String sDir : aSettings.resourceDirectories ())
-      eSettings.appendElement (NS, "resourceDirectory").appendText (sDir);
+      eSettings.addElementNS (NS, "resourceDirectory").addText (sDir);
     for (final XmlPermReport.Mutator aMutator : aSettings.mutators ())
     {
-      final IMicroElement eMutator = eSettings.appendElement (NS, "mutator").setAttribute ("name", aMutator.name ());
+      final IMicroElement eMutator = eSettings.addElementNS (NS, "mutator").setAttribute ("name", aMutator.name ());
       for (final String sAlias : aMutator.aliases ())
-        eMutator.appendElement (NS, "alias").appendText (sAlias);
+        eMutator.addElementNS (NS, "alias").addText (sAlias);
     }
   }
 
   private static void _appendDeclaration (@NonNull final IMicroElement aParent,
                                           final XmlPermReport.@NonNull Declaration aDecl)
   {
-    final IMicroElement eDecl = aParent.appendElement (NS, "declaration");
+    final IMicroElement eDecl = aParent.addElementNS (NS, "declaration");
     eDecl.setAttribute ("index", aDecl.index ());
     _setIfNotNull (eDecl, "line", aDecl.line ());
     eDecl.setAttribute ("pi", aDecl.pi ());
@@ -94,62 +94,64 @@ public final class XmlPermReportXmlWriter
     eDecl.setAttribute ("variants", aDecl.variants ());
     for (final XmlPermReport.Parameter aParam : aDecl.parameters ())
     {
-      final IMicroElement eParam = eDecl.appendElement (NS, "parameter").setAttribute ("key", aParam.key ());
+      final IMicroElement eParam = eDecl.addElementNS (NS, "parameter").setAttribute ("key", aParam.key ());
       _setIfNotNull (eParam, "value", aParam.value ());
     }
     for (final XmlPermReport.Target aTarget : aDecl.targets ())
-      eDecl.appendElement (NS, "target").setAttribute ("node", aTarget.node ()).setAttribute ("variants", aTarget.variants ());
+      eDecl.addElementNS (NS, "target")
+           .setAttribute ("node", aTarget.node ())
+           .setAttribute ("variants", aTarget.variants ());
   }
 
   private static void _appendXsdCheck (@NonNull final IMicroElement aParent,
                                        final XmlPermReport.@NonNull XsdCheck aCheck)
   {
-    final IMicroElement eXsd = aParent.appendElement (NS, "xsd")
+    final IMicroElement eXsd = aParent.addElementNS (NS, "xsd")
                                       .setAttribute ("expected", aCheck.expected ().getID ())
                                       .setAttribute ("verdict", aCheck.verdict ())
                                       .setAttribute ("expectationMet", aCheck.expectationMet ());
     for (final XmlPermReport.XsdError aError : aCheck.errors ())
     {
-      final IMicroElement eError = eXsd.appendElement (NS, "error");
+      final IMicroElement eError = eXsd.addElementNS (NS, "error");
       _setIfNotNull (eError, "line", aError.line ());
       _setIfNotNull (eError, "column", aError.column ());
       _setIfNotNull (eError, "code", aError.code ());
       _setIfNotNull (eError, "path", aError.path ());
-      eError.appendText (aError.message ());
+      eError.addText (aError.message ());
     }
   }
 
   private static void _appendSchematronCheck (@NonNull final IMicroElement aParent,
-                                             final XmlPermReport.@NonNull SchematronCheck aCheck)
+                                              final XmlPermReport.@NonNull SchematronCheck aCheck)
   {
-    final IMicroElement eSch = aParent.appendElement (NS, "schematron").setAttribute ("expectationMet", aCheck.expectationMet ());
+    final IMicroElement eSch = aParent.addElementNS (NS, "schematron")
+                                      .setAttribute ("expectationMet", aCheck.expectationMet ());
     _setIfNotNull (eSch, "error", aCheck.error ());
     for (final String sID : aCheck.toFire ())
-      eSch.appendElement (NS, "toFire").appendText (sID);
+      eSch.addElementNS (NS, "toFire").addText (sID);
     for (final String sID : aCheck.notToFire ())
-      eSch.appendElement (NS, "notToFire").appendText (sID);
+      eSch.addElementNS (NS, "notToFire").addText (sID);
     for (final XmlPermReport.SchematronRule aRule : aCheck.fired ())
     {
-      final IMicroElement eRule = eSch.appendElement (NS, "fired");
+      final IMicroElement eRule = eSch.addElementNS (NS, "fired");
       _setIfNotNull (eRule, "id", aRule.id ());
       if (aRule.report ())
         eRule.setAttribute ("report", true);
       _setIfNotNull (eRule, "flag", aRule.flag ());
       eRule.setAttribute ("location", aRule.location ()).setAttribute ("test", aRule.test ());
-      eRule.appendText (aRule.text ());
+      eRule.addText (aRule.text ());
     }
   }
 
-  private static void _appendDocument (@NonNull final IMicroElement aParent,
-                                       final XmlPermReport.@NonNull Document aDoc)
+  private static void _appendDocument (@NonNull final IMicroElement aParent, final XmlPermReport.@NonNull Document aDoc)
   {
-    final IMicroElement eDoc = aParent.appendElement (NS, "document")
+    final IMicroElement eDoc = aParent.addElementNS (NS, "document")
                                       .setAttribute ("file", aDoc.file ())
                                       .setAttribute ("schemaExpectation", aDoc.schemaExpectation ().getID ());
     _setIfNotNull (eDoc, "schemaExpectationSource", aDoc.getSchemaExpectationSourceID ());
     for (final XmlPermReport.Mutation aMutation : aDoc.mutations ())
     {
-      final IMicroElement eMutation = eDoc.appendElement (NS, "mutation")
+      final IMicroElement eMutation = eDoc.addElementNS (NS, "mutation")
                                           .setAttribute ("declaration", aMutation.declaration ())
                                           .setAttribute ("variant", aMutation.variant ())
                                           .setAttribute ("name", aMutation.name ());
@@ -164,7 +166,7 @@ public final class XmlPermReportXmlWriter
 
   private static void _appendInput (@NonNull final IMicroElement aParent, final XmlPermReport.@NonNull Input aInput)
   {
-    final IMicroElement eInput = aParent.appendElement (NS, "input")
+    final IMicroElement eInput = aParent.addElementNS (NS, "input")
                                         .setAttribute ("file", aInput.getFile ())
                                         .setAttribute ("baseName", aInput.getBaseName ())
                                         .setAttribute ("seed", aInput.getSeed ())
@@ -173,15 +175,15 @@ public final class XmlPermReportXmlWriter
     eInput.setAttribute ("xpathVersion", aInput.getXPathVersion ().getID ());
     for (final XmlPermReport.Message aMessage : aInput.getAllMessages ())
     {
-      final IMicroElement eMessage = eInput.appendElement (NS, "message").setAttribute ("level", aMessage.getLevelID ());
+      final IMicroElement eMessage = eInput.addElementNS (NS, "message").setAttribute ("level", aMessage.getLevelID ());
       _setIfNotNull (eMessage, "line", aMessage.line ());
-      eMessage.appendText (aMessage.text ());
+      eMessage.addText (aMessage.text ());
     }
     for (final XmlPermReport.Declaration aDecl : aInput.getAllDeclarations ())
       _appendDeclaration (eInput, aDecl);
     if (aInput.getBaseDocument () != null || aInput.getBaseDocumentSchematron () != null)
     {
-      final IMicroElement eBase = eInput.appendElement (NS, "baseDocument");
+      final IMicroElement eBase = eInput.addElementNS (NS, "baseDocument");
       if (aInput.getBaseDocument () != null)
         _appendXsdCheck (eBase, aInput.getBaseDocument ());
       if (aInput.getBaseDocumentSchematron () != null)
@@ -200,12 +202,12 @@ public final class XmlPermReportXmlWriter
   public static IMicroDocument getAsDocument (@NonNull final XmlPermReport aReport)
   {
     final IMicroDocument ret = new MicroDocument ();
-    final IMicroElement eRoot = ret.appendElement (NS, "report").setAttribute ("xmlperm", aReport.getXmlPermVersion ());
+    final IMicroElement eRoot = ret.addElementNS (NS, "report").setAttribute ("xmlperm", aReport.getXmlPermVersion ());
     _appendSettings (eRoot, aReport.getSettings ());
     for (final XmlPermReport.Input aInput : aReport.getAllInputs ())
       _appendInput (eRoot, aInput);
     final XmlPermReport.Summary aSummary = aReport.getSummary ();
-    eRoot.appendElement (NS, "summary")
+    eRoot.addElementNS (NS, "summary")
          .setAttribute ("inputs", aSummary.inputs ())
          .setAttribute ("failedInputs", aSummary.failedInputs ())
          .setAttribute ("documents", aSummary.documents ())

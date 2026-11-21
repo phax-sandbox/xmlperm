@@ -75,7 +75,7 @@ public final class AttributeOrderMutator extends AbstractMutator
                                                          @NonNull final IMutationTarget aTarget)
   {
     final ICommonsList <IMutationVariant> ret = new CommonsArrayList <> ();
-    final NamedNodeMap aAttrs = ((Element) aTarget.getNode ()).getAttributes ();
+    final NamedNodeMap aAttrs = aTarget.getNode ().getAttributes ();
     final int nAttrs = aAttrs.getLength ();
     // Only the attributes that are no namespace declarations are reordered
     final ICommonsList <Integer> aIndices = new CommonsArrayList <> ();
@@ -91,7 +91,8 @@ public final class AttributeOrderMutator extends AbstractMutator
     final int [] aReverse = new int [nAttrs];
     for (int i = 0; i < nAttrs; ++i)
       aReverse[i] = nAttrs - 1 - i;
-    ret.add (IMutationVariant.of ("reverse", t -> XmlPermAttributeOrder.setOnElement ((Element) t.getNode (), aReverse)));
+    ret.add (IMutationVariant.of ("reverse",
+                                  t -> XmlPermAttributeOrder.setOnElement ((Element) t.getNode (), aReverse)));
 
     // A random order that is neither the original nor the reverse one, if there is one
     if (aIndices.size () > 2)
@@ -113,7 +114,8 @@ public final class AttributeOrderMutator extends AbstractMutator
         nTries++;
       } while (nTries < 100 && (_isIdentity (aRandom) || Arrays.equals (aRandom, aReverse)));
       final int [] aFinal = aRandom;
-      ret.add (IMutationVariant.of ("random", t -> XmlPermAttributeOrder.setOnElement ((Element) t.getNode (), aFinal)));
+      ret.add (IMutationVariant.of ("random",
+                                    t -> XmlPermAttributeOrder.setOnElement ((Element) t.getNode (), aFinal)));
     }
     return ret;
   }

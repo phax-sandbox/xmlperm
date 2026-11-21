@@ -76,7 +76,9 @@ public final class NamespaceMutator extends AbstractMutator
     return PREFIX_BASE + nIndex;
   }
 
-  private static void _rename (@NonNull final Element aElement, @Nullable final String sNamespaceUri, @Nullable final String sPrefix)
+  private static void _rename (@NonNull final Element aElement,
+                               @Nullable final String sNamespaceUri,
+                               @Nullable final String sPrefix)
   {
     final String sLocalName = aElement.getLocalName ();
     aElement.getOwnerDocument ()
@@ -122,9 +124,12 @@ public final class NamespaceMutator extends AbstractMutator
     }
 
     // The counterpart: another expanded name
-    final String sOtherNamespaceUri = sNamespaceUri == null || sNamespaceUri.isEmpty () ? OTHER_NAMESPACE : sNamespaceUri + "/";
+    final String sOtherNamespaceUri = sNamespaceUri == null || sNamespaceUri.isEmpty () ? OTHER_NAMESPACE
+                                                                                        : sNamespaceUri + "/";
     ret.add (IMutationVariant.of ("other namespace '" + sOtherNamespaceUri + "'",
-                                  t -> _rename ((Element) t.getNode (), sOtherNamespaceUri, ((Element) t.getNode ()).getPrefix ())));
+                                  t -> _rename ((Element) t.getNode (),
+                                                sOtherNamespaceUri,
+                                                t.getNode ().getPrefix ())));
     return ret;
   }
 }
