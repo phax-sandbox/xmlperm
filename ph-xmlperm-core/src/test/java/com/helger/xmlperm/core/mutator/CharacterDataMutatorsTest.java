@@ -230,6 +230,18 @@ public final class CharacterDataMutatorsTest
   }
 
   @Test
+  public void testUnicodeNormalization ()
+  {
+    // Composed e-acute and the ligature fi (already NFC): NFD decomposes the accent, NFKD and NFKC also the ligature
+    assertResults ("<r><?xmute mutator=\"unicode-normalization\"?><a>\u00E9\uFB01</a></r>",
+                   "<r><a>e\u0301\uFB01</a></r>",
+                   "<r><a>e\u0301fi</a></r>",
+                   "<r><a>\u00E9fi</a></r>");
+    // ASCII only: no variant, a warning
+    assertEquals (0, XmlPermTestHelper.generate ("<r><?xmute mutator=\"unicode-normalization\"?><a>abc</a></r>").size ());
+  }
+
+  @Test
   public void testCase ()
   {
     assertResults ("<r><?xmute mutator=\"case\"?><a>Hello</a></r>", "<r><a>HELLO</a></r>", "<r><a>hello</a></r>");

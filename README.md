@@ -141,6 +141,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `fixed-default` | element, attribute (may be absent) | `fixed`, `default` (default: from the schema) | For a fixed value: the fixed value, another value (known to be invalid) and the value left out; for a default value: the default value and the value left out, so that the default applies |
 | `datetime` | character content | `mode` (`boundary`, `lexical`, `timezone`, `invalid`, `relative`; default all applicable), `type` (`date`, `dateTime`, `time`, `gYear`, `gYearMonth`; default: schema type, else guessed), `min-inclusive`, `max-inclusive`, `min-exclusive`, `max-exclusive`, `explicit-timezone` (`required`, `prohibited`, `optional`; default: from the schema) | See below |
 | `id-ref` | attribute, element | `kind` (`id`, `idref`; default: from the schema type, else both) | For an ID a duplicate (the value of another attribute or element of the same name), for an IDREF a dangling reference, for both values that are no NCName - known to be invalid when the kind is stated |
+| `unicode-normalization` | character content | - | The content in the Unicode normalisation forms NFD, NFC, NFKD and NFKC, where they differ from it (e.g. `é` composed and decomposed) |
 | `case` | character content | `mode` (`upper`, `lower`; default both) | One per mode |
 | `chars` | character content | `set` (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`, `zwsp`, `bom`, `rtl`, `combining`, `latin1`, `cjk`, `emoji`; default all), `position` (`prefix`, `suffix` default, `replace`) | One per set and position |
 | `to-cdata` | element, text | - | The text becomes a CDATA section |
@@ -483,7 +484,8 @@ v1.0.0 - work in progress
 * The `id-ref` mutator for duplicate IDs and dangling references
 * The `xml-declaration` mutator for variants of the XML declaration
 * The `attribute-order` mutator writes attributes in other orders
-* 36 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
+* The `unicode-normalization` mutator for Unicode normalisation forms
+* 37 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)

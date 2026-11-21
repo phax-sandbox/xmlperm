@@ -28,6 +28,7 @@ com.helger.xmlperm.core.mutator.SplitCdataMutator
 com.helger.xmlperm.core.mutator.SplitTextMutator
 com.helger.xmlperm.core.mutator.ToCdataMutator
 com.helger.xmlperm.core.mutator.ToTextMutator
+com.helger.xmlperm.core.mutator.UnicodeNormalizationMutator
 com.helger.xmlperm.core.mutator.UnwrapMutator
 com.helger.xmlperm.core.mutator.ValuesMutator
 com.helger.xmlperm.core.mutator.WhitespaceMutator
