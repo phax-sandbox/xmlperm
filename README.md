@@ -8,6 +8,16 @@ processing instructions, in a notation compatible with [xml-mutate](https://gith
 
 Mutations can be applied to elements, attributes, text nodes, CDATA sections and comments.
 
+The full documentation, with a description and examples of every mutator, is in the
+**[Wiki](https://github.com/phax/xmlperm/wiki)**:
+
+* [Getting Started](https://github.com/phax/xmlperm/wiki/Getting-Started)
+* [Declaration Notation](https://github.com/phax/xmlperm/wiki/Declaration-Notation)
+* [Mutators](https://github.com/phax/xmlperm/wiki/Mutators)
+* [Expectations and Validation](https://github.com/phax/xmlperm/wiki/Expectations-and-Validation)
+* [Schema Coverage](https://github.com/phax/xmlperm/wiki/Schema-Coverage)
+* [Command Line Client](https://github.com/phax/xmlperm/wiki/Command-Line-Client)
+
 ## Example
 
 ```xml
@@ -542,43 +552,7 @@ mvn clean install
 
 ## News and Noteworthy
 
-v1.0.0 - work in progress
-* Initial version
-* Mutation declarations as `xmute` (xml-mutate compatible) and `xmlperm` processing instructions
-* Target selection via next sibling, `node`, `xpath` (with `$pi`; XPath 1.0, or XPath 3.1 with the default namespace via `xpath-version` in the document declaration) and `attribute`
-* Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
-* XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
-* The `pattern` mutator (`ph-xmlperm-xsd`) creates values matching and violating XSD pattern facets, from a parameter or the schema type
-* The `xsi-type` mutator takes the derived, base and abstract types from the schema type hierarchy if no `types` are given
-* The `length` mutator takes the length facets of a string schema type if no lengths are given
-* Schema coverage: the declarations covering the checks of an XML Schema are created for an instance (`ph-xmlperm-coverage`, CLI command `coverage`)
-* Schematron validation against the `schematron-valid`/`schematron-invalid` rule expectations (`ph-xmlperm-schematron`, only the ph-schematron API; the CLI uses SchXslt2 or the ISO skeleton with phoxtrot)
-* The `boolean` mutator for `xs:boolean` values
-* The `enumeration` (`codelist`) mutator for code lists, from a parameter, a genericode file (`ph-xmlperm-genericode`) or the schema enumeration
-* Files referenced by declarations are confined to the folder of the input and configured resource folders
-* The `occurrence` mutator for cardinalities (minOccurs/maxOccurs)
-* The `nil` mutator for `xsi:nil`
-* The `fixed-default` mutator for fixed and default value constraints
-* The `datetime` mutator for date and time values
-* The `namespace` mutator for prefix and declaration variants that keep the infoset
-* The `split-text` mutator for text interrupted by comments, processing instructions or CDATA sections
-* The `encoding` mutator writes documents in other character encodings
-* The `doctype` mutator adds document type declarations with harmless DTD and entity payloads
-* The `xsi-type` mutator for type substitution
-* The `id-ref` mutator for duplicate IDs and dangling references
-* The `xml-declaration` mutator for variants of the XML declaration
-* The `attribute-order` mutator writes attributes in other orders
-* The `unicode-normalization` mutator for Unicode normalisation forms
-* The `xml-attributes` mutator for the attributes of the XML namespace
-* The `nesting` mutator for deeply nested documents
-* The `char-ref` mutator writes values as character references
-* 40 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
-* Single mode (one mutation per document) and combine mode (cartesian product with limit)
-* Reproducible random values via a seed
-* Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)
-* Optional schema types for the targets: with an XML Schema, `number` takes the type, bounds and digits from the type that governs the target
-* Command line client with the commands `generate`, `check` and `mutators`, and a report of each run as JSON and/or XML (`ph-xmlperm-report`, with XML Schema)
-* Own DOM serialiser, about twice as fast as the JDK identity transformer with the same output
+See the [News and noteworthy](https://github.com/phax/xmlperm/wiki/News-and-noteworthy) page of the wiki.
 
 ---
 

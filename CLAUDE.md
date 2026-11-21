@@ -163,5 +163,10 @@ declaration and final newline stripped). Expectations are derived from the rules
 
 ## Documentation
 
-The README is the user documentation (notation, mutator table, News and noteworthy). Keep the mutator table in
-sync with the code when adding or changing mutators or parameters.
+The user documentation is the wiki in `../xmlperm.wiki` (separate git repository, published as
+https://github.com/phax/xmlperm/wiki); "News and noteworthy" lives there (`News-and-noteworthy.md`), not in the README.
+The README keeps the compact reference (notation, mutator table) - keep it and the wiki in sync with the code when
+adding or changing mutators or parameters, and update `_Sidebar.md` and `Home.md` of the wiki when adding pages.
+The mutator pages (`Mutators*.md`) are generated: every example is run through the CLI and the created documents,
+derived expectations and phoxtrot verdicts are inserted, so the examples show real output - regenerate them rather
+than editing example tables by hand.
