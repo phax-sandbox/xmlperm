@@ -18,6 +18,7 @@ package com.helger.xmlperm.core;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.CharsetEncoder;
 import java.nio.charset.StandardCharsets;
 
 import org.jspecify.annotations.NonNull;
@@ -44,6 +45,8 @@ import com.helger.base.io.nonblocking.NonBlockingByteArrayOutputStream;
 @ThreadSafe
 public final class XMLPermSerializer
 {
+  private static final String UTF8_DECLARATION = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+
   private XMLPermSerializer ()
   {}
 
@@ -62,14 +65,7 @@ public final class XMLPermSerializer
     new XMLPermDOMWriter (aOS).write (aDoc);
   }
 
-  /**
-   * Serialise a document to a byte array.
-   *
-   * @param aDoc
-   *        The document to write. May not be <code>null</code>.
-   * @return The UTF-8 encoded document. Never <code>null</code>.
-   */
-  public static byte @NonNull [] getAsBytes (@NonNull final Document aDoc)
+  private static byte @NonNull [] _getAsUTF8Bytes (@NonNull final Document aDoc)
   {
     try (final NonBlockingByteArrayOutputStream aBAOS = new NonBlockingByteArrayOutputStream ())
     {
@@ -82,6 +78,64 @@ public final class XMLPermSerializer
     }
   }
 
+  private static byte @NonNull [] _encode (@NonNull final String sUTF8Text, @NonNull final XMLPermEncoding aEncoding)
+  {
+    // The declared encoding, then every character the charset cannot encode as character reference -
+    // the encoding mutator ensures they only occur in text and attribute values
+    String s = sUTF8Text;
+    if (s.startsWith (UTF8_DECLARATION))
+      s = UTF8_DECLARATION.replace ("UTF-8", aEncoding.declaredEncoding ()) + s.substring (UTF8_DECLARATION.length ());
+    final CharsetEncoder aEncoder = aEncoding.charset ().newEncoder ();
+    final StringBuilder aSB = new StringBuilder (s.length ());
+    s.codePoints ().forEach (c -> {
+      final String sChar = Character.toString (c);
+      if (aEncoder.canEncode (sChar))
+        aSB.append (sChar);
+      else
+        aSB.append ("&#").append (c).append (';');
+    });
+    final byte [] aBytes = aSB.toString ().getBytes (aEncoding.charset ());
+    if (!aEncoding.bom ())
+      return aBytes;
+    final byte [] aBOM = "\uFEFF".getBytes (aEncoding.charset ());
+    final byte [] ret = new byte [aBOM.length + aBytes.length];
+    System.arraycopy (aBOM, 0, ret, 0, aBOM.length);
+    System.arraycopy (aBytes, 0, ret, aBOM.length, aBytes.length);
+    return ret;
+  }
+
+  /**
+   * Serialise a document to a byte array. A document with an {@link XMLPermEncoding} attached is
+   * encoded accordingly, all others as UTF-8.
+   *
+   * @param aDoc
+   *        The document to write. May not be <code>null</code>.
+   * @return The encoded document. Never <code>null</code>.
+   */
+  public static byte @NonNull [] getAsBytes (@NonNull final Document aDoc)
+  {
+    final byte [] aUTF8 = _getAsUTF8Bytes (aDoc);
+    final XMLPermEncoding aEncoding = XMLPermEncoding.getOfDocument (aDoc);
+    return aEncoding == null ? aUTF8 : _encode (new String (aUTF8, StandardCharsets.UTF_8), aEncoding);
+  }
+
+  /**
+   * Decode bytes created by {@link #getAsBytes(Document)}, without a byte order mark.
+   *
+   * @param aBytes
+   *        The bytes. May not be <code>null</code>.
+   * @param aDoc
+   *        The document they were created from. May not be <code>null</code>.
+   * @return The text. Never <code>null</code>.
+   */
+  @NonNull
+  public static String getAsString (final byte @NonNull [] aBytes, @NonNull final Document aDoc)
+  {
+    final XMLPermEncoding aEncoding = XMLPermEncoding.getOfDocument (aDoc);
+    final String ret = new String (aBytes, aEncoding == null ? StandardCharsets.UTF_8 : aEncoding.charset ());
+    return ret.startsWith ("\uFEFF") ? ret.substring (1) : ret;
+  }
+
   /**
    * Serialise a document to a string.
    *
@@ -92,6 +146,7 @@ public final class XMLPermSerializer
   @NonNull
   public static String getAsString (@NonNull final Document aDoc)
   {
-    return new String (getAsBytes (aDoc), StandardCharsets.UTF_8);
+    // The content as UTF-8, regardless of an attached encoding
+    return new String (_getAsUTF8Bytes (aDoc), StandardCharsets.UTF_8);
   }
 }

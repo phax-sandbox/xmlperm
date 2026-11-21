@@ -125,6 +125,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | Mutator (aliases) | Targets | Parameters | Variants |
 |-------------------|---------|------------|----------|
 | `identity` (`noop`) | all | - | The unchanged document |
+| `encoding` | root element | `encodings` (`utf-16`, `utf-16le`, `utf-8-bom`, `iso-8859-1`, `us-ascii`, `wrong-declaration`; default all) | The whole document in another encoding: UTF-16 with byte order mark, UTF-16LE without, UTF-8 with byte order mark, ISO-8859-1 and US-ASCII (other characters as character references), UTF-8 bytes declared as ISO-8859-1 (only with non-ASCII characters). An encoding that cannot represent a character of a name, comment, processing instruction or CDATA section is skipped |
 | `remove` | all | - | The target is removed (with the whitespace before it). Not for the root element |
 | `empty` | all | `remove-attributes` | All children of an element are removed (optionally its attributes too); other targets get empty content |
 | `values` (`code`, `text`) | character content | `values` (required), `separator` (default `,`), `trim` (default `true`) | One per value |
@@ -471,7 +472,8 @@ v1.0.0 - work in progress
 * The `datetime` mutator for date and time values
 * The `namespace` mutator for prefix and declaration variants that keep the infoset
 * The `split-text` mutator for text interrupted by comments, processing instructions or CDATA sections
-* 30 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
+* The `encoding` mutator writes documents in other character encodings
+* 31 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)

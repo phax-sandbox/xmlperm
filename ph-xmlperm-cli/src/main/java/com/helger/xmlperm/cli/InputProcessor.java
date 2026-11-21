@@ -18,7 +18,6 @@ package com.helger.xmlperm.cli;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -36,6 +35,7 @@ import com.helger.xmlperm.core.MutationDeclaration;
 import com.helger.xmlperm.core.MutationResult;
 import com.helger.xmlperm.core.XMLPermAnalysis;
 import com.helger.xmlperm.core.XMLPermEngine;
+import com.helger.xmlperm.core.XMLPermSerializer;
 import com.helger.xmlperm.report.XMLPermReport;
 import com.helger.xmlperm.xsd.EXsdVerdict;
 import com.helger.xmlperm.xsd.XMLPermXsdValidator;
@@ -165,7 +165,8 @@ final class InputProcessor
     if (m_aValidator == null)
       return null;
 
-    final XsdCheckResult aCheck = m_aValidator.check (new String (aBytes, StandardCharsets.UTF_8),
+    // Decoded with the encoding of the document, which may not be UTF-8
+    final XsdCheckResult aCheck = m_aValidator.check (XMLPermSerializer.getAsString (aBytes, aResult.getDocument ()),
                                                       aResult.getSchemaExpectation ());
     if (!aCheck.isExpectationMet ())
     {
