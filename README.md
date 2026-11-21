@@ -135,6 +135,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `pattern` (in `ph-xmlperm-xsd`) | character content | `pattern` (repeatable, alternatives; default: the pattern facets of the schema type), `mode` (`match`, `violate`; default both) | Values matching and violating XSD patterns (see below) |
 | `boolean` | character content | `mode` (`lexical`, `negated`, `invalid`; default all) | The other spelling of the value (`true`/`1`), the negated value in the same spelling, and invalid values (`TRUE`, `yes`, `on`, `t`, `01`, `2`, empty, ...), which are known to be invalid unless the schema type is not boolean |
 | `enumeration` (`codelist`) | character content | `codes` (default: the enumeration of the schema type), `separator` (default `,`), `mode` (`valid`, `invalid`; default both), `max` (default 10) | Other codes of the code list (up to `max`: the first, the last and random ones), and values derived from a code that are not in the list (other case, one character changed, truncated, extended, empty, a placeholder) - known to be invalid for string based types |
+| `fixed-default` | element, attribute (may be absent) | `fixed`, `default` (default: from the schema) | For a fixed value: the fixed value, another value (known to be invalid) and the value left out; for a default value: the default value and the value left out, so that the default applies |
 | `case` | character content | `mode` (`upper`, `lower`; default both) | One per mode |
 | `chars` | character content | `set` (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`, `zwsp`, `bom`, `rtl`, `combining`, `latin1`, `cjk`, `emoji`; default all), `position` (`prefix`, `suffix` default, `replace`) | One per set and position |
 | `to-cdata` | element, text | - | The text becomes a CDATA section |
@@ -452,7 +453,8 @@ v1.0.0 - work in progress
 * The `enumeration` (`codelist`) mutator for code lists, from a parameter or the schema enumeration
 * The `occurrence` mutator for cardinalities (minOccurs/maxOccurs)
 * The `nil` mutator for `xsi:nil`
-* 26 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
+* The `fixed-default` mutator for fixed and default value constraints
+* 27 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)

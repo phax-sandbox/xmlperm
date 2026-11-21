@@ -220,6 +220,40 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testFixedDefaultFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence>" +
+                           "<xs:element name='e' type='xs:string' fixed='E'/>" +
+                           "</xs:sequence>" +
+                           "<xs:attribute name='v' type='xs:string' fixed='1.0'/>" +
+                           "<xs:attribute name='d' type='xs:token' default='dd'/>" +
+                           "</xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final XMLPermAnalysis aAnalysis = aEngine.analyze (("<?xmute mutator=\"fixed-default\" xpath=\"/r/@v\"?>" +
+                                                        "<?xmute mutator=\"fixed-default\" xpath=\"/r\" attribute=\"d\"?>" +
+                                                        "<r v=\"1.0\"><?xmute mutator=\"fixed-default\"?><e>E</e></r>").getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aDerived = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (x.getAllAppliedMutations ().toString () + ": " + aCheck, aCheck.isExpectationMet ());
+      if (x.isSchemaExpectationDerived ())
+        aDerived.add (x.getAllAppliedMutations ().getFirstOrNull ().declaration ().getIndex () +
+                      " " +
+                      x.getAllAppliedMutations ().getFirstOrNull ().variantName ());
+    });
+    assertEquals (new CommonsArrayList <> ("1 other than fixed value", "3 other than fixed value"), aDerived);
+    // v: other, left out; d (absent): default value; e: other, empty
+    assertEquals (2 + 1 + 2, aAnalysis.getTotalVariantCount ());
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),

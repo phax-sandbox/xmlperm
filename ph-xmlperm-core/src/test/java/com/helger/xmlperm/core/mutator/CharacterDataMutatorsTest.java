@@ -193,6 +193,23 @@ public final class CharacterDataMutatorsTest
   }
 
   @Test
+  public void testFixedDefault ()
+  {
+    // Fixed attribute value: present with another value
+    assertResults ("<r><?xmute mutator=\"fixed-default\" attribute=\"v\" fixed=\"1.0\"?><a v=\"2\"/></r>",
+                   "<r><a v=\"1.0\"/></r>",
+                   "<r><a v=\"X1.0\"/></r>",
+                   "<r><a/></r>");
+    // Absent attribute: set, but nothing to leave out
+    assertResults ("<r><?xmute mutator=\"fixed-default\" attribute=\"v\" default=\"d\"?><a/></r>", "<r><a v=\"d\"/></r>");
+    // Element content with a default value equal to the current one
+    assertResults ("<r><?xmute mutator=\"fixed-default\" default=\"d\"?><a>d</a></r>", "<r><a/></r>");
+
+    assertSingleError ("<r><?xmute mutator=\"fixed-default\"?><a/></r>", "or a schema with a fixed or default value");
+    assertSingleError ("<r><?xmute mutator=\"fixed-default\" fixed=\"x\"?><a><b/></a></r>", "has child elements");
+  }
+
+  @Test
   public void testCase ()
   {
     assertResults ("<r><?xmute mutator=\"case\"?><a>Hello</a></r>", "<r><a>HELLO</a></r>", "<r><a>hello</a></r>");
