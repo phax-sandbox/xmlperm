@@ -20,8 +20,9 @@ The project is "XMLPerm" (XML permutations). GitHub repository `phax/xmlperm`, M
 
 ## Architecture
 
-**Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd` <- `ph-xmlperm-cli`. Schematron
-expectations (`schematron-valid`/`-invalid`) are parsed and written to the manifest, but not evaluated yet.
+**Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd` and `ph-xmlperm-report` (each on core only) <- `ph-xmlperm-cli`. Schematron
+expectations (`schematron-valid`/`-invalid`, rule IDs separated by whitespace) are parsed and written to the report, but
+not evaluated yet.
 
 ### ph-xmlperm-bom
 BOM of all library modules. Add new library modules here; a CLI module is deliberately not part of it.
@@ -72,7 +73,7 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
 declared one, else "invalid" if `IMutationVariant.isKnownInvalid` - mutators only ever derive "invalid", never
 "valid", and only for constraints the declaration states or the schema type defines (`number`: `invalid` mode only with
 a stated `type` or schema type, not the default `decimal`); `MutationResult.getSchemaExpectation` combines the mutations:
-any invalid -> invalid, all valid -> valid, else unspecified; `isSchemaExpectationDerived` for the manifest). Validation works on the serialised text, so it judges
+any invalid -> invalid, all valid -> valid, else unspecified; `isSchemaExpectationDerived` for the report). Validation works on the serialised text, so it judges
 exactly the written bytes; error lines refer to the generated document.
 `XMLPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
 declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
@@ -82,13 +83,22 @@ node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to
 `IMutationContext.getSchemaTypeInfo`; without a source it is `null` and mutators use their parameters only - every
 mutator must keep working without a schema. The CLI sets the source whenever `--xsd` is given.
 
+### ph-xmlperm-report
+`XMLPermReport` is the model of a run (nested records `Settings`, `Declaration`, `Document`, `XsdCheck`, ...; the
+mutable `Input` is filled while documents are created; `Summary` is computed), with own validation records so it does
+not depend on `ph-xmlperm-xsd` (the CLI converts `XsdCheckResult`). `XMLPermReportJsonWriter` (ph-json) and
+`XMLPermReportXmlWriter` (MicroDOM, namespace `urn:fdc:helger.com:2026:xmlperm:report:1`, schema
+`schemas/xmlperm-report-1.xsd`) write the same structure; the test validates the XML against the XSD with phoxtrot.
+Field names are documented in the README - keep model, both writers, the XSD and the README in sync. No timestamps, so
+reports are reproducible.
+
 ### ph-xmlperm-cli
 picocli client (`com.helger.xmlperm.cli.XMLPermCli`, shaded JAR), structure copied from `../ph-scuba` (`CliLogOptions`,
 `CliLogHandler`, headline via method, `isVerboseRequested` before any logger exists, exception handler -> exit 3).
 Commands `generate` and `check` share `AbstractInputCommand` (mixins `CliEngineOptions`, `CliXsdOptions`) and
 `InputProcessor` (analyse, generate only if writing or validating, serialise once for writing and validating,
-collect manifest JSON); `mutators` lists the registry. The manifest (`xmlperm-manifest.json`, ph-json) is built by
-`ManifestHelper`; its field names are documented in the README - keep both in sync. Exit codes in `XMLPermCli` (0 ok,
+fill the `XMLPermReport.Input`); `mutators` lists the registry. `generate` writes the report (`--report-format
+json|xml|both`, `--no-report`). Exit codes in `XMLPermCli` (0 ok,
 1 failure, 2 usage, 3 technical). Tests run in-process via `CliRunner`.
 
 ### Tests

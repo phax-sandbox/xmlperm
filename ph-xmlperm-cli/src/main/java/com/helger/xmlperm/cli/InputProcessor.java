@@ -28,16 +28,15 @@ import org.jspecify.annotations.Nullable;
 import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.log.ILogHandler;
-import com.helger.json.IJsonArray;
-import com.helger.json.IJsonObject;
-import com.helger.json.JsonArray;
-import com.helger.json.JsonObject;
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.ICommonsList;
 import com.helger.phoxtrot.xsd.XsdError;
 import com.helger.xmlperm.core.EExpectedValidity;
 import com.helger.xmlperm.core.MutationDeclaration;
 import com.helger.xmlperm.core.MutationResult;
 import com.helger.xmlperm.core.XMLPermAnalysis;
 import com.helger.xmlperm.core.XMLPermEngine;
+import com.helger.xmlperm.report.XMLPermReport;
 import com.helger.xmlperm.xsd.EXsdVerdict;
 import com.helger.xmlperm.xsd.XMLPermXsdValidator;
 import com.helger.xmlperm.xsd.XsdCheckResult;
@@ -121,12 +120,27 @@ final class InputProcessor
     }
   }
 
+    private static XMLPermReport.@NonNull XsdCheck _getReportCheck (@NonNull final XsdCheckResult aCheck)
+  {
+    final ICommonsList <XMLPermReport.XsdError> aErrors = new CommonsArrayList <> ();
+    for (final XsdError aError : aCheck.errors ())
+      aErrors.add (new XMLPermReport.XsdError (aError.line () > 0 ? Integer.valueOf (aError.line ()) : null,
+                                               aError.column () > 0 ? Integer.valueOf (aError.column ()) : null,
+                                               aError.code ().isEmpty () ? null : aError.code (),
+                                               aError.message (),
+                                               aError.path ().isEmpty () ? null : aError.path ()));
+    return new XMLPermReport.XsdCheck (aCheck.expected (),
+                                       aCheck.verdict ().getID (),
+                                       aCheck.isExpectationMet (),
+                                       aErrors);
+  }
+
   private void _checkBaseDocument (@NonNull final File aFile,
                                    @NonNull final XMLPermAnalysis aAnalysis,
-                                   @NonNull final IJsonObject aInputJson)
+                                   final XMLPermReport.@NonNull Input aInput)
   {
     final XsdCheckResult aCheck = m_aValidator.checkBaseDocument (aAnalysis);
-    aInputJson.add ("baseDocument", new JsonObject ().add ("xsd", ManifestHelper.getXsdCheckJson (aCheck)));
+    aInput.setBaseDocument (_getReportCheck (aCheck));
     if (aCheck.verdict () == EXsdVerdict.INVALID)
     {
       // Not a failure: the mutations may still be meaningful, but expectations of "valid" will fail
@@ -186,27 +200,15 @@ final class InputProcessor
    *        The input file. Must exist. May not be <code>null</code>.
    * @param sBaseName
    *        The base name of the created documents. May not be <code>null</code>.
-   * @return The manifest entry of this input. Never <code>null</code>.
+   * @return The report part of this input. Never <code>null</code>.
    * @throws IOException
    *         if reading the input or writing a document fails
    */
-  @NonNull
-  IJsonObject process (@NonNull final File aFile, @NonNull final String sBaseName) throws IOException
+    XMLPermReport.@NonNull Input process (@NonNull final File aFile, @NonNull final String sBaseName) throws IOException
   {
-    final IJsonObject ret = new JsonObject ().add ("file", aFile.getPath ()).add ("baseName", sBaseName);
-
     final XMLPermAnalysis aAnalysis = m_aEngine.analyze (aFile.toPath ());
-    ret.add ("seed", aAnalysis.getSeed ());
-    if (aAnalysis.getNotation () != null)
-      ret.add ("notation", aAnalysis.getNotation ());
+    final XMLPermReport.Input ret = new XMLPermReport.Input (aFile.getPath (), sBaseName, aAnalysis);
     CliHelper.logErrors (m_aLog, aAnalysis.getErrorList ());
-    if (!aAnalysis.getErrorList ().isEmpty ())
-      ret.add ("messages", ManifestHelper.getErrorsJson (aAnalysis.getErrorList ()));
-
-    final IJsonArray aDeclsJson = new JsonArray ();
-    for (final MutationDeclaration aDecl : aAnalysis.getAllDeclarations ())
-      aDeclsJson.add (ManifestHelper.getDeclarationJson (aDecl));
-    ret.add ("declarations", aDeclsJson);
 
     if (aAnalysis.hasErrors ())
     {
@@ -232,7 +234,6 @@ final class InputProcessor
       _checkBaseDocument (aFile, aAnalysis, ret);
 
     // Creating documents is only needed to write or to validate them
-    final IJsonArray aDocsJson = new JsonArray ();
     if (m_aOutputDir != null || m_aValidator != null)
     {
       final long nUnmetBefore = m_nUnmetExpectations;
@@ -243,7 +244,7 @@ final class InputProcessor
         if (m_aOutputDir != null)
           Files.write (m_aOutputDir.resolve (sFilename), aBytes);
         final XsdCheckResult aCheck = _checkDocument (aResult, aBytes, sFilename);
-        aDocsJson.add (ManifestHelper.getDocumentJson (aResult, sFilename, aCheck));
+        ret.addDocument (XMLPermReport.Document.of (aResult, sFilename, aCheck == null ? null : _getReportCheck (aCheck)));
       });
       m_nDocuments += nCreated;
 
@@ -263,7 +264,6 @@ final class InputProcessor
                         "' do not meet their XML Schema expectation");
       }
     }
-    ret.add ("documents", aDocsJson);
     return ret;
   }
 

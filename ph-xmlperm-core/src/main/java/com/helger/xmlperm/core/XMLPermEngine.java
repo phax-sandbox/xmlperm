@@ -412,7 +412,13 @@ public final class XMLPermEngine
     final Document aDoc = XMLPermDOMReader.read (InputSourceFactory.create (aXML), aErrorList);
     final ICommonsList <MutationDeclaration> aDecls = new CommonsArrayList <> ();
     if (aDoc == null)
-      return new XMLPermAnalysis (sResourceID, null, aDecls, aErrorList, m_aSettings.getSeed (), null);
+      return new XMLPermAnalysis (sResourceID,
+                                  null,
+                                  aDecls,
+                                  aErrorList,
+                                  m_aSettings.getSeed (),
+                                  m_aSettings.isSeedExplicit () ? ESeedSource.PARAMETER : ESeedSource.DEFAULT,
+                                  null);
 
     final ICommonsList <ProcessingInstruction> aAllPIs = new CommonsArrayList <> ();
     _collectDeclarationPIsRecursive (aDoc, aAllPIs);
@@ -454,8 +460,10 @@ public final class XMLPermEngine
     }
     final String sNotation = aDocDecl == null ? null : aDocDecl.notation ();
     // An explicitly set seed overrides the one of the document
-    final long nSeed = m_aSettings.isSeedExplicit () || aDocDecl == null || aDocDecl.seed () == null ? m_aSettings.getSeed ()
-                                                                                                     : aDocDecl.seed ().longValue ();
+    final ESeedSource eSeedSource = m_aSettings.isSeedExplicit () ? ESeedSource.PARAMETER
+                                                                  : aDocDecl != null && aDocDecl.seed () != null ? ESeedSource.DOCUMENT
+                                                                                                                 : ESeedSource.DEFAULT;
+    final long nSeed = eSeedSource == ESeedSource.DOCUMENT ? aDocDecl.seed ().longValue () : m_aSettings.getSeed ();
     if (sNotation != null)
     {
       // Declarations of the other target stay in the document
@@ -559,7 +567,7 @@ public final class XMLPermEngine
         for (final MutationDeclaration.Target aTarget : aDecl.targets ())
           aTarget.setLocator (TargetLocator.create (aTarget.getTarget ()));
     }
-    return new XMLPermAnalysis (sResourceID, aDoc, aDecls, aErrorList, nSeed, sNotation);
+    return new XMLPermAnalysis (sResourceID, aDoc, aDecls, aErrorList, nSeed, eSeedSource, sNotation);
   }
 
   /**

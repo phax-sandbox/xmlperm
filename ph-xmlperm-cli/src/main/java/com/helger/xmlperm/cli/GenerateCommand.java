@@ -27,9 +27,10 @@ import org.jspecify.annotations.NonNull;
 import com.helger.base.log.ILogHandler;
 import com.helger.collection.commons.CommonsHashMap;
 import com.helger.collection.commons.ICommonsMap;
-import com.helger.json.IJsonObject;
-import com.helger.json.serialize.JsonWriter;
-import com.helger.json.serialize.JsonWriterSettings;
+import com.helger.xmlperm.report.CXMLPermReport;
+import com.helger.xmlperm.report.XMLPermReport;
+import com.helger.xmlperm.report.XMLPermReportJsonWriter;
+import com.helger.xmlperm.report.XMLPermReportXmlWriter;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -43,12 +44,18 @@ import picocli.CommandLine.ParameterException;
  */
 @Command (name = "generate",
           mixinStandardHelpOptions = true,
-          description = { "Create the mutated documents of the inputs and write them to a directory, together with the manifest '" +
-                          ManifestHelper.MANIFEST_FILENAME +
+          description = { "Create the mutated documents of the inputs and write them to a directory, together with the report '" +
+                          CXMLPermReport.DEFAULT_FILENAME_JSON +
+                          "' and/or '" +
+                          CXMLPermReport.DEFAULT_FILENAME_XML +
                           "'.",
                           "The documents are named <input>-<declaration>-<variant>.xml, in combine mode <input>-c<index>.xml." })
 public final class GenerateCommand extends AbstractInputCommand
 {
+  private static final String FORMAT_JSON = "json";
+  private static final String FORMAT_XML = "xml";
+  private static final String FORMAT_BOTH = "both";
+
   /** The output directory. */
   @Option (names = { "-o", "--output-dir" },
            required = true,
@@ -56,9 +63,21 @@ public final class GenerateCommand extends AbstractInputCommand
            description = "The directory to write the documents to. It is created if needed; existing files are overwritten.")
   File m_aOutputDir;
 
-  /** <code>true</code> to not write the manifest. */
-  @Option (names = "--no-manifest", description = "Do not write the manifest.")
-  boolean m_bNoManifest;
+  /** <code>true</code> to not write the report. */
+  @Option (names = "--no-report", description = "Do not write the report.")
+  boolean m_bNoReport;
+
+  /** The report format. */
+  @Option (names = "--report-format",
+           paramLabel = "FORMAT",
+           description = "The format of the report: " +
+                         FORMAT_JSON +
+                         " (default), " +
+                         FORMAT_XML +
+                         " or " +
+                         FORMAT_BOTH +
+                         ".")
+  String m_sReportFormat = FORMAT_JSON;
 
   /** Constructor. Called by picocli. */
   public GenerateCommand ()
@@ -67,6 +86,10 @@ public final class GenerateCommand extends AbstractInputCommand
   @Override
   protected void checkArguments ()
   {
+    if (!FORMAT_JSON.equals (m_sReportFormat) && !FORMAT_XML.equals (m_sReportFormat) && !FORMAT_BOTH.equals (m_sReportFormat))
+      throw new ParameterException (m_aSpec.commandLine (),
+                                    "The report format '" + m_sReportFormat + "' is not supported - use json, xml or both");
+
     // All documents go into one directory, so the inputs must have different base names
     final ICommonsMap <String, File> aBaseNames = new CommonsHashMap <> ();
     for (final File aFile : m_aFiles)
@@ -96,15 +119,21 @@ public final class GenerateCommand extends AbstractInputCommand
   }
 
   @Override
-  protected void onFinished (@NonNull final ILogHandler aLog, @NonNull final IJsonObject aManifest) throws IOException
+  protected void onFinished (@NonNull final ILogHandler aLog, @NonNull final XMLPermReport aReport) throws IOException
   {
-    if (!m_bNoManifest)
+    if (m_bNoReport)
+      return;
+    if (!FORMAT_XML.equals (m_sReportFormat))
     {
-      final Path aManifestFile = m_aOutputDir.toPath ().resolve (ManifestHelper.MANIFEST_FILENAME);
-      final String sJson = new JsonWriter (new JsonWriterSettings ().setIndentEnabled (true)
-                                                                    .setWriteNewlineAtEnd (true)).writeAsString (aManifest);
-      Files.writeString (aManifestFile, sJson, StandardCharsets.UTF_8);
-      aLog.info ("Wrote the manifest '" + aManifestFile + "'");
+      final Path aFile = m_aOutputDir.toPath ().resolve (CXMLPermReport.DEFAULT_FILENAME_JSON);
+      Files.writeString (aFile, XMLPermReportJsonWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
+      aLog.info ("Wrote the report '" + aFile + "'");
+    }
+    if (!FORMAT_JSON.equals (m_sReportFormat))
+    {
+      final Path aFile = m_aOutputDir.toPath ().resolve (CXMLPermReport.DEFAULT_FILENAME_XML);
+      Files.writeString (aFile, XMLPermReportXmlWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
+      aLog.info ("Wrote the report '" + aFile + "'");
     }
   }
 }

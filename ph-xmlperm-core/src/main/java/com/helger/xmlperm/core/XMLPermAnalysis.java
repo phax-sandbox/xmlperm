@@ -45,6 +45,7 @@ public final class XMLPermAnalysis
   private final ICommonsList <MutationDeclaration> m_aDeclarations;
   private final ErrorList m_aErrorList;
   private final long m_nSeed;
+  private final ESeedSource m_eSeedSource;
   private final String m_sNotation;
 
   XMLPermAnalysis (@Nullable final String sResourceID,
@@ -52,6 +53,7 @@ public final class XMLPermAnalysis
                    @NonNull final ICommonsList <MutationDeclaration> aDeclarations,
                    @NonNull final ErrorList aErrorList,
                    final long nSeed,
+                   @NonNull final ESeedSource eSeedSource,
                    @Nullable final String sNotation)
   {
     m_sResourceID = sResourceID;
@@ -59,6 +61,7 @@ public final class XMLPermAnalysis
     m_aDeclarations = aDeclarations;
     m_aErrorList = aErrorList;
     m_nSeed = nSeed;
+    m_eSeedSource = eSeedSource;
     m_sNotation = sNotation;
   }
 
@@ -69,6 +72,15 @@ public final class XMLPermAnalysis
   public long getSeed ()
   {
     return m_nSeed;
+  }
+
+  /**
+   * @return Where {@link #getSeed()} comes from. Never <code>null</code>.
+   */
+  @NonNull
+  public ESeedSource getSeedSource ()
+  {
+    return m_eSeedSource;
   }
 
   /**
@@ -180,6 +192,7 @@ public final class XMLPermAnalysis
                                        .append ("Declarations", m_aDeclarations)
                                        .append ("ErrorList", m_aErrorList)
                                        .append ("Seed", m_nSeed)
+                                       .append ("SeedSource", m_eSeedSource)
                                        .appendIfNotNull ("Notation", m_sNotation)
                                        .getToString ();
   }

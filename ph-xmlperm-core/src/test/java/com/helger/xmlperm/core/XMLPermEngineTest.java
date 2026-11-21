@@ -273,6 +273,10 @@ public final class XMLPermEngineTest
     // The document seed is used instead of the default seed
     final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze (sWithSeed, new XMLPermSettings ());
     assertEquals (4711, aAnalysis.getSeed ());
+    assertEquals (ESeedSource.DOCUMENT, aAnalysis.getSeedSource ());
+    assertEquals (ESeedSource.PARAMETER,
+                  XMLPermTestHelper.analyze (sWithSeed, new XMLPermSettings ().setSeed (0)).getSeedSource ());
+    assertEquals (ESeedSource.DEFAULT, XMLPermTestHelper.analyze (sBody, new XMLPermSettings ()).getSeedSource ());
     assertNull (aAnalysis.getNotation ());
     assertEquals (XMLPermTestHelper.generate (sBody, new XMLPermSettings ().setSeed (4711)),
                   XMLPermTestHelper.generate (sWithSeed));

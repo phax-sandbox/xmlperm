@@ -29,6 +29,7 @@ Each generated document contains exactly one mutation and none of the declaratio
 * **`ph-xmlperm-api`** - the mutation model and the mutator SPI (`IMutatorSPI`, `IMutationTarget`, `IMutationVariant`, `IMutationContext`, `MutationParameters`).
 * **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XMLPermEngine`).
 * **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XMLPermXsdValidator`), and the schema types of the targets for mutators such as `number` (`XMLPermXsdTypeSource`).
+* **`ph-xmlperm-report`** - the report of a run (settings, seeds, declarations, documents, expectations, validation results) and its JSON and XML writers (`XMLPermReport`, XML Schema `schemas/xmlperm-report-1.xsd`).
 * **`ph-xmlperm-cli`** - the command line client (an executable JAR, not part of the BOM).
 
 ## Declaration notation
@@ -81,7 +82,7 @@ Common keys, valid for every mutator:
 | `node` | Kind of the next sibling to select: `element` (default), `text`, `cdata` or `comment` |
 | `attribute` | Attribute name(s) on the selected element(s). May be repeated |
 | `schema-valid`, `schema-invalid` | Expected XML Schema validation result (see "XML Schema validation") |
-| `schematron-valid`, `schematron-invalid` | Expected Schematron rule IDs (parsed, not yet evaluated) |
+| `schematron-valid`, `schematron-invalid` | Expected Schematron rule IDs, separated by whitespace, e.g. `schematron-invalid="BR-DE-5 BR-DE-6"` (parsed, not yet evaluated) |
 
 ### Target selection
 
@@ -243,8 +244,9 @@ documents are ignored. If the validator cannot decide because a construct is not
 verdict is `NO_VERDICT`, which only meets an unspecified expectation. `checkBaseDocument` validates
 the input without mutations (and without declarations), which is expected to be valid.
 
-Schematron expectations (`schematron-valid`, `schematron-invalid`) are parsed and written to the
-manifest, but not yet evaluated.
+Schematron expectations (`schematron-valid`, `schematron-invalid`) are lists of rule IDs separated by
+whitespace (rule IDs are `xs:ID` values and cannot contain whitespace). They are parsed and written to
+the report, but not yet evaluated.
 
 ## Command line client
 
@@ -256,7 +258,7 @@ java -jar ph-xmlperm-cli-x.y.z-shaded.jar <command> [options]
 
 | Command | Description |
 |---------|-------------|
-| `generate -o DIR FILE...` | Create the documents of all inputs in `DIR` (created if needed, existing files are overwritten) together with the manifest `xmlperm-manifest.json`. Inputs must have different base names |
+| `generate -o DIR FILE...` | Create the documents of all inputs in `DIR` (created if needed, existing files are overwritten) together with the report `xmlperm-report.json` (see `--report-format`). Inputs must have different base names |
 | `check FILE...` | Check the declarations and list them with their variant counts, without writing anything. With `--xsd` the documents are created in memory and validated |
 | `mutators [NAME...]` | List all or the named mutators with their targets and parameters |
 | `help [COMMAND]` | Show the help of a command |
@@ -271,7 +273,8 @@ Options of `generate` and `check`:
 | `--max-combinations NUMBER` | The maximum number of documents per input in combine mode (default 10000) |
 | `--xsd FILE` | Validate every document against this XML Schema and compare the result with the expectation. May be repeated |
 | `--xsd-version VERSION` | `1.0` (default) or `1.1` |
-| `--no-manifest` | (`generate` only) Do not write the manifest |
+| `--no-report` | (`generate` only) Do not write the report |
+| `--report-format FORMAT` | (`generate` only) The format of the report: `json` (default, `xmlperm-report.json`), `xml` (`xmlperm-report.xml`) or `both` |
 | `-q`, `--quiet` | Only print warnings and errors |
 | `-v`, `--verbose` | Also print debug messages (e.g. every met expectation), the info messages of the libraries and stack traces |
 
@@ -279,22 +282,26 @@ Exit codes: `0` success, `1` an input has errors in its declarations or a docume
 XML Schema expectation, `2` invalid command line, `3` technical error (I/O, unusable XML Schema).
 A schema validation error is reported with its line and column in the generated document.
 
-### Manifest
+### Report
 
-`generate` writes `xmlperm-manifest.json` into the output directory (excerpt of a run over the test
-file `ph-xmlperm-cli/src/test/resources/external/simple.xml` with `--xsd simple.xsd`). It records what was created,
-so that test harnesses can pick the documents and their expectations without parsing the
-declarations again, and so that a run can be reviewed afterwards. It contains no timestamp, so
-repeated runs with the same seed create the same manifest.
+`generate` writes the report of the run into the output directory: `xmlperm-report.json`,
+`xmlperm-report.xml` or both (`--report-format`). It records the effective settings and what was
+created, so that test harnesses can pick the documents and their expectations without parsing the
+declarations again, and so that a run can be reviewed and reproduced afterwards. It contains no
+timestamp, so repeated runs with the same seed create the same report. Excerpt of the JSON form of
+a run over the test file `ph-xmlperm-cli/src/test/resources/external/simple.xml` with
+`--xsd simple.xsd`:
 
 ```json
 {
   "xmlperm": "1.0.0",
-  "settings": { "combine": false, "xsd": [ "simple.xsd" ], "xsdVersion": "1.0" },
+  "settings": { "combine": false, "xsd": [ "simple.xsd" ], "xsdVersion": "1.0",
+                "mutators": [ { "name": "alternative" }, ..., { "name": "identity", "aliases": [ "noop" ] }, ... ] },
   "inputs": [ {
     "file": "simple.xml",
     "baseName": "simple",
     "seed": 0,
+    "seedSource": "default",
     "declarations": [ ..., {
       "index": 2, "line": 5, "pi": "xmute", "mutator": "values", "schemaExpectation": "invalid",
       "parameters": [ { "key": "mutator", "value": "values" }, { "key": "values", "value": "XXX" },
@@ -311,20 +318,24 @@ repeated runs with the same seed create the same manifest.
                "errors": [ { "line": 4, "column": 28, "code": "cvc-enumeration-valid",
                              "message": "value \"XXX\" is not in the enumeration", "path": "/Doc[1]/Amount[1]" } ] }
     }, ... ]
-  } ]
+  } ],
+  "summary": { "inputs": 1, "failedInputs": 0, "documents": 5, "expectationsNotMet": 1 }
 }
 ```
 
-* `settings` - the options of the run; `seed` only if `--seed` was given.
+* `settings` - the effective options of the run: `combine`, `maxCombinations` (combine mode only),
+  `seed` (only if `--seed` was given), `xsd` and `xsdVersion` (only with `--xsd`), and the
+  registered `mutators` with their aliases.
 * `file` - the input path as given on the command line; `baseName` the prefix of its documents.
-* `seed` - the seed used for the input (see "Generated documents"); `notation` - the target selected
-  by the document declaration, if any.
+* `seed` - the seed used for the input (see "Generated documents") and `seedSource` where it comes
+  from (`parameter`, `document` or `default`); `notation` - the target selected by the document
+  declaration, if any.
 * `declarations` - every declaration of the input with its 1-based index (the number in the file
   names), the line of the processing instruction, all key/value pairs as written (flags have no
   `value`), the resolved targets and the number of variants. `id` and `description` are copied
   to the top level if present.
-* `messages` - the warnings and errors of the analysis, if any. An input with errors has no
-  `documents`.
+* `messages` - the warnings and errors of the analysis (`level`, `line` if known, `text`), if any.
+  An input with errors has no `documents`.
 * `baseDocument` - only with `--xsd`: the validation of the input without mutations.
 * `documents` - every created document with its file name (relative to the output directory),
   the applied mutation(s) (several in combine mode; `knownInvalid` marks a variant the mutator
@@ -332,7 +343,39 @@ repeated runs with the same seed create the same manifest.
   an expectation) and, with `--xsd`, the validation result. `verdict` is `valid`, `invalid` or `no-verdict`; `line` and `column` of an
   error refer to the generated document.
 
-Fields without a value are omitted.
+* `summary` - the number of inputs, of inputs with errors, of created documents and of documents
+  that do not meet their XML Schema expectation.
+
+Fields without a value are omitted, `false` flags too. The XML form has the same structure in the
+namespace `urn:fdc:helger.com:2026:xmlperm:report:1`: scalar values are attributes, lists are
+repeated child elements (`input`, `declaration`, `parameter`, `target`, `document`, `mutation`,
+`error`, `mutator`, `alias`, `xsd` for a schema file), and the texts of messages and validation
+errors are element content. It is described by the XML Schema `schemas/xmlperm-report-1.xsd` in
+`ph-xmlperm-report`:
+
+```xml
+<report xmlns="urn:fdc:helger.com:2026:xmlperm:report:1" xmlperm="1.0.0">
+  <settings combine="false" xsdVersion="1.0">
+    <xsd>simple.xsd</xsd>
+    <mutator name="alternative" />
+    ...
+  </settings>
+  <input file="simple.xml" baseName="simple" seed="0" seedSource="default">
+    <declaration index="2" line="5" pi="xmute" mutator="values" schemaExpectation="invalid" variants="1">
+      <parameter key="mutator" value="values" />
+      ...
+    </declaration>
+    ...
+    <document file="simple-2-1.xml" schemaExpectation="invalid" schemaExpectationSource="declared">
+      <mutation declaration="2" variant="1" name="value 'XXX'" />
+      <xsd expected="invalid" verdict="invalid" expectationMet="true">
+        <error line="4" column="28" code="cvc-enumeration-valid" path="/Doc[1]/Amount[1]">value "XXX" is not in the enumeration</error>
+      </xsd>
+    </document>
+  </input>
+  <summary inputs="1" failedInputs="0" documents="5" expectationsNotMet="1" />
+</report>
+```
 
 ## Maven Usage
 
@@ -381,7 +424,7 @@ v1.0.0 - work in progress
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)
 * Optional schema types for the targets: with an XML Schema, `number` takes the type, bounds and digits from the type that governs the target
-* Command line client with the commands `generate`, `check` and `mutators`, and a JSON manifest of each run
+* Command line client with the commands `generate`, `check` and `mutators`, and a report of each run as JSON and/or XML (`ph-xmlperm-report`, with XML Schema)
 * Own DOM serialiser, about twice as fast as the JDK identity transformer with the same output
 
 ---

@@ -27,13 +27,13 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.base.log.ILogHandler;
 import com.helger.io.file.FilenameHelper;
-import com.helger.json.IJsonArray;
-import com.helger.json.IJsonObject;
-import com.helger.json.JsonArray;
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.ICommonsList;
 import com.helger.phoxtrot.xsd.XsdInvalidException;
 import com.helger.phoxtrot.xsd.XsdUnsupportedException;
 import com.helger.xmlperm.core.XMLPermEngine;
 import com.helger.xmlperm.core.XMLPermSettings;
+import com.helger.xmlperm.report.XMLPermReport;
 import com.helger.xmlperm.xsd.XMLPermXsdTypeSource;
 import com.helger.xmlperm.xsd.XMLPermXsdValidator;
 
@@ -117,12 +117,12 @@ abstract class AbstractInputCommand implements Callable <Integer>
    *
    * @param aLog
    *        The log handler. May not be <code>null</code>.
-   * @param aManifest
-   *        The manifest of the run. May not be <code>null</code>.
+   * @param aReport
+   *        The report of the run. May not be <code>null</code>.
    * @throws IOException
    *         if writing fails
    */
-  protected abstract void onFinished (@NonNull ILogHandler aLog, @NonNull IJsonObject aManifest) throws IOException;
+  protected abstract void onFinished (@NonNull ILogHandler aLog, @NonNull XMLPermReport aReport) throws IOException;
 
   /**
    * Process all inputs.
@@ -160,12 +160,21 @@ abstract class AbstractInputCommand implements Callable <Integer>
                                                           aValidator,
                                                           prepareOutputDir (aLog),
                                                           isListDeclarations ());
-    final IJsonArray aInputs = new JsonArray ();
+    final XMLPermReport.Schema aSchema;
+    if (m_aXsdOptions.isValidationRequested ())
+    {
+      final ICommonsList <String> aXsdFiles = new CommonsArrayList <> ();
+      for (final File aXsdFile : m_aXsdOptions.getAllXsdFiles ())
+        aXsdFiles.add (aXsdFile.getPath ());
+      aSchema = new XMLPermReport.Schema (aXsdFiles, m_aXsdOptions.m_sXsdVersion);
+    }
+    else
+      aSchema = null;
+    final XMLPermReport aReport = new XMLPermReport (XMLPermReport.Settings.of (aSettings, aSchema));
     for (final File aFile : m_aFiles)
-      aInputs.add (aProcessor.process (aFile, getBaseName (aFile)));
+      aReport.addInput (aProcessor.process (aFile, getBaseName (aFile)));
 
-    onFinished (aLog,
-                ManifestHelper.getManifestJson (ManifestHelper.getSettingsJson (aSettings, m_aXsdOptions), aInputs));
+    onFinished (aLog, aReport);
     return Integer.valueOf (aProcessor.hasFailures () ? XMLPermCli.EXIT_FAILURE : XMLPermCli.EXIT_OK);
   }
 }

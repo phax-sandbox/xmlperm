@@ -102,6 +102,11 @@
         <artifactId>ph-xmlperm-xsd</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>com.helger.xmlperm</groupId>
+        <artifactId>ph-xmlperm-report</artifactId>
+        <version>${project.version}</version>
+      </dependency>
 
       <dependency>
         <groupId>com.helger.phoxtrot</groupId>
@@ -141,6 +146,7 @@
     <module>ph-xmlperm-api</module>
     <module>ph-xmlperm-core</module>
     <module>ph-xmlperm-xsd</module>
+    <module>ph-xmlperm-report</module>
     <module>ph-xmlperm-cli</module>
   </modules>
 </project>

@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright (C) 2026 Philip Helger (www.helger.com)
+    philip[at]helger[dot]com
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+            http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:fdc:helger.com:2026:xmlperm:report:1"
+           targetNamespace="urn:fdc:helger.com:2026:xmlperm:report:1"
+           elementFormDefault="qualified"
+           attributeFormDefault="unqualified">
+  <xs:annotation>
+    <xs:documentation>
+      The report of an XMLPerm run, version 1: the effective settings, and per input the seed,
+      the mutation declarations and the created documents with their XML Schema expectations and
+      validation results. Optional values are omitted when not set, false flags too.
+    </xs:documentation>
+  </xs:annotation>
+
+  <xs:simpleType name="ExpectationType">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="valid"/>
+      <xs:enumeration value="invalid"/>
+      <xs:enumeration value="unspecified"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ExpectationSourceType">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="declared"/>
+      <xs:enumeration value="derived"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="VerdictType">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="valid"/>
+      <xs:enumeration value="invalid"/>
+      <xs:enumeration value="no-verdict"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="SeedSourceType">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="parameter"/>
+      <xs:enumeration value="document"/>
+      <xs:enumeration value="default"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="LevelType">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="warning"/>
+      <xs:enumeration value="error"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="MutatorType">
+    <xs:sequence>
+      <xs:element name="alias" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="SettingsType">
+    <xs:annotation>
+      <xs:documentation>The effective settings. seed only if the caller set it, maxCombinations only in combine mode, xsd and xsdVersion only with a schema.</xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="xsd" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="mutator" type="MutatorType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="seed" type="xs:long"/>
+    <xs:attribute name="combine" type="xs:boolean" use="required"/>
+    <xs:attribute name="maxCombinations" type="xs:long"/>
+    <xs:attribute name="xsdVersion" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="MessageType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="level" type="LevelType" use="required"/>
+        <xs:attribute name="line" type="xs:positiveInteger"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="ParameterType">
+    <xs:attribute name="key" type="xs:string" use="required"/>
+    <xs:attribute name="value" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>Absent for a flag.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="TargetType">
+    <xs:attribute name="node" type="xs:string" use="required"/>
+    <xs:attribute name="variants" type="xs:nonNegativeInteger" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="DeclarationType">
+    <xs:sequence>
+      <xs:element name="parameter" type="ParameterType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="target" type="TargetType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="index" type="xs:positiveInteger" use="required"/>
+    <xs:attribute name="line" type="xs:positiveInteger"/>
+    <xs:attribute name="pi" type="xs:string" use="required"/>
+    <xs:attribute name="mutator" type="xs:string"/>
+    <xs:attribute name="id" type="xs:string"/>
+    <xs:attribute name="description" type="xs:string"/>
+    <xs:attribute name="schemaExpectation" type="ExpectationType" use="required"/>
+    <xs:attribute name="variants" type="xs:nonNegativeInteger" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="XsdErrorType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="line" type="xs:positiveInteger"/>
+        <xs:attribute name="column" type="xs:positiveInteger"/>
+        <xs:attribute name="code" type="xs:string"/>
+        <xs:attribute name="path" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="XsdCheckType">
+    <xs:sequence>
+      <xs:element name="error" type="XsdErrorType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="expected" type="ExpectationType" use="required"/>
+    <xs:attribute name="verdict" type="VerdictType" use="required"/>
+    <xs:attribute name="expectationMet" type="xs:boolean" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="BaseDocumentType">
+    <xs:sequence>
+      <xs:element name="xsd" type="XsdCheckType"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="MutationType">
+    <xs:attribute name="declaration" type="xs:positiveInteger" use="required"/>
+    <xs:attribute name="variant" type="xs:positiveInteger" use="required"/>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="knownInvalid" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="DocumentType">
+    <xs:sequence>
+      <xs:element name="mutation" type="MutationType" maxOccurs="unbounded"/>
+      <xs:element name="xsd" type="XsdCheckType" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="file" type="xs:string" use="required"/>
+    <xs:attribute name="schemaExpectation" type="ExpectationType" use="required"/>
+    <xs:attribute name="schemaExpectationSource" type="ExpectationSourceType"/>
+  </xs:complexType>
+
+  <xs:complexType name="InputType">
+    <xs:sequence>
+      <xs:element name="message" type="MessageType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="declaration" type="DeclarationType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="baseDocument" type="BaseDocumentType" minOccurs="0"/>
+      <xs:element name="document" type="DocumentType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="file" type="xs:string" use="required"/>
+    <xs:attribute name="baseName" type="xs:string" use="required"/>
+    <xs:attribute name="seed" type="xs:long" use="required"/>
+    <xs:attribute name="seedSource" type="SeedSourceType" use="required"/>
+    <xs:attribute name="notation" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="SummaryType">
+    <xs:attribute name="inputs" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="failedInputs" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="documents" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="expectationsNotMet" type="xs:nonNegativeInteger" use="required"/>
+  </xs:complexType>
+
+  <xs:element name="report">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="settings" type="SettingsType"/>
+        <xs:element name="input" type="InputType" minOccurs="0" maxOccurs="unbounded"/>
+        <xs:element name="summary" type="SummaryType"/>
+      </xs:sequence>
+      <xs:attribute name="xmlperm" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
