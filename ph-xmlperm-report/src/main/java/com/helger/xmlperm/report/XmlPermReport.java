@@ -16,6 +16,7 @@
  */
 package com.helger.xmlperm.report;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
@@ -91,12 +92,15 @@ public final class XmlPermReport
    *        The XML Schema used for validation, <code>null</code> if none.
    * @param mutators
    *        The registered mutators.
+   * @param resourceDirectories
+   *        The further folders declarations may read files from (besides the folder of each input).
    */
   public record Settings (boolean combine,
                           @Nullable Long maxCombinations,
                           @Nullable Long seed,
                           @Nullable Schema schema,
-                          @NonNull ICommonsList <Mutator> mutators)
+                          @NonNull ICommonsList <Mutator> mutators,
+                          @NonNull ICommonsList <String> resourceDirectories)
   {
     /**
      * Create the settings part from the engine settings.
@@ -113,11 +117,15 @@ public final class XmlPermReport
       final ICommonsList <Mutator> aMutators = new CommonsArrayList <> ();
       for (final IMutatorSpi aMutator : aSettings.getMutatorRegistry ().getAllMutators ())
         aMutators.add (new Mutator (aMutator.getName (), new CommonsArrayList <> (aMutator.getAllAliases ())));
+      final ICommonsList <String> aResourceDirectories = new CommonsArrayList <> ();
+      for (final Path aDir : aSettings.getAllResourceDirectories ())
+        aResourceDirectories.add (aDir.toString ());
       return new Settings (aSettings.isCombine (),
                            aSettings.isCombine () ? Long.valueOf (aSettings.getMaxCombinations ()) : null,
                            aSettings.isSeedExplicit () ? Long.valueOf (aSettings.getSeed ()) : null,
                            aSchema,
-                           aMutators);
+                           aMutators,
+                           aResourceDirectories);
     }
   }
 

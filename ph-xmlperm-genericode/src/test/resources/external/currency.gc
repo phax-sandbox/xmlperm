@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gc:CodeList xmlns:gc="http://docs.oasis-open.org/codelist/ns/genericode/1.0/">
+  <Identification>
+    <ShortName>Currency</ShortName>
+    <Version>1</Version>
+    <CanonicalUri>urn:xmlperm:test:currency</CanonicalUri>
+    <CanonicalVersionUri>urn:xmlperm:test:currency:1</CanonicalVersionUri>
+  </Identification>
+  <ColumnSet>
+    <Column Id="code" Use="required">
+      <ShortName>Code</ShortName>
+      <Data Type="normalizedString"/>
+    </Column>
+    <Column Id="name" Use="optional">
+      <ShortName>Name</ShortName>
+      <Data Type="string"/>
+    </Column>
+    <Key Id="codeKey">
+      <ShortName>CodeKey</ShortName>
+      <ColumnRef Ref="code"/>
+    </Key>
+  </ColumnSet>
+  <SimpleCodeList>
+    <Row>
+      <Value ColumnRef="code"><SimpleValue>EUR</SimpleValue></Value>
+      <Value ColumnRef="name"><SimpleValue>Euro</SimpleValue></Value>
+    </Row>
+    <Row>
+      <Value ColumnRef="code"><SimpleValue>USD</SimpleValue></Value>
+      <Value ColumnRef="name"><SimpleValue>US Dollar</SimpleValue></Value>
+    </Row>
+    <Row>
+      <Value ColumnRef="code"><SimpleValue>GBP</SimpleValue></Value>
+      <Value ColumnRef="name"><SimpleValue>Pound Sterling</SimpleValue></Value>
+    </Row>
+  </SimpleCodeList>
+</gc:CodeList>

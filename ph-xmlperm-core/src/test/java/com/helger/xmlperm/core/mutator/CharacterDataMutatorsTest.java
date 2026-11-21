@@ -189,7 +189,10 @@ public final class CharacterDataMutatorsTest
     assertEquals ("<r><a>A</a></r>", aResults.get (0));
     assertEquals ("<r><a>F</a></r>", aResults.get (1));
 
-    assertSingleError ("<r><?xmute mutator=\"enumeration\"?><a>x</a></r>", "or a schema type with an enumeration is required");
+    assertSingleError ("<r><?xmute mutator=\"enumeration\"?><a>x</a></r>", "or a schema type with an enumeration, is required");
+    // Core alone has no genericode loader
+    assertSingleError ("<r><?xmute mutator=\"enumeration\" genericode=\"c.gc\"?><a>x</a></r>",
+                       "No loader for 'genericode' code lists is available");
   }
 
   @Test

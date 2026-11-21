@@ -16,6 +16,7 @@
  */
 package com.helger.xmlperm.core;
 
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
@@ -59,6 +60,7 @@ final class MutationContext implements IMutationContext
   private final Consumer <String> m_aWarningHandler;
   private final Function <IMutationTarget, SchemaTypeInfo> m_aSchemaTypeResolver;
   private final Function <IMutationTarget, SchemaElementInfo> m_aSchemaElementResolver;
+  private final Function <String, Path> m_aResourceResolver;
 
   MutationContext (@NonNull final MutationParameters aParams,
                    @NonNull final MapBasedNamespaceContext aNsCtx,
@@ -66,7 +68,8 @@ final class MutationContext implements IMutationContext
                    @NonNull final Consumer <String> aErrorHandler,
                    @NonNull final Consumer <String> aWarningHandler,
                    @NonNull final Function <IMutationTarget, SchemaTypeInfo> aSchemaTypeResolver,
-                   @NonNull final Function <IMutationTarget, SchemaElementInfo> aSchemaElementResolver)
+                   @NonNull final Function <IMutationTarget, SchemaElementInfo> aSchemaElementResolver,
+                   @NonNull final Function <String, Path> aResourceResolver)
   {
     m_aParams = aParams;
     m_aNsCtx = aNsCtx;
@@ -75,6 +78,7 @@ final class MutationContext implements IMutationContext
     m_aWarningHandler = aWarningHandler;
     m_aSchemaTypeResolver = aSchemaTypeResolver;
     m_aSchemaElementResolver = aSchemaElementResolver;
+    m_aResourceResolver = aResourceResolver;
   }
 
   @NonNull
@@ -105,6 +109,12 @@ final class MutationContext implements IMutationContext
   public SchemaElementInfo getSchemaElementInfo (@NonNull final IMutationTarget aTarget)
   {
     return m_aSchemaElementResolver.apply (aTarget);
+  }
+
+  @Nullable
+  public Path resolveResource (@NonNull final String sPath)
+  {
+    return m_aResourceResolver.apply (sPath);
   }
 
   @NonNull

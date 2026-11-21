@@ -29,6 +29,7 @@ Each generated document contains exactly one mutation and none of the declaratio
 * **`ph-xmlperm-api`** - the mutation model and the mutator SPI (`IMutatorSpi`, `IMutationTarget`, `IMutationVariant`, `IMutationContext`, `MutationParameters`).
 * **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XmlPermEngine`).
 * **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XmlPermXsdValidator`), and the schema types of the targets for mutators such as `number` (`XmlPermXsdTypeSource`).
+* **`ph-xmlperm-genericode`** - genericode 1.0 code lists for the `enumeration` mutator, read with [ph-genericode](https://github.com/phax/ph-genericode) (`GenericodeCodeListLoader`). It needs a JAXB runtime (e.g. `com.sun.xml.bind:jaxb-impl`), which the application provides.
 * **`ph-xmlperm-report`** - the report of a run (settings, seeds, declarations, documents, expectations, validation results) and its JSON and XML writers (`XmlPermReport`, XML Schema `schemas/xmlperm-report-1.xsd`).
 * **`ph-xmlperm-cli`** - the command line client (an executable JAR, not part of the BOM).
 
@@ -85,6 +86,15 @@ Common keys, valid for every mutator:
 | `schema-valid`, `schema-invalid` | Expected XML Schema validation result (see "XML Schema validation") |
 | `schematron-valid`, `schematron-invalid` | Expected Schematron rule IDs, separated by whitespace, e.g. `schematron-invalid="BR-DE-5 BR-DE-6"` (parsed, not yet evaluated) |
 
+### Files referenced by declarations
+
+Some keys reference files, e.g. `genericode` of the `enumeration` mutator. A relative path is resolved
+against the folder of the input document, then against the resource folders of the settings
+(`XmlPermSettings.addResourceDirectory`, CLI `--resource-dir`); an absolute path is accepted only
+inside one of these folders. The real path of the file (after symbolic links) must stay inside the
+folder, so a document cannot read arbitrary files. An input given as bytes without a path can only
+use the resource folders.
+
 ### Target selection
 
 * Without `xpath`, the target is the first following sibling of the declaration of the kind given
@@ -137,7 +147,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `regex` | character content | `expression` (required, repeatable): `/pattern/replacement/flags` | One per expression that matches (see below) |
 | `pattern` (in `ph-xmlperm-xsd`) | character content | `pattern` (repeatable, alternatives; default: the pattern facets of the schema type), `mode` (`match`, `violate`; default both) | Values matching and violating XSD patterns (see below) |
 | `boolean` | character content | `mode` (`lexical`, `negated`, `invalid`; default all) | The other spelling of the value (`true`/`1`), the negated value in the same spelling, and invalid values (`TRUE`, `yes`, `on`, `t`, `01`, `2`, empty, ...), which are known to be invalid unless the schema type is not boolean |
-| `enumeration` (`codelist`) | character content | `codes` (default: the enumeration of the schema type), `separator` (default `,`), `mode` (`valid`, `invalid`; default both), `max` (default 10) | Other codes of the code list (up to `max`: the first, the last and random ones), and values derived from a code that are not in the list (other case, one character changed, truncated, extended, empty, a placeholder) - known to be invalid for string based types |
+| `enumeration` (`codelist`) | character content | `codes`, or `genericode` (a genericode 1.0 file, see "Files referenced by declarations") with `column` (default: the first key column); default: the enumeration of the schema type; `separator` (default `,`), `mode` (`valid`, `invalid`; default both), `max` (default 10) | Other codes of the code list (up to `max`: the first, the last and random ones), and values derived from a code that are not in the list (other case, one character changed, truncated, extended, empty, a placeholder) - known to be invalid for string based types |
 | `fixed-default` | element, attribute (may be absent) | `fixed`, `default` (default: from the schema) | For a fixed value: the fixed value, another value (known to be invalid) and the value left out; for a default value: the default value and the value left out, so that the default applies |
 | `datetime` | character content | `mode` (`boundary`, `lexical`, `timezone`, `invalid`, `relative`; default all applicable), `type` (`date`, `dateTime`, `time`, `gYear`, `gYearMonth`; default: schema type, else guessed), `min-inclusive`, `max-inclusive`, `min-exclusive`, `max-exclusive`, `explicit-timezone` (`required`, `prohibited`, `optional`; default: from the schema) | See below |
 | `id-ref` | attribute, element | `kind` (`id`, `idref`; default: from the schema type, else both) | For an ID a duplicate (the value of another attribute or element of the same name), for an IDREF a dangling reference, for both values that are no NCName - known to be invalid when the kind is stated |
@@ -321,6 +331,7 @@ Options of `generate` and `check`:
 
 | Option | Description |
 |--------|-------------|
+| `--resource-dir DIR` | A further folder from which declarations may read files, e.g. code lists (besides the folder of each input). May be repeated |
 | `--seed NUMBER` | The seed for random values. Overrides the `seed` of the document declaration (default: that seed, else 0) |
 | `--combine` | Combine mode (cartesian product of the variants of all declarations) |
 | `--max-combinations NUMBER` | The maximum number of documents per input in combine mode (default 10000) |
@@ -378,7 +389,7 @@ a run over the test file `ph-xmlperm-cli/src/test/resources/external/simple.xml`
 
 * `settings` - the effective options of the run: `combine`, `maxCombinations` (combine mode only),
   `seed` (only if `--seed` was given), `xsd` and `xsdVersion` (only with `--xsd`), and the
-  registered `mutators` with their aliases.
+  registered `mutators` with their aliases, and the `resourceDirectories` (only if given).
 * `file` - the input path as given on the command line; `baseName` the prefix of its documents.
 * `seed` - the seed used for the input (see "Generated documents") and `seedSource` where it comes
   from (`parameter`, `document` or `default`); `notation` - the target selected by the document
@@ -474,7 +485,8 @@ v1.0.0 - work in progress
 * XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
 * The `pattern` mutator (`ph-xmlperm-xsd`) creates values matching and violating XSD pattern facets, from a parameter or the schema type
 * The `boolean` mutator for `xs:boolean` values
-* The `enumeration` (`codelist`) mutator for code lists, from a parameter or the schema enumeration
+* The `enumeration` (`codelist`) mutator for code lists, from a parameter, a genericode file (`ph-xmlperm-genericode`) or the schema enumeration
+* Files referenced by declarations are confined to the folder of the input and configured resource folders
 * The `occurrence` mutator for cardinalities (minOccurs/maxOccurs)
 * The `nil` mutator for `xsi:nil`
 * The `fixed-default` mutator for fixed and default value constraints

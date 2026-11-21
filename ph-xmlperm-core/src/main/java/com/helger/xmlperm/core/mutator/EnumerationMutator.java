@@ -16,12 +16,14 @@
  */
 package com.helger.xmlperm.core.mutator;
 
+import java.nio.file.Path;
 import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.style.IsSPIImplementation;
+import com.helger.base.spi.ServiceLoaderHelper;
 import com.helger.base.string.XmlWhitespace;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashSet;
@@ -29,6 +31,7 @@ import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsOrderedSet;
 import com.helger.collection.commons.ICommonsSet;
+import com.helger.xmlperm.api.ICodeListLoaderSpi;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.MutatorParam;
@@ -38,8 +41,9 @@ import com.helger.xmlperm.api.SchemaTypeInfo;
  * Mutator <code>enumeration</code> (alias <code>codelist</code>): replaces the character content
  * with codes of a code list (<code>valid</code>) and with values derived from the codes that are not
  * in the list (<code>invalid</code>: other case, one character changed, truncated, extended, empty,
- * a placeholder). The codes come from the key <code>codes</code> or from the enumeration of the
- * schema type of the target. Invalid values are known to be invalid for string based types, whose
+ * a placeholder). The codes come from the key <code>codes</code>, from a genericode file (key
+ * <code>genericode</code>, read with ph-xmlperm-genericode) or from the enumeration of the schema
+ * type of the target. Invalid values are known to be invalid for string based types, whose
  * enumerations compare the characters exactly.
  *
  * @author Philip Helger
@@ -54,11 +58,16 @@ public final class EnumerationMutator extends AbstractCharacterDataMutator
   private static final String PARAM_SEPARATOR = "separator";
   private static final String PARAM_MODE = "mode";
   private static final String PARAM_MAX = "max";
+  private static final String PARAM_GENERICODE = "genericode";
+  private static final String PARAM_COLUMN = "column";
 
   private static final String MODE_VALID = "valid";
   private static final String MODE_INVALID = "invalid";
 
   private static final int DEFAULT_MAX = 10;
+
+  /** All code list loaders found via ServiceLoader */
+  private static final ICommonsList <ICodeListLoaderSpi> CODE_LIST_LOADERS = new CommonsArrayList <> (ServiceLoaderHelper.getAllSPIImplementations (ICodeListLoaderSpi.class));
   private static final String PLACEHOLDER = "XXX-INVALID";
 
   /** Built-in types whose values are compared character by character (after whitespace handling) */
@@ -84,6 +93,10 @@ public final class EnumerationMutator extends AbstractCharacterDataMutator
            "Replaces the character content with codes of a code list and with derived codes that are not in it",
            new CommonsArrayList <> (MutatorParam.optionalRepeatable (PARAM_CODES,
                                                                      "The codes, separated by the separator (default: the enumeration of the schema type)"),
+                                    MutatorParam.optional (PARAM_GENERICODE,
+                                                           "A genericode 1.0 file with the codes, relative to the folder of the input (needs ph-xmlperm-genericode)"),
+                                    MutatorParam.optional (PARAM_COLUMN,
+                                                           "The column of the genericode file with the codes (default: the first key column)"),
                                     MutatorParam.optional (PARAM_SEPARATOR,
                                                            "The separator of the codes. Default is '" +
                                                                             ValuesMutator.DEFAULT_SEPARATOR +
@@ -94,6 +107,40 @@ public final class EnumerationMutator extends AbstractCharacterDataMutator
                                                            "The maximum number of valid codes (default " +
                                                                       DEFAULT_MAX +
                                                                       "); the first and the last code are always included, the others are chosen randomly")));
+  }
+
+  @Nullable
+  private static ICodeListLoaderSpi _getLoader (@NonNull final String sFormat)
+  {
+    for (final ICodeListLoaderSpi aLoader : CODE_LIST_LOADERS)
+      if (aLoader.getFormat ().equals (sFormat))
+        return aLoader;
+    return null;
+  }
+
+  /** @return The codes of the code list file of the key, or <code>null</code> after an error. */
+  @Nullable
+  private static ICommonsList <String> _loadCodeList (@NonNull final IMutationContext aCtx, @NonNull final String sFormat)
+  {
+    final ICodeListLoaderSpi aLoader = _getLoader (sFormat);
+    if (aLoader == null)
+    {
+      aCtx.error ("No loader for '" + sFormat + "' code lists is available - add ph-xmlperm-" + sFormat + " to the class path");
+      return null;
+    }
+    final String sFile = aCtx.getParameters ().getFirst (sFormat);
+    if (sFile == null || sFile.isEmpty ())
+    {
+      aCtx.error ("The key '" + sFormat + "' requires a file name");
+      return null;
+    }
+    final Path aFile = aCtx.resolveResource (sFile);
+    if (aFile == null)
+      return null;
+    final ICommonsList <String> ret = aLoader.loadCodes (aFile, aCtx.getParameters ().getFirst (PARAM_COLUMN), aCtx::error);
+    if (ret != null && ret.isEmpty ())
+      aCtx.error ("The code list '" + sFile + "' contains no codes");
+    return ret == null || ret.isEmpty () ? null : ret;
   }
 
   /** @return The code with the last character replaced by the next letter or digit. */
@@ -147,17 +194,25 @@ public final class EnumerationMutator extends AbstractCharacterDataMutator
                          .getAllSplit (PARAM_CODES, sSeparator != null ? sSeparator : ValuesMutator.DEFAULT_SEPARATOR, true));
     }
     else
-    {
-      final SchemaTypeInfo aSchema = aCtx.getSchemaTypeInfo (aTarget);
-      if (aSchema != null)
+      if (aCtx.getParameters ().has (PARAM_GENERICODE))
       {
-        aCodes.addAll (aSchema.enumeration ());
-        bExact = STRING_TYPES.contains (aSchema.builtinType ());
+        final ICommonsList <String> aLoaded = _loadCodeList (aCtx, PARAM_GENERICODE);
+        if (aLoaded == null)
+          return null;
+        aCodes.addAll (aLoaded);
       }
-    }
+      else
+      {
+        final SchemaTypeInfo aSchema = aCtx.getSchemaTypeInfo (aTarget);
+        if (aSchema != null)
+        {
+          aCodes.addAll (aSchema.enumeration ());
+          bExact = STRING_TYPES.contains (aSchema.builtinType ());
+        }
+      }
     if (aCodes.isEmpty ())
     {
-      aCtx.error ("The key '" + PARAM_CODES + "' or a schema type with an enumeration is required");
+      aCtx.error ("The key '" + PARAM_CODES + "' or '" + PARAM_GENERICODE + "', or a schema type with an enumeration, is required");
       return null;
     }
 

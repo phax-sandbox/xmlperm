@@ -20,7 +20,7 @@ The project is "XMLPerm" (XML permutations). GitHub repository `phax/xmlperm`, M
 
 ## Architecture
 
-**Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd` and `ph-xmlperm-report` (each on core only) <- `ph-xmlperm-cli`. Schematron
+**Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd`, `ph-xmlperm-report` and `ph-xmlperm-genericode` (each on core only) <- `ph-xmlperm-cli`. Schematron
 expectations (`schematron-valid`/`-invalid`, rule IDs separated by whitespace) are parsed and written to the report, but
 not evaluated yet.
 
@@ -108,6 +108,16 @@ the type. Nodes are keyed by the element-only position path
 (`XmlPermDomHelper.getElementPath`), which both parsers agree on. Mutators read it via
 `IMutationContext.getSchemaTypeInfo`; without a source it is `null` and mutators use their parameters only - every
 mutator must keep working without a schema. The CLI sets the source whenever `--xsd` is given.
+
+### ph-xmlperm-genericode
+`GenericodeCodeListLoader` implements the api `ICodeListLoaderSpi` (ServiceLoader, format `genericode` = key of the
+`enumeration` mutator) with ph-genericode (genericode 1.0, `Genericode10CodeListMarshaller`; column by ID, default
+the first key column). ph-genericode needs JAXB: `jaxb-impl` is a test dependency here and a runtime dependency of the
+CLI only - library users bring their own runtime. Keeps core free of JAXB.
+
+Files referenced by declarations go through `IMutationContext.resolveResource`: relative to the input folder
+(`XmlPermEngine.analyze (Path)` passes it; `analyze (byte[], String, Path)`) and the settings' resource folders, the
+real path must stay inside one of them - never read files from declarations any other way.
 
 ### ph-xmlperm-report
 `XmlPermReport` is the model of a run (nested records `Settings`, `Declaration`, `Document`, `XsdCheck`, ...; the

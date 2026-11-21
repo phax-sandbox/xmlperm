@@ -16,6 +16,7 @@
  */
 package com.helger.xmlperm.api;
 
+import java.nio.file.Path;
 import java.util.Random;
 
 import javax.xml.namespace.NamespaceContext;
@@ -92,6 +93,20 @@ public interface IMutationContext
    */
   @Nullable
   SchemaElementInfo getSchemaElementInfo (@NonNull IMutationTarget aTarget);
+
+  /**
+   * Resolve a file referenced by a declaration parameter, e.g. a code list. A relative path is
+   * resolved against the folder of the input document and then against the configured resource
+   * folders; an absolute path is accepted only inside one of these folders. The resolved real path
+   * (after symbolic links) must stay inside the folder, so a declaration cannot read arbitrary files.
+   *
+   * @param sPath
+   *        The path as written in the declaration. May not be <code>null</code>.
+   * @return The existing, readable file, or <code>null</code> if it cannot be resolved. In that case
+   *         an error was already added via {@link #error(String)}.
+   */
+  @Nullable
+  Path resolveResource (@NonNull String sPath);
 
   /**
    * Add an error for the current declaration. Declarations with errors are not executed.

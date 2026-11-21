@@ -16,6 +16,10 @@
  */
 package com.helger.xmlperm.cli;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.jspecify.annotations.NonNull;
 
 import com.helger.xmlperm.core.XmlPermSettings;
@@ -50,6 +54,12 @@ final class CliEngineOptions
            description = "The maximum number of documents per input in combine mode (default: ${DEFAULT-VALUE}).")
   long m_nMaxCombinations = XmlPermSettings.DEFAULT_MAX_COMBINATIONS;
 
+  /** Further folders from which declarations may read files. */
+  @Option (names = "--resource-dir",
+           paramLabel = "DIR",
+           description = "A further folder from which declarations may read files, e.g. code lists (besides the folder of each input). May be repeated.")
+  List <File> m_aResourceDirs = new ArrayList <> ();
+
   /** Constructor. Called by picocli. */
   CliEngineOptions ()
   {}
@@ -71,6 +81,12 @@ final class CliEngineOptions
     final XmlPermSettings ret = new XmlPermSettings ().setCombine (m_bCombine).setMaxCombinations (m_nMaxCombinations);
     if (m_aSeed != null)
       ret.setSeed (m_aSeed.longValue ());
+    for (final File aDir : m_aResourceDirs)
+    {
+      if (!aDir.isDirectory ())
+        throw new ParameterException (aSpec.commandLine (), "The resource folder '" + aDir.getPath () + "' does not exist");
+      ret.addResourceDirectory (aDir.toPath ());
+    }
     return ret;
   }
 }

@@ -67,6 +67,8 @@
     <ph-commons.version>12.7.2-SNAPSHOT</ph-commons.version>
     <phoxtrot.version>0.3.1-SNAPSHOT</phoxtrot.version>
     <picocli.version>4.7.7</picocli.version>
+    <ph-genericode.version>8.1.0</ph-genericode.version>
+    <jaxb-impl.version>4.0.9</jaxb-impl.version>
   </properties>
 
   <dependencyManagement>
@@ -106,6 +108,22 @@
         <groupId>com.helger.xmlperm</groupId>
         <artifactId>ph-xmlperm-report</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.xmlperm</groupId>
+        <artifactId>ph-xmlperm-genericode</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>com.helger</groupId>
+        <artifactId>ph-genericode</artifactId>
+        <version>${ph-genericode.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.sun.xml.bind</groupId>
+        <artifactId>jaxb-impl</artifactId>
+        <version>${jaxb-impl.version}</version>
       </dependency>
 
       <dependency>
@@ -147,6 +165,7 @@
     <module>ph-xmlperm-core</module>
     <module>ph-xmlperm-xsd</module>
     <module>ph-xmlperm-report</module>
+    <module>ph-xmlperm-genericode</module>
     <module>ph-xmlperm-cli</module>
   </modules>
 </project>

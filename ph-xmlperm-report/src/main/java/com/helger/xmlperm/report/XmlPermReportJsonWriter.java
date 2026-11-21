@@ -72,6 +72,8 @@ public final class XmlPermReportJsonWriter
       aMutators.add (aMutatorJson);
     }
     ret.add ("mutators", aMutators);
+    if (aSettings.resourceDirectories ().isNotEmpty ())
+      ret.add ("resourceDirectories", _getStringArray (aSettings.resourceDirectories ()));
     return ret;
   }
 

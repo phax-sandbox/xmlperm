@@ -18,6 +18,7 @@ package com.helger.xmlperm.core;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Random;
 import java.util.function.Consumer;
@@ -439,7 +440,83 @@ public final class XmlPermEngine
   @NonNull
   public XmlPermAnalysis analyze (final byte @NonNull [] aXML, @Nullable final String sResourceID)
   {
+    return analyze (aXML, sResourceID, null);
+  }
+
+  /**
+   * Resolve a file referenced by a declaration, confined to the allowed folders.
+   *
+   * @return The real path of the readable file, or <code>null</code> if an error was reported.
+   */
+  @Nullable
+  private static Path _resolveResource (@NonNull final String sPath,
+                                        @NonNull final ICommonsList <Path> aRoots,
+                                        @NonNull final Consumer <String> aErrorHandler)
+  {
+    if (aRoots.isEmpty ())
+    {
+      aErrorHandler.accept ("The file '" + sPath +
+                            "' cannot be read: the input has no folder and no resource folder is configured");
+      return null;
+    }
+    final Path aPath;
+    try
+    {
+      aPath = Path.of (sPath);
+    }
+    catch (final InvalidPathException ex)
+    {
+      aErrorHandler.accept ("Invalid file name '" + sPath + "': " + ex.getMessage ());
+      return null;
+    }
+    boolean bOutside = false;
+    for (final Path aRoot : aRoots)
+      try
+      {
+        final Path aRealRoot = aRoot.toRealPath ();
+        final Path aCandidate = aPath.isAbsolute () ? aPath : aRealRoot.resolve (aPath);
+        if (!Files.isRegularFile (aCandidate))
+          continue;
+        // The real path, after symbolic links, must stay inside the folder
+        final Path aReal = aCandidate.toRealPath ();
+        if (aReal.startsWith (aRealRoot) && Files.isReadable (aReal))
+          return aReal;
+        bOutside = true;
+      }
+      catch (final IOException ex)
+      {
+        // A folder or file that does not exist: try the next folder
+      }
+    aErrorHandler.accept (bOutside ? "The file '" + sPath + "' is outside of the allowed folders " + aRoots
+                                   : "The file '" + sPath + "' was not found in the allowed folders " + aRoots);
+    return null;
+  }
+
+  /**
+   * Analyse a document. The bytes are parsed once into a DOM, which is then used to create all
+   * documents.
+   *
+   * @param aXML
+   *        The XML document. May not be <code>null</code>.
+   * @param sResourceID
+   *        An ID of the document used in error locations, e.g. the file name. May be
+   *        <code>null</code>.
+   * @param aBaseDirectory
+   *        The folder of the document, from which declarations may read files (besides the
+   *        resource folders of the settings). May be <code>null</code>.
+   * @return The analysis. Never <code>null</code>. Check {@link XmlPermAnalysis#hasErrors()}
+   *         before generating.
+   */
+  @NonNull
+  public XmlPermAnalysis analyze (final byte @NonNull [] aXML,
+                                  @Nullable final String sResourceID,
+                                  @Nullable final Path aBaseDirectory)
+  {
     ValueEnforcer.notNull (aXML, "XML");
+    final ICommonsList <Path> aResourceRoots = new CommonsArrayList <> ();
+    if (aBaseDirectory != null)
+      aResourceRoots.add (aBaseDirectory);
+    aResourceRoots.addAll (m_aSettings.getAllResourceDirectories ());
 
     final ErrorList aErrorList = new ErrorList ();
     final Document aDoc = XmlPermDomReader.read (InputSourceFactory.create (aXML), aErrorList);
@@ -594,7 +671,13 @@ public final class XmlPermEngine
       }, sWarningText -> aErrorList.add (SingleError.builderWarn ()
                                                     .errorLocation (aLocation)
                                                     .errorText (sPrefix + sWarningText)
-                                                    .build ()), aTypeResolver, aElementResolver);
+                                                    .build ()), aTypeResolver, aElementResolver, sPath -> _resolveResource (sPath, aResourceRoots, sErrorText -> {
+                                                      aDecl.setHasErrors ();
+                                                      aErrorList.add (SingleError.builderError ()
+                                                                                 .errorLocation (aLocation)
+                                                                                 .errorText (sPrefix + sErrorText)
+                                                                                 .build ());
+                                                    }));
       _processDeclaration (aPi, aDecl, aCtx, aParams, aFinalXPathEvaluator);
     }
 
@@ -647,7 +730,7 @@ public final class XmlPermEngine
   public XmlPermAnalysis analyze (@NonNull final Path aPath) throws IOException
   {
     ValueEnforcer.notNull (aPath, "Path");
-    return analyze (Files.readAllBytes (aPath), aPath.toString ());
+    return analyze (Files.readAllBytes (aPath), aPath.toString (), aPath.toAbsolutePath ().getParent ());
   }
 
   @NonNull

@@ -63,6 +63,8 @@ public final class XmlPermReportXmlWriter
       for (final String sFile : aSettings.schema ().files ())
         eSettings.appendElement (NS, "xsd").appendText (sFile);
     }
+    for (final String sDir : aSettings.resourceDirectories ())
+      eSettings.appendElement (NS, "resourceDirectory").appendText (sDir);
     for (final XmlPermReport.Mutator aMutator : aSettings.mutators ())
     {
       final IMicroElement eMutator = eSettings.appendElement (NS, "mutator").setAttribute ("name", aMutator.name ());

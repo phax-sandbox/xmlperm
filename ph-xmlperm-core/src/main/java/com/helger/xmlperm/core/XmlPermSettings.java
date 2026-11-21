@@ -16,13 +16,18 @@
  */
 package com.helger.xmlperm.core;
 
+import java.nio.file.Path;
+
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonnegative;
 import com.helger.annotation.concurrent.NotThreadSafe;
+import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.ICommonsList;
 import com.helger.xmlperm.api.ISchemaTypeSource;
 import com.helger.xmlperm.api.IXPathEvaluator;
 
@@ -48,6 +53,7 @@ public class XmlPermSettings
   private MutatorRegistry m_aMutatorRegistry = MutatorRegistry.getDefaultInstance ();
   private ISchemaTypeSource m_aSchemaTypeSource;
   private IXPathEvaluator m_aXPath31Evaluator;
+  private final ICommonsList <Path> m_aResourceDirectories = new CommonsArrayList <> ();
 
   /**
    * Create settings with all default values.
@@ -203,6 +209,31 @@ public class XmlPermSettings
   }
 
   /**
+   * @return The folders, besides the folder of the input document, from which declarations may read
+   *         files (e.g. code lists). Never <code>null</code>.
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public ICommonsList <Path> getAllResourceDirectories ()
+  {
+    return m_aResourceDirectories.getClone ();
+  }
+
+  /**
+   * @param aDirectory
+   *        A folder from which declarations may read files, including its subfolders. May not be
+   *        <code>null</code>.
+   * @return this for chaining
+   */
+  @NonNull
+  public XmlPermSettings addResourceDirectory (@NonNull final Path aDirectory)
+  {
+    ValueEnforcer.notNull (aDirectory, "Directory");
+    m_aResourceDirectories.add (aDirectory);
+    return this;
+  }
+
+  /**
    * @return A copy of these settings. Never <code>null</code>.
    */
   @NonNull
@@ -213,6 +244,8 @@ public class XmlPermSettings
                                                       .setMutatorRegistry (m_aMutatorRegistry)
                                                       .setSchemaTypeSource (m_aSchemaTypeSource)
                                                       .setXPath31Evaluator (m_aXPath31Evaluator);
+    for (final Path aDirectory : m_aResourceDirectories)
+      ret.addResourceDirectory (aDirectory);
     if (m_bSeedExplicit)
       ret.setSeed (m_nSeed);
     return ret;
@@ -227,6 +260,7 @@ public class XmlPermSettings
                                        .append ("MaxCombinations", m_nMaxCombinations)
                                        .appendIfNotNull ("SchemaTypeSource", m_aSchemaTypeSource)
                                        .appendIfNotNull ("XPath31Evaluator", m_aXPath31Evaluator)
+                                       .append ("ResourceDirectories", m_aResourceDirectories)
                                        .getToString ();
   }
 }

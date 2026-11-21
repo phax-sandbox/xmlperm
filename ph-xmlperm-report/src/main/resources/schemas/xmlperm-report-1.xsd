@@ -88,6 +88,7 @@
     </xs:annotation>
     <xs:sequence>
       <xs:element name="xsd" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="resourceDirectory" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="mutator" type="MutatorType" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="seed" type="xs:long"/>
