@@ -254,6 +254,54 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testDateTimeFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence>" +
+                           "<xs:element name='d'><xs:simpleType><xs:restriction base='xs:date'>" +
+                           "<xs:minInclusive value='2024-01-01'/><xs:maxExclusive value='2025-01-01'/>" +
+                           "</xs:restriction></xs:simpleType></xs:element>" +
+                           "<xs:element name='dt' type='xs:dateTime'/>" +
+                           "<xs:element name='t' type='xs:time'/>" +
+                           "<xs:element name='y' type='xs:gYear'/>" +
+                           "<xs:element name='ym' type='xs:gYearMonth'/>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final XMLPermAnalysis aAnalysis = aEngine.analyze (("<r><?xmute mutator=\"datetime\"?><d>2024-06-01</d>" +
+                                                        "<?xmute mutator=\"datetime\"?><dt>2024-03-01T00:00:00Z</dt>" +
+                                                        "<?xmute mutator=\"datetime\"?><t>12:30:00.5</t>" +
+                                                        "<?xmute mutator=\"datetime\"?><y>2024</y>" +
+                                                        "<?xmute mutator=\"datetime\"?><ym>2024-02</ym></r>").getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aNotMet = new CommonsArrayList <> ();
+    final ICommonsList <String> aDerived = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      final String sName = x.getAllAppliedMutations ().getFirstOrNull ().declaration ().getIndex () +
+                           " " +
+                           x.getAllAppliedMutations ().getFirstOrNull ().variantName ();
+      if (!aCheck.isExpectationMet ())
+        aNotMet.add (sName + ": " + aCheck.errors ());
+      if (x.isSchemaExpectationDerived ())
+        aDerived.add (sName);
+      // Without bounds, lexical and relative variants of valid values stay valid (with bounds a relative value may
+      // leave the range, which is not claimed either way)
+      if (!x.isSchemaExpectationDerived () &&
+          x.getAllAppliedMutations ().getFirstOrNull ().declaration ().getIndex () > 1 &&
+          aCheck.verdict () != EXsdVerdict.VALID)
+        aNotMet.add (sName + " is not valid: " + aCheck.errors ());
+    });
+    assertTrue (aNotMet.toString (), aNotMet.isEmpty ());
+    // d: 2 boundary + 16 invalid, dt: 12, t: 10, y: 7, ym: 7
+    assertEquals (aDerived.toString (), 2 + 16 + 12 + 10 + 7 + 7, aDerived.size ());
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),
