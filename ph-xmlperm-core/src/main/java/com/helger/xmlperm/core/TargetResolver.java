@@ -16,7 +16,9 @@
  */
 package com.helger.xmlperm.core;
 
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import javax.xml.XMLConstants;
 import javax.xml.namespace.NamespaceContext;
@@ -40,7 +42,9 @@ import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xmlperm.api.EMutationTargetType;
+import com.helger.xmlperm.api.IXPathDocumentEvaluator;
 import com.helger.xmlperm.api.MutationParameters;
 
 /**
@@ -51,10 +55,12 @@ import com.helger.xmlperm.api.MutationParameters;
  * <li>Without <code>xpath</code>, the target is the first following sibling of the declaration of
  * the kind given by <code>node</code>: <code>element</code> (the default), <code>text</code> (a
  * text node that is not whitespace-only), <code>cdata</code> or <code>comment</code>.</li>
- * <li>With <code>xpath</code>, the XPath 1.0 expression is evaluated with the parent of the
- * declaration as context node (the document for a declaration outside the root element) and the
- * variable <code>$pi</code> bound to the declaration itself. Prefixes are resolved with the
- * namespace declarations in scope at the declaration. Each selected node is a separate target; it
+ * <li>With <code>xpath</code>, the expression is evaluated with the parent of the declaration as
+ * context node (the document for a declaration outside the root element) and the variable
+ * <code>$pi</code> bound to the declaration itself: as XPath 1.0 with the JDK, or with a
+ * {@link IXPathDocumentEvaluator} for another version. Prefixes are resolved with the namespace
+ * declarations in scope at the declaration (XPath 3.1 also uses the default namespace for
+ * unprefixed element names). Each selected node is a separate target; it
  * must be an element, attribute, text node, CDATA section or comment.</li>
  * <li>With <code>attribute</code>, the targets are the attributes of that name on the element(s)
  * selected by the rules above. The key may be repeated for several attributes. An unprefixed name
@@ -124,6 +130,9 @@ public final class TargetResolver
    *        The parsed declaration parameters. May not be <code>null</code>.
    * @param aNSCtx
    *        The namespace bindings in scope at the declaration. May not be <code>null</code>.
+   * @param aXPathEvaluator
+   *        Provides the evaluator for the <code>xpath</code> key if the document uses another
+   *        version than XPath 1.0. May be <code>null</code> for XPath 1.0 with the JDK.
    * @param aErrorHandler
    *        Receives all resolution errors. May not be <code>null</code>.
    * @return The targets in document order, or <code>null</code> if an error occurred. Never empty.
@@ -132,7 +141,8 @@ public final class TargetResolver
   @ReturnsMutableCopy
   public static ICommonsList <MutationTarget> resolve (@NonNull final ProcessingInstruction aPI,
                                                        @NonNull final MutationParameters aParams,
-                                                       @NonNull final NamespaceContext aNSCtx,
+                                                       @NonNull final MapBasedNamespaceContext aNSCtx,
+                                                       @Nullable final Supplier <IXPathDocumentEvaluator> aXPathEvaluator,
                                                        @NonNull final Consumer <String> aErrorHandler)
   {
     final String sXPath = aParams.getFirst (CXMLPerm.KEY_XPATH);
@@ -167,9 +177,24 @@ public final class TargetResolver
     final ICommonsList <Node> aBaseNodes;
     if (sXPath != null)
     {
-      aBaseNodes = _evaluateXPath (aPI, sXPath, aNSCtx, aErrorHandler);
-      if (aBaseNodes == null)
-        return null;
+      if (aXPathEvaluator != null)
+      {
+        final List <Node> aSelected = aXPathEvaluator.get ()
+                                                     .selectNodes (sXPath,
+                                                                   aPI.getParentNode (),
+                                                                   aPI,
+                                                                   aNSCtx.getPrefixToNamespaceURIMap (),
+                                                                   aErrorHandler);
+        if (aSelected == null)
+          return null;
+        aBaseNodes = new CommonsArrayList <> (aSelected);
+      }
+      else
+      {
+        aBaseNodes = _evaluateXPath (aPI, sXPath, aNSCtx, aErrorHandler);
+        if (aBaseNodes == null)
+          return null;
+      }
       if (aBaseNodes.isEmpty ())
       {
         aErrorHandler.accept ("The XPath expression '" + sXPath + "' does not select any node");

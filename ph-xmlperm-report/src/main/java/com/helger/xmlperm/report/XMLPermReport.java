@@ -36,6 +36,7 @@ import com.helger.xmlperm.api.IMutatorSPI;
 import com.helger.xmlperm.api.MutationParameters;
 import com.helger.xmlperm.core.EExpectedValidity;
 import com.helger.xmlperm.core.ESeedSource;
+import com.helger.xmlperm.core.EXPathVersion;
 import com.helger.xmlperm.core.MutationDeclaration;
 import com.helger.xmlperm.core.MutationResult;
 import com.helger.xmlperm.core.XMLPermAnalysis;
@@ -393,6 +394,7 @@ public final class XMLPermReport
     private final long m_nSeed;
     private final ESeedSource m_eSeedSource;
     private final String m_sNotation;
+    private final EXPathVersion m_eXPathVersion;
     private final boolean m_bFailed;
     private final ICommonsList <Message> m_aMessages = new CommonsArrayList <> ();
     private final ICommonsList <Declaration> m_aDeclarations = new CommonsArrayList <> ();
@@ -421,6 +423,7 @@ public final class XMLPermReport
       m_nSeed = aAnalysis.getSeed ();
       m_eSeedSource = aAnalysis.getSeedSource ();
       m_sNotation = aAnalysis.getNotation ();
+      m_eXPathVersion = aAnalysis.getXPathVersion ();
       m_bFailed = aAnalysis.hasErrors ();
       for (final IError aError : aAnalysis.getErrorList ())
         m_aMessages.add (Message.of (aError));
@@ -462,6 +465,13 @@ public final class XMLPermReport
     public String getNotation ()
     {
       return m_sNotation;
+    }
+
+    /** @return The XPath version of the <code>xpath</code> expressions. Never <code>null</code>. */
+    @NonNull
+    public EXPathVersion getXPathVersion ()
+    {
+      return m_eXPathVersion;
     }
 
     /** @return <code>true</code> if the analysis had errors, so no documents were created. */

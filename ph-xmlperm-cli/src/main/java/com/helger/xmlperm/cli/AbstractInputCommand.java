@@ -34,6 +34,7 @@ import com.helger.phoxtrot.xsd.XsdUnsupportedException;
 import com.helger.xmlperm.core.XMLPermEngine;
 import com.helger.xmlperm.core.XMLPermSettings;
 import com.helger.xmlperm.report.XMLPermReport;
+import com.helger.xmlperm.xsd.XMLPermXPath31Evaluator;
 import com.helger.xmlperm.xsd.XMLPermXsdTypeSource;
 import com.helger.xmlperm.xsd.XMLPermXsdValidator;
 
@@ -139,7 +140,9 @@ abstract class AbstractInputCommand implements Callable <Integer>
     for (final File aFile : m_aFiles)
       CliHelper.checkInputFile (m_aSpec, aFile);
     checkArguments ();
-    final XMLPermSettings aSettings = m_aEngineOptions.createSettings (m_aSpec);
+    // XPath 3.1 is always available in the client
+    final XMLPermSettings aSettings = m_aEngineOptions.createSettings (m_aSpec)
+                                                      .setXPath31Evaluator (new XMLPermXPath31Evaluator ());
 
     final XMLPermXsdValidator aValidator;
     try

@@ -61,6 +61,13 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <xs:simpleType name="XPathVersionType">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="1.0"/>
+      <xs:enumeration value="3.1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="LevelType">
     <xs:restriction base="xs:token">
       <xs:enumeration value="warning"/>
@@ -182,6 +189,7 @@
     <xs:attribute name="seed" type="xs:long" use="required"/>
     <xs:attribute name="seedSource" type="SeedSourceType" use="required"/>
     <xs:attribute name="notation" type="xs:string"/>
+    <xs:attribute name="xpathVersion" type="XPathVersionType" use="required"/>
   </xs:complexType>
 
   <xs:complexType name="SummaryType">

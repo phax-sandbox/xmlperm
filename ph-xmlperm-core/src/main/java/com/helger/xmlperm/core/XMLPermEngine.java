@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.util.Random;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import javax.xml.XMLConstants;
 import javax.xml.namespace.QName;
@@ -44,6 +45,7 @@ import com.helger.base.functional.IThrowingConsumer;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayInputStream;
 import com.helger.base.location.SimpleLocation;
 import com.helger.base.string.StringParser;
+import com.helger.base.wrapper.Wrapper;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.diagnostics.error.SingleError;
@@ -57,6 +59,8 @@ import com.helger.xmlperm.api.IMutatorSPI;
 import com.helger.xmlperm.api.MutationParameters;
 import com.helger.xmlperm.api.ISchemaTypeLookup;
 import com.helger.xmlperm.api.ISchemaTypeSource;
+import com.helger.xmlperm.api.IXPathDocumentEvaluator;
+import com.helger.xmlperm.api.IXPathEvaluator;
 import com.helger.xmlperm.api.MutatorParam;
 import com.helger.xmlperm.api.SchemaTypeInfo;
 
@@ -197,7 +201,7 @@ public final class XMLPermEngine
    * @param seed
    *        The seed for random values. <code>null</code> if not set.
    */
-  private record DocumentDeclaration (@Nullable String notation, @Nullable Long seed)
+  private record DocumentDeclaration (@Nullable String notation, @Nullable Long seed, @Nullable EXPathVersion xpathVersion)
   {}
 
   /**
@@ -226,7 +230,7 @@ public final class XMLPermEngine
       if (!CXMLPerm.isDocumentKey (sKey) || aParams.getCount (sKey) != 1)
       {
         aErrorHandler.accept ("The document declaration may only contain the keys '" + CXMLPerm.KEY_NOTATION +
-                              "' and '" + CXMLPerm.KEY_SEED + "', each once");
+                              "', '" + CXMLPerm.KEY_SEED + "' and '" + CXMLPerm.KEY_XPATH_VERSION + "', each once");
         return null;
       }
       if (aParams.getFirst (sKey) == null)
@@ -262,7 +266,20 @@ public final class XMLPermEngine
         return null;
       }
     }
-    return new DocumentDeclaration (sNotation, aSeed);
+    EXPathVersion eXPathVersion = null;
+    if (aParams.has (CXMLPerm.KEY_XPATH_VERSION))
+    {
+      final String sValue = aParams.getFirst (CXMLPerm.KEY_XPATH_VERSION);
+      eXPathVersion = EXPathVersion.getFromIDOrNull (sValue.trim ());
+      if (eXPathVersion == null)
+      {
+        aErrorHandler.accept ("Invalid value '" + sValue + "' of key '" + CXMLPerm.KEY_XPATH_VERSION +
+                              "'. Allowed are '" + EXPathVersion.XPATH_10.getID () + "' and '" +
+                              EXPathVersion.XPATH_31.getID () + "'");
+        return null;
+      }
+    }
+    return new DocumentDeclaration (sNotation, aSeed, eXPathVersion);
   }
 
   @Nullable
@@ -345,7 +362,8 @@ public final class XMLPermEngine
   private void _processDeclaration (@NonNull final ProcessingInstruction aPI,
                                     @NonNull final MutationDeclaration aDecl,
                                     @NonNull final MutationContext aCtx,
-                                    @NonNull final MutationParameters aParams)
+                                    @NonNull final MutationParameters aParams,
+                                    @Nullable final Supplier <IXPathDocumentEvaluator> aXPathEvaluator)
   {
     final String sMutatorName = aParams.getFirst (CXMLPerm.KEY_MUTATOR);
     if (sMutatorName == null || sMutatorName.isEmpty ())
@@ -368,6 +386,7 @@ public final class XMLPermEngine
     final ICommonsList <MutationTarget> aTargets = TargetResolver.resolve (aPI,
                                                                             aParams,
                                                                             aCtx.getNamespaceContext (),
+                                                                            aXPathEvaluator,
                                                                             aCtx::error);
     if (aTargets == null)
       return;
@@ -418,7 +437,8 @@ public final class XMLPermEngine
                                   aErrorList,
                                   m_aSettings.getSeed (),
                                   m_aSettings.isSeedExplicit () ? ESeedSource.PARAMETER : ESeedSource.DEFAULT,
-                                  null);
+                                  null,
+                                  EXPathVersion.DEFAULT);
 
     final ICommonsList <ProcessingInstruction> aAllPIs = new CommonsArrayList <> ();
     _collectDeclarationPIsRecursive (aDoc, aAllPIs);
@@ -435,7 +455,7 @@ public final class XMLPermEngine
       final ProcessingInstruction aPI = aAllPIs.get (i);
       final int nLine = i < aAllLines.size () ? aAllLines.get (i).intValue () : -1;
       final MutationParameters aParams = DeclarationParser.parse (aPI.getData (), x -> {});
-      if (aParams != null && (aParams.has (CXMLPerm.KEY_NOTATION) || aParams.has (CXMLPerm.KEY_SEED)))
+      if (aParams != null && aParams.getAllKeys ().containsAny (CXMLPerm::isDocumentKey))
       {
         final DocumentDeclaration aChecked = _checkDocumentDeclaration (aPI,
                                                aParams,
@@ -492,6 +512,32 @@ public final class XMLPermEngine
                                  .errorText ("The document contains no mutation declaration")
                                  .build ());
 
+    // Other XPath versions than 1.0 need a registered evaluator, which prepares the document once
+    final EXPathVersion eXPathVersion = aDocDecl != null && aDocDecl.xpathVersion () != null ? aDocDecl.xpathVersion ()
+                                                                                             : EXPathVersion.DEFAULT;
+    Supplier <IXPathDocumentEvaluator> aXPathEvaluator = null;
+    if (eXPathVersion == EXPathVersion.XPATH_31)
+    {
+      final IXPathEvaluator aXPath31 = m_aSettings.getXPath31Evaluator ();
+      if (aXPath31 == null)
+        aErrorList.add (SingleError.builderError ()
+                                   .errorLocation (new SimpleLocation (sResourceID))
+                                   .errorText ("The document uses XPath " + eXPathVersion.getID () +
+                                               ", but no XPath " + eXPathVersion.getID () +
+                                               " evaluator is registered (it is part of ph-xmlperm-xsd)")
+                                   .build ());
+      else
+      {
+        final Wrapper <IXPathDocumentEvaluator> aPrepared = new Wrapper <> ();
+        aXPathEvaluator = () -> {
+          if (aPrepared.get () == null)
+            aPrepared.set (aXPath31.createForDocument (aDoc));
+          return aPrepared.get ();
+        };
+      }
+    }
+    final Supplier <IXPathDocumentEvaluator> aFinalXPathEvaluator = aXPathEvaluator;
+
     // The schema types are taken from the document as written, before anything is changed
     final ISchemaTypeSource aTypeSource = m_aSettings.getSchemaTypeSource ();
     final ISchemaTypeLookup aTypeLookup = aTypeSource == null || aPIs.isEmpty () ? null
@@ -532,7 +578,7 @@ public final class XMLPermEngine
                                                     .errorLocation (aLocation)
                                                     .errorText (sPrefix + sWarningText)
                                                     .build ()), aTypeResolver);
-      _processDeclaration (aPI, aDecl, aCtx, aParams);
+      _processDeclaration (aPI, aDecl, aCtx, aParams, aFinalXPathEvaluator);
     }
 
     if (m_aSettings.isCombine () && !aErrorList.containsAtLeastOneError ())
@@ -567,7 +613,7 @@ public final class XMLPermEngine
         for (final MutationDeclaration.Target aTarget : aDecl.targets ())
           aTarget.setLocator (TargetLocator.create (aTarget.getTarget ()));
     }
-    return new XMLPermAnalysis (sResourceID, aDoc, aDecls, aErrorList, nSeed, eSeedSource, sNotation);
+    return new XMLPermAnalysis (sResourceID, aDoc, aDecls, aErrorList, nSeed, eSeedSource, sNotation, eXPathVersion);
   }
 
   /**

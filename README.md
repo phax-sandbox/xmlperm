@@ -54,7 +54,7 @@ Settings for the whole document are given in an optional document declaration be
 element:
 
 ```xml
-<?xmlperm notation="xmute" seed="4711"?>
+<?xmlperm notation="xmute" seed="4711" xpath-version="3.1"?>
 <Invoice>
   ...
 </Invoice>
@@ -64,9 +64,10 @@ element:
 |-----|-------------|
 | `notation` | `xmute` or `xmlperm`. Only declarations with that target are processed; processing instructions with the other target stay unchanged in the generated documents. Without it, both targets are processed, but a document must not use both |
 | `seed` | The seed for random values (an integer). A seed set by the caller (`--seed`, `XMLPermSettings.setSeed`) overrides it |
+| `xpath-version` | The version of the `xpath` expressions of the document: `1.0` (default) or `3.1`. XPath 3.1 is evaluated with phoxtrot (`XMLPermXPath31Evaluator` in `ph-xmlperm-xsd`, always available in the command line client) |
 
-* Both keys are optional, but at least one is needed - a processing instruction with `notation` or
-  `seed` is the document declaration. Other keys are not allowed.
+* All keys are optional, but at least one is needed - a processing instruction with `notation`,
+  `seed` or `xpath-version` is the document declaration. Other keys are not allowed.
 * It must be placed before the root element and appear at most once. It is removed from the
   generated documents.
 
@@ -78,7 +79,7 @@ Common keys, valid for every mutator:
 | `id` | Optional user defined ID |
 | `description` | Optional description |
 | `tags` | Optional tags |
-| `xpath` | XPath 1.0 expression selecting the targets (see below) |
+| `xpath` | XPath expression selecting the targets, XPath 1.0 or 3.1 depending on `xpath-version` of the document declaration (see below) |
 | `node` | Kind of the next sibling to select: `element` (default), `text`, `cdata` or `comment` |
 | `attribute` | Attribute name(s) on the selected element(s). May be repeated |
 | `schema-valid`, `schema-invalid` | Expected XML Schema validation result (see "XML Schema validation") |
@@ -92,7 +93,12 @@ Common keys, valid for every mutator:
 * With `xpath`, the expression is evaluated with the parent of the declaration as context node (the
   document for a declaration outside the root element). The variable `$pi` refers to the
   declaration itself, e.g. `xpath="$pi/following-sibling::*[2]"`. Prefixes are resolved with the
-  namespace declarations in scope at the declaration (XPath 1.0 has no default namespace). Each
+  namespace declarations in scope at the declaration. XPath 1.0 has no default namespace; with
+  `xpath-version="3.1"` the default namespace in scope is used for unprefixed element names (like
+  `xpath-default-namespace` in XSLT), and all XPath 3.1 functions and expressions are available,
+  e.g. `xpath="b[xs:integer(@n) gt 10]"`. Functions that read resources, like `doc()`, find
+  nothing. XPath 3.1 sees adjacent text and CDATA nodes as one text node; it selects the first of
+  them. Each
   selected node is a separate target; it must be an element, attribute, text node, CDATA section or
   comment.
 * With `attribute`, the targets are the attributes of that name on the selected element(s). An
@@ -336,7 +342,7 @@ a run over the test file `ph-xmlperm-cli/src/test/resources/external/simple.xml`
 * `file` - the input path as given on the command line; `baseName` the prefix of its documents.
 * `seed` - the seed used for the input (see "Generated documents") and `seedSource` where it comes
   from (`parameter`, `document` or `default`); `notation` - the target selected by the document
-  declaration, if any.
+  declaration, if any; `xpathVersion` - the XPath version of the `xpath` expressions.
 * `declarations` - every declaration of the input with its 1-based index (the number in the file
   names), the line of the processing instruction, all key/value pairs as written (flags have no
   `value`), the resolved targets and the number of variants. `id` and `description` are copied
@@ -423,7 +429,7 @@ mvn clean install
 v1.0.0 - work in progress
 * Initial version
 * Mutation declarations as `xmute` (xml-mutate compatible) and `xmlperm` processing instructions
-* Target selection via next sibling, `node`, `xpath` (with `$pi`) and `attribute`
+* Target selection via next sibling, `node`, `xpath` (with `$pi`; XPath 1.0, or XPath 3.1 with the default namespace via `xpath-version` in the document declaration) and `attribute`
 * Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
 * XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
 * 22 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments

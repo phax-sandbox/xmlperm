@@ -47,6 +47,7 @@ public final class XMLPermAnalysis
   private final long m_nSeed;
   private final ESeedSource m_eSeedSource;
   private final String m_sNotation;
+  private final EXPathVersion m_eXPathVersion;
 
   XMLPermAnalysis (@Nullable final String sResourceID,
                    @Nullable final Document aDoc,
@@ -54,7 +55,8 @@ public final class XMLPermAnalysis
                    @NonNull final ErrorList aErrorList,
                    final long nSeed,
                    @NonNull final ESeedSource eSeedSource,
-                   @Nullable final String sNotation)
+                   @Nullable final String sNotation,
+                   @NonNull final EXPathVersion eXPathVersion)
   {
     m_sResourceID = sResourceID;
     m_aDoc = aDoc;
@@ -63,6 +65,7 @@ public final class XMLPermAnalysis
     m_nSeed = nSeed;
     m_eSeedSource = eSeedSource;
     m_sNotation = sNotation;
+    m_eXPathVersion = eXPathVersion;
   }
 
   /**
@@ -81,6 +84,16 @@ public final class XMLPermAnalysis
   public ESeedSource getSeedSource ()
   {
     return m_eSeedSource;
+  }
+
+  /**
+   * @return The XPath version of the <code>xpath</code> expressions, from the document declaration
+   *         or the default. Never <code>null</code>.
+   */
+  @NonNull
+  public EXPathVersion getXPathVersion ()
+  {
+    return m_eXPathVersion;
   }
 
   /**
@@ -194,6 +207,7 @@ public final class XMLPermAnalysis
                                        .append ("Seed", m_nSeed)
                                        .append ("SeedSource", m_eSeedSource)
                                        .appendIfNotNull ("Notation", m_sNotation)
+                                       .append ("XPathVersion", m_eXPathVersion)
                                        .getToString ();
   }
 }

@@ -26,7 +26,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Test;
 
@@ -258,7 +260,7 @@ public final class XMLPermEngineTest
     assertSingleError ("<?xmlperm notation=\"xmute\"?><?xmlperm notation=\"xmute\"?>" + sDecl,
                        "Only one document declaration is allowed");
     assertSingleError ("<?xmlperm notation=\"xmute\" mutator=\"remove\"?>" + sDecl,
-                       "may only contain the keys 'notation' and 'seed', each once");
+                       "may only contain the keys 'notation', 'seed' and 'xpath-version', each once");
     assertSingleError ("<?xmlperm notation=\"xmute\" notation=\"xmute\"?>" + sDecl, "each once");
     assertSingleError ("<?xmlperm notation=\"foo\"?>" + sDecl,
                        "Invalid value 'foo' of key 'notation'. Allowed are 'xmute' and 'xmlperm'");
@@ -299,6 +301,34 @@ public final class XMLPermEngineTest
 
     assertSingleError ("<?xmlperm seed=\"abc\"?>" + sBody, "Invalid value 'abc' of key 'seed'. An integer is required");
     assertSingleError ("<?xmlperm seed?>" + sBody, "The key 'seed' of the document declaration requires a value");
+  }
+
+  @Test
+  public void testXPathVersion ()
+  {
+    final String sBody = "<r><?xmute mutator=\"remove\" xpath=\"b\"?><b/></r>";
+    assertEquals (EXPathVersion.XPATH_10, XMLPermTestHelper.analyze (sBody, new XMLPermSettings ()).getXPathVersion ());
+    assertEquals (EXPathVersion.XPATH_10,
+                  XMLPermTestHelper.analyze ("<?xmlperm xpath-version=\"1.0\"?>" + sBody, new XMLPermSettings ())
+                                   .getXPathVersion ());
+    // XPath 3.1 needs an evaluator, which core does not have
+    assertSingleError ("<?xmlperm xpath-version=\"3.1\"?>" + sBody, "no XPath 3.1 evaluator is registered");
+    assertSingleError ("<?xmlperm xpath-version=\"2.0\"?>" + sBody,
+                       "Invalid value '2.0' of key 'xpath-version'. Allowed are '1.0' and '3.1'");
+
+    // A registered evaluator is used, and prepared only once per document
+    final AtomicInteger aCalls = new AtomicInteger ();
+    final XMLPermSettings aSettings = new XMLPermSettings ().setXPath31Evaluator (aDoc -> {
+      aCalls.incrementAndGet ();
+      return (sExpr, aCtxNode, aDecl, aNS, aErr) -> List.of (aCtxNode.getLastChild ());
+    });
+    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze ("<?xmlperm xpath-version=\"3.1\"?><r>" +
+                                                                 "<?xmute mutator=\"remove\" xpath=\"x\"?>" +
+                                                                 "<?xmute mutator=\"remove\" xpath=\"y\"?><a/><b/></r>",
+                                                                 aSettings);
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    assertEquals (1, aCalls.get ());
+    assertEquals ("element 'b'", aAnalysis.getAllDeclarations ().get (1).getAllTargets ().getFirstOrNull ().getTarget ().getDisplayName ());
   }
 
   @Test

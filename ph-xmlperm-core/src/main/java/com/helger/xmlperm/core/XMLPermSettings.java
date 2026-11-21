@@ -24,6 +24,7 @@ import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.xmlperm.api.ISchemaTypeSource;
+import com.helger.xmlperm.api.IXPathEvaluator;
 
 /**
  * Settings for {@link XMLPermEngine}.
@@ -46,6 +47,7 @@ public class XMLPermSettings
   private long m_nMaxCombinations = DEFAULT_MAX_COMBINATIONS;
   private MutatorRegistry m_aMutatorRegistry = MutatorRegistry.getDefaultInstance ();
   private ISchemaTypeSource m_aSchemaTypeSource;
+  private IXPathEvaluator m_aXPath31Evaluator;
 
   /**
    * Create settings with all default values.
@@ -177,6 +179,30 @@ public class XMLPermSettings
   }
 
   /**
+   * @return The evaluator for XPath 3.1 expressions (documents with
+   *         <code>xpath-version="3.1"</code>), or <code>null</code> if none is registered (the
+   *         default). XPath 1.0 is always available.
+   */
+  @Nullable
+  public IXPathEvaluator getXPath31Evaluator ()
+  {
+    return m_aXPath31Evaluator;
+  }
+
+  /**
+   * @param aXPath31Evaluator
+   *        The evaluator for XPath 3.1 expressions, e.g. the one of phoxtrot. May be
+   *        <code>null</code> for none.
+   * @return this for chaining
+   */
+  @NonNull
+  public XMLPermSettings setXPath31Evaluator (@Nullable final IXPathEvaluator aXPath31Evaluator)
+  {
+    m_aXPath31Evaluator = aXPath31Evaluator;
+    return this;
+  }
+
+  /**
    * @return A copy of these settings. Never <code>null</code>.
    */
   @NonNull
@@ -185,7 +211,8 @@ public class XMLPermSettings
     final XMLPermSettings ret = new XMLPermSettings ().setCombine (m_bCombine)
                                                       .setMaxCombinations (m_nMaxCombinations)
                                                       .setMutatorRegistry (m_aMutatorRegistry)
-                                                      .setSchemaTypeSource (m_aSchemaTypeSource);
+                                                      .setSchemaTypeSource (m_aSchemaTypeSource)
+                                                      .setXPath31Evaluator (m_aXPath31Evaluator);
     if (m_bSeedExplicit)
       ret.setSeed (m_nSeed);
     return ret;
@@ -199,6 +226,7 @@ public class XMLPermSettings
                                        .append ("Combine", m_bCombine)
                                        .append ("MaxCombinations", m_nMaxCombinations)
                                        .appendIfNotNull ("SchemaTypeSource", m_aSchemaTypeSource)
+                                       .appendIfNotNull ("XPath31Evaluator", m_aXPath31Evaluator)
                                        .getToString ();
   }
 }

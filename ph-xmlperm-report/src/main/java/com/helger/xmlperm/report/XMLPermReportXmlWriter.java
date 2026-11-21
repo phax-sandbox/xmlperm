@@ -138,6 +138,7 @@ public final class XMLPermReportXmlWriter
                                         .setAttribute ("seed", aInput.getSeed ())
                                         .setAttribute ("seedSource", aInput.getSeedSource ().getID ());
     _setIfNotNull (eInput, "notation", aInput.getNotation ());
+    eInput.setAttribute ("xpathVersion", aInput.getXPathVersion ().getID ());
     for (final XMLPermReport.Message aMessage : aInput.getAllMessages ())
     {
       final IMicroElement eMessage = eInput.appendElement (NS, "message").setAttribute ("level", aMessage.getLevelID ());

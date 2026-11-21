@@ -40,7 +40,10 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
   `XMLPermSettings.isSeedExplicit` - the CLI `--seed` has no default for that reason; the effective seed is
   `XMLPermAnalysis.getSeed`), parses them (`DeclarationParser`),
   validates keys against `CXMLPerm` common keys and the mutator's `MutatorParam`s, resolves targets
-  (`TargetResolver`) and lets the mutator create the variants. Line numbers come from a second StAX pass
+  (`TargetResolver`: XPath 1.0 with the JDK, other versions via the api `IXPathEvaluator` registered in
+  `XMLPermSettings.setXPath31Evaluator` - the document declaration key `xpath-version` selects 3.1, without an evaluator
+  that is an error; the per-document evaluator is created lazily once per analysis) and lets the mutator create the
+  variants. Line numbers come from a second StAX pass
   (StAX reports the PI end; the start line is derived by counting newlines in the PI data).
 - After a successful analysis the declaration PIs (plus preceding whitespace-only text) are removed from the
   analysed DOM, and each target's position is stored as a `TargetLocator` (child index path).
@@ -75,6 +78,9 @@ declared one, else "invalid" if `IMutationVariant.isKnownInvalid` - mutators onl
 a stated `type` or schema type, not the default `decimal`); `MutationResult.getSchemaExpectation` combines the mutations:
 any invalid -> invalid, all valid -> valid, else unspecified; `isSchemaExpectationDerived` for the report). Validation works on the serialised text, so it judges
 exactly the written bytes; error lines refer to the generated document.
+`XMLPermXPath31Evaluator` implements the api `IXPathEvaluator` with phoxtrot (`DomToXdm.convertWithMapping` once per
+document plus a reverse identity map; default namespace in scope = default element namespace; the default resource
+resolver finds nothing, so `doc ()` cannot read files); the CLI always registers it.
 `XMLPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
 declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
 node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to `SchemaTypeInfo` with

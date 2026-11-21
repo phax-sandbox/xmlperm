@@ -154,7 +154,8 @@ public final class XMLPermReportJsonWriter
                                              .add ("baseName", aInput.getBaseName ())
                                              .add ("seed", aInput.getSeed ())
                                              .add ("seedSource", aInput.getSeedSource ().getID ())
-                                             .addIfNotNull ("notation", aInput.getNotation ());
+                                             .addIfNotNull ("notation", aInput.getNotation ())
+                                             .add ("xpathVersion", aInput.getXPathVersion ().getID ());
     if (aInput.getAllMessages ().isNotEmpty ())
     {
       final IJsonArray aMessages = new JsonArray ();
