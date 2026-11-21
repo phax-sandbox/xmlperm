@@ -141,7 +141,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `to-text` | element, CDATA | - | CDATA sections become text nodes |
 | `split-cdata` | element, CDATA | `at` (default: middle) | One CDATA section split into two, one per position |
 | `duplicate` | element, comment | `count` (default 1) | Copies inserted after the target, one per count |
-| `occurrence` | element | `min`, `max` (number or `unbounded`), `counts` | The number of sibling elements with the name of the target changed to min - 1, min, max, max + 1 and each count: removed from the end, or copies of the last one added after it. Counts outside min/max are known to be invalid. Not for the root element |
+| `occurrence` | element | `min`, `max` (number or `unbounded`; default: minOccurs/maxOccurs of the element from the schema), `counts` | The number of sibling elements with the name of the target changed to min - 1, min, max, max + 1 and each count: removed from the end, or copies of the last one added after it. Counts outside min/max are known to be invalid. Not for the root element |
 | `move` | element | `position` (`first`, `last`, `before-previous`, `after-next`; default all applicable) | The element moved among its sibling elements |
 | `reorder` | element | `mode` (`all` default, `reverse`, `random`), `max` (default 100), `count` (default 10) | Permutations of the child elements, never the original order |
 | `rename` | element, attribute | `name`, `namespace`, `no-namespace` | One per name, per namespace, and one without namespace |

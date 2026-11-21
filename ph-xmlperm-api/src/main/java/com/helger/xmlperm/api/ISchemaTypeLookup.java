@@ -45,4 +45,18 @@ public interface ISchemaTypeLookup
    */
   @Nullable
   SchemaTypeInfo getTypeInfo (@NonNull List <Integer> aElementPath, @Nullable QName aAttribute);
+
+  /**
+   * Get what the schema says about an element: occurrence, declaration and attribute uses.
+   *
+   * @param aElementPath
+   *        The 0-based positions among the element children from the document node down to the
+   *        element. May not be <code>null</code>.
+   * @return <code>null</code> if unknown. The default implementation knows nothing.
+   */
+  @Nullable
+  default SchemaElementInfo getElementInfo (@NonNull final List <Integer> aElementPath)
+  {
+    return null;
+  }
 }

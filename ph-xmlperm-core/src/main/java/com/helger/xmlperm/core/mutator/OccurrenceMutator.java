@@ -37,6 +37,7 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
+import com.helger.xmlperm.api.SchemaElementInfo;
 import com.helger.xmlperm.core.XMLPermDOMHelper;
 
 /**
@@ -45,7 +46,8 @@ import com.helger.xmlperm.core.XMLPermDOMHelper;
  * <code>min</code> (min - 1 and min) and <code>max</code> (max and max + 1), and to the counts in
  * <code>counts</code>. Elements are removed from the end; new ones are copies of the last element,
  * inserted after it with its indentation. Counts below <code>min</code> or above <code>max</code>
- * are known to be invalid.
+ * are known to be invalid. Without <code>min</code> and <code>max</code> the minOccurs and maxOccurs
+ * of the element in the content model of its parent are taken from the schema, if known.
  *
  * @author Philip Helger
  */
@@ -148,15 +150,29 @@ public final class OccurrenceMutator extends AbstractMutator
       return ret;
     }
     final ICommonsList <Integer> aExplicit = getIntegers (aCtx, PARAM_COUNTS, 0);
-    final Integer aMin = getInteger (aCtx, PARAM_MIN, 0, 0);
-    final Integer aMax = _getMax (aCtx);
+    Integer aMin = getInteger (aCtx, PARAM_MIN, 0, 0);
+    Integer aMax = _getMax (aCtx);
     if (aExplicit == null || aMin == null || aCtx.getParameters ().has (PARAM_MAX) && aMax == null)
       return ret;
-    final boolean bHasMin = aCtx.getParameters ().has (PARAM_MIN);
+    boolean bHasMin = aCtx.getParameters ().has (PARAM_MIN);
+
+    // Parameters win, the schema provides what they leave open
+    final SchemaElementInfo aSchema = aCtx.getSchemaElementInfo (aTarget);
+    if (aSchema != null)
+    {
+      if (!bHasMin && aSchema.minOccurs () != null)
+      {
+        aMin = aSchema.minOccurs ();
+        bHasMin = true;
+      }
+      if (aMax == null && aSchema.maxOccurs () != null)
+        aMax = aSchema.maxOccurs ();
+    }
     final boolean bBoundedMax = aMax != null && aMax.intValue () >= 0;
     if (aExplicit.isEmpty () && !bHasMin && aMax == null)
     {
-      aCtx.error ("At least one of the keys '" + PARAM_MIN + "', '" + PARAM_MAX + "' and '" + PARAM_COUNTS + "' is required");
+      aCtx.error ("At least one of the keys '" + PARAM_MIN + "', '" + PARAM_MAX + "' and '" + PARAM_COUNTS +
+                  "', or a schema with the occurrence of the element, is required");
       return ret;
     }
     if (bHasMin && bBoundedMax && aMin.intValue () > aMax.intValue ())

@@ -62,6 +62,7 @@ import com.helger.xmlperm.api.ISchemaTypeSource;
 import com.helger.xmlperm.api.IXPathDocumentEvaluator;
 import com.helger.xmlperm.api.IXPathEvaluator;
 import com.helger.xmlperm.api.MutatorParam;
+import com.helger.xmlperm.api.SchemaElementInfo;
 import com.helger.xmlperm.api.SchemaTypeInfo;
 
 /**
@@ -307,6 +308,19 @@ public final class XMLPermEngine
     };
   }
 
+  @Nullable
+  private static SchemaElementInfo _getSchemaElementInfo (@NonNull final ISchemaTypeLookup aLookup,
+                                                          @NonNull final IMutationTarget aTarget)
+  {
+    final Element aElement = switch (aTarget.getType ())
+    {
+      case ELEMENT -> (Element) aTarget.getNode ();
+      case ATTRIBUTE -> aTarget.getOwnerElement ();
+      default -> null;
+    };
+    return aElement == null ? null : aLookup.getElementInfo (XMLPermDOMHelper.getElementPath (aElement));
+  }
+
   private static void _validateKeys (@NonNull final MutationParameters aParams,
                                      @NonNull final IMutatorSPI aMutator,
                                      @NonNull final MutationContext aCtx)
@@ -549,6 +563,9 @@ public final class XMLPermEngine
     final Function <IMutationTarget, SchemaTypeInfo> aTypeResolver = aTypeLookup == null ? x -> null
                                                                                          : x -> _getSchemaTypeInfo (aTypeLookup,
                                                                                                                     x);
+    final Function <IMutationTarget, SchemaElementInfo> aElementResolver = aTypeLookup == null ? x -> null
+                                                                                               : x -> _getSchemaElementInfo (aTypeLookup,
+                                                                                                                             x);
 
     for (int i = 0; i < aPIs.size (); ++i)
     {
@@ -577,7 +594,7 @@ public final class XMLPermEngine
       }, sWarningText -> aErrorList.add (SingleError.builderWarn ()
                                                     .errorLocation (aLocation)
                                                     .errorText (sPrefix + sWarningText)
-                                                    .build ()), aTypeResolver);
+                                                    .build ()), aTypeResolver, aElementResolver);
       _processDeclaration (aPI, aDecl, aCtx, aParams, aFinalXPathEvaluator);
     }
 

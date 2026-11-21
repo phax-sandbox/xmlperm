@@ -29,19 +29,29 @@ import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsMap;
+import com.helger.phoxtrot.xsd.EXsdCompositor;
+import com.helger.phoxtrot.xsd.EXsdUse;
 import com.helger.phoxtrot.xsd.IXsdTypeDefinitionView;
 import com.helger.phoxtrot.xsd.XsdAssessment;
+import com.helger.phoxtrot.xsd.XsdAttributeUseView;
 import com.helger.phoxtrot.xsd.XsdComplexTypeView;
+import com.helger.phoxtrot.xsd.XsdConstants;
+import com.helger.phoxtrot.xsd.XsdElementView;
 import com.helger.phoxtrot.xsd.XsdFacetsView;
 import com.helger.phoxtrot.xsd.XsdName;
+import com.helger.phoxtrot.xsd.XsdModelGroupView;
 import com.helger.phoxtrot.xsd.XsdNodeType;
+import com.helger.phoxtrot.xsd.XsdParticleView;
 import com.helger.phoxtrot.xsd.XsdSchema;
 import com.helger.phoxtrot.xsd.XsdSimpleTypeView;
 import com.helger.phoxtrot.xsd.XsdUnsupportedException;
 import com.helger.phoxtrot.xsd.XsdValidationOptions;
 import com.helger.xmlperm.api.ISchemaTypeLookup;
 import com.helger.xmlperm.api.ISchemaTypeSource;
+import com.helger.xmlperm.api.SchemaAttributeInfo;
+import com.helger.xmlperm.api.SchemaElementInfo;
 import com.helger.xmlperm.api.SchemaTypeInfo;
 
 /**
@@ -66,6 +76,20 @@ public final class XMLPermXsdTypeSource implements ISchemaTypeSource
    */
   private record NodeKey (@NonNull List <Integer> elementPath, @Nullable QName attribute)
   {}
+
+  /**
+   * The occurrence of an element particle.
+   *
+   * @param min
+   *        minOccurs
+   * @param max
+   *        maxOccurs, {@link SchemaElementInfo#UNBOUNDED} for unbounded
+   */
+  private record Occurs (int min, int max)
+  {}
+
+  /** Found, but in a repeated, optional or choice group, so the effective occurrence is unknown */
+  private static final Occurs AMBIGUOUS = new Occurs (-2, -2);
 
   private final XsdSchema m_aSchema;
 
@@ -124,6 +148,77 @@ public final class XMLPermXsdTypeSource implements ISchemaTypeSource
                                aFacets.patterns ());
   }
 
+  /**
+   * Find the particle of an element declaration in a content model.
+   *
+   * @param bPlain
+   *        <code>true</code> if all enclosing groups occur exactly once and are no choice with
+   *        alternatives.
+   * @return The occurrence, {@link #AMBIGUOUS}, or <code>null</code> if not found.
+   */
+  @Nullable
+  private static Occurs _findOccursRecursive (@NonNull final XsdParticleView aParticle,
+                                              @NonNull final XsdElementView aDecl,
+                                              final boolean bPlain)
+  {
+    return switch (aParticle.term ())
+    {
+      case final XsdElementView aElement -> {
+        if (aElement != aDecl && !aElement.getName ().equals (aDecl.getName ()))
+          yield null;
+        if (!bPlain)
+          yield AMBIGUOUS;
+        final int nMax = aParticle.maxOccurs () == XsdConstants.UNBOUNDED ? SchemaElementInfo.UNBOUNDED
+                                                                          : aParticle.maxOccurs ();
+        yield new Occurs (aParticle.minOccurs (), nMax);
+      }
+      case final XsdModelGroupView aGroup -> {
+        final boolean bChildPlain = bPlain &&
+                                    aParticle.minOccurs () == 1 &&
+                                    aParticle.maxOccurs () == 1 &&
+                                    (aGroup.compositor () != EXsdCompositor.CHOICE || aGroup.particles ().size () == 1);
+        for (final XsdParticleView aChild : aGroup.particles ())
+        {
+          final Occurs aFound = _findOccursRecursive (aChild, aDecl, bChildPlain);
+          if (aFound != null)
+            yield aFound;
+        }
+        yield null;
+      }
+      default -> null;
+    };
+  }
+
+  @NonNull
+  private static SchemaElementInfo _createElementInfo (@NonNull final XsdNodeType aNodeType,
+                                                       @Nullable final IXsdTypeDefinitionView aParentType)
+  {
+    final XsdElementView aDecl = aNodeType.declaration ();
+    Occurs aOccurs = null;
+    if (aDecl != null && aParentType instanceof final XsdComplexTypeView aParentComplex)
+    {
+      final XsdParticleView aModel = aParentComplex.getContentModel ();
+      if (aModel != null)
+        aOccurs = _findOccursRecursive (aModel, aDecl, true);
+    }
+    final boolean bKnown = aOccurs != null && aOccurs != AMBIGUOUS;
+
+    final ICommonsList <SchemaAttributeInfo> aAttrs = new CommonsArrayList <> ();
+    if (aNodeType.type () instanceof final XsdComplexTypeView aComplex)
+      for (final XsdAttributeUseView aUse : aComplex.getAttributes ())
+        aAttrs.add (new SchemaAttributeInfo (new QName (aUse.name ().space (), aUse.name ().local ()),
+                                             aUse.use () == EXsdUse.REQUIRED,
+                                             aUse.use () == EXsdUse.PROHIBITED,
+                                             aUse.defaultValue (),
+                                             aUse.fixedValue ()));
+    return new SchemaElementInfo (bKnown ? Integer.valueOf (aOccurs.min ()) : null,
+                                  bKnown ? Integer.valueOf (aOccurs.max ()) : null,
+                                  aDecl != null && aDecl.isNillable (),
+                                  aDecl == null ? null : aDecl.getDefault (),
+                                  aDecl == null ? null : aDecl.getFixed (),
+                                  aAttrs);
+  }
+
   @NonNull
   public ISchemaTypeLookup assess (@NonNull final String sDocument, @NonNull final Consumer <String> aWarningHandler)
   {
@@ -138,6 +233,21 @@ public final class XMLPermXsdTypeSource implements ISchemaTypeSource
       return (aPath, aAttr) -> null;
     }
 
+    // The types of the elements by path, for the content model of the parent
+    final ICommonsMap <List <Integer>, IXsdTypeDefinitionView> aElementTypes = new CommonsHashMap <> ();
+    for (final XsdNodeType aNodeType : aAssessment.nodeTypes ())
+      if (!aNodeType.isAttribute ())
+        aElementTypes.put (aNodeType.elementPath (), aNodeType.type ());
+    final ICommonsMap <List <Integer>, SchemaElementInfo> aElements = new CommonsHashMap <> ();
+    for (final XsdNodeType aNodeType : aAssessment.nodeTypes ())
+      if (!aNodeType.isAttribute ())
+      {
+        final List <Integer> aPath = aNodeType.elementPath ();
+        final IXsdTypeDefinitionView aParentType = aPath.size () > 1 ? aElementTypes.get (aPath.subList (0, aPath.size () - 1))
+                                                                     : null;
+        aElements.put (aPath, _createElementInfo (aNodeType, aParentType));
+      }
+
     final ICommonsMap <NodeKey, SchemaTypeInfo> aMap = new CommonsHashMap <> ();
     for (final XsdNodeType aNodeType : aAssessment.nodeTypes ())
     {
@@ -150,7 +260,21 @@ public final class XMLPermXsdTypeSource implements ISchemaTypeSource
                   _createInfo (aSimpleType));
       }
     }
-    return (aPath, aAttr) -> aMap.get (new NodeKey (aPath, aAttr));
+    return new ISchemaTypeLookup ()
+    {
+      @Nullable
+      public SchemaTypeInfo getTypeInfo (@NonNull final List <Integer> aPath, @Nullable final QName aAttr)
+      {
+        return aMap.get (new NodeKey (aPath, aAttr));
+      }
+
+      @Override
+      @Nullable
+      public SchemaElementInfo getElementInfo (@NonNull final List <Integer> aPath)
+      {
+        return aElements.get (aPath);
+      }
+    };
   }
 
   @Override

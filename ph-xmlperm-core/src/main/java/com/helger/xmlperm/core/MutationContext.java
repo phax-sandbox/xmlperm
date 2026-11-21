@@ -38,6 +38,7 @@ import com.helger.xml.sax.StringSAXInputSource;
 import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.MutationParameters;
+import com.helger.xmlperm.api.SchemaElementInfo;
 import com.helger.xmlperm.api.SchemaTypeInfo;
 
 /**
@@ -57,13 +58,15 @@ final class MutationContext implements IMutationContext
   private final Consumer <String> m_aErrorHandler;
   private final Consumer <String> m_aWarningHandler;
   private final Function <IMutationTarget, SchemaTypeInfo> m_aSchemaTypeResolver;
+  private final Function <IMutationTarget, SchemaElementInfo> m_aSchemaElementResolver;
 
   MutationContext (@NonNull final MutationParameters aParams,
                    @NonNull final MapBasedNamespaceContext aNSCtx,
                    @NonNull final Random aRandom,
                    @NonNull final Consumer <String> aErrorHandler,
                    @NonNull final Consumer <String> aWarningHandler,
-                   @NonNull final Function <IMutationTarget, SchemaTypeInfo> aSchemaTypeResolver)
+                   @NonNull final Function <IMutationTarget, SchemaTypeInfo> aSchemaTypeResolver,
+                   @NonNull final Function <IMutationTarget, SchemaElementInfo> aSchemaElementResolver)
   {
     m_aParams = aParams;
     m_aNSCtx = aNSCtx;
@@ -71,6 +74,7 @@ final class MutationContext implements IMutationContext
     m_aErrorHandler = aErrorHandler;
     m_aWarningHandler = aWarningHandler;
     m_aSchemaTypeResolver = aSchemaTypeResolver;
+    m_aSchemaElementResolver = aSchemaElementResolver;
   }
 
   @NonNull
@@ -95,6 +99,12 @@ final class MutationContext implements IMutationContext
   public SchemaTypeInfo getSchemaTypeInfo (@NonNull final IMutationTarget aTarget)
   {
     return m_aSchemaTypeResolver.apply (aTarget);
+  }
+
+  @Nullable
+  public SchemaElementInfo getSchemaElementInfo (@NonNull final IMutationTarget aTarget)
+  {
+    return m_aSchemaElementResolver.apply (aTarget);
   }
 
   @NonNull

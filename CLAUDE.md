@@ -90,7 +90,10 @@ come from `SchemaTypeInfo.patterns` (one list per restriction step), which needs
 `XMLPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
 declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
 node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to `SchemaTypeInfo` with
-`XsdSimpleTypeView.getEffectiveFacets` (built-in bounds included). Nodes are keyed by the element-only position path
+`XsdSimpleTypeView.getEffectiveFacets` (built-in bounds included). Per element it also provides `SchemaElementInfo` (`ISchemaTypeLookup.getElementInfo`, `IMutationContext.getSchemaElementInfo`): minOccurs/maxOccurs from the
+particle in the parent's content model (only if all enclosing groups occur once and are no choice with alternatives,
+else `null`), nillable/default/fixed of the declaration (phoxtrot `XsdNodeType.declaration`) and the attribute uses of
+the type. Nodes are keyed by the element-only position path
 (`XMLPermDOMHelper.getElementPath`), which both parsers agree on. Mutators read it via
 `IMutationContext.getSchemaTypeInfo`; without a source it is `null` and mutators use their parameters only - every
 mutator must keep working without a schema. The CLI sets the source whenever `--xsd` is given.

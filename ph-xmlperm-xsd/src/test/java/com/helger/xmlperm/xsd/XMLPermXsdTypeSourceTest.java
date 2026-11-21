@@ -145,6 +145,43 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testOccurrenceFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence>" +
+                           "<xs:element name='a' type='xs:string' maxOccurs='3'/>" +
+                           "<xs:element name='b' type='xs:string' minOccurs='0' maxOccurs='unbounded'/>" +
+                           "<xs:choice><xs:element name='x' type='xs:string'/><xs:element name='y' type='xs:string'/></xs:choice>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+
+    // a: 1..3 with 2 present -> 0 (invalid), 1, 3, 4 (invalid); b: 0..unbounded with 1 present -> 0
+    final XMLPermAnalysis aAnalysis = aEngine.analyze (("<r><?xmute mutator=\"occurrence\"?><a/><a/>" +
+                                                        "<?xmute mutator=\"occurrence\"?><b/><x/></r>").getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    assertEquals (4, aAnalysis.getAllDeclarations ().get (0).getVariantCount ());
+    assertEquals (1, aAnalysis.getAllDeclarations ().get (1).getVariantCount ());
+    final ICommonsList <String> aDerived = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (x.getAllAppliedMutations ().toString () + ": " + aCheck, aCheck.isExpectationMet ());
+      if (x.isSchemaExpectationDerived ())
+        aDerived.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName ());
+    });
+    assertEquals (new CommonsArrayList <> ("count 0", "count 4"), aDerived);
+
+    // In a choice the occurrence is ambiguous: no schema information
+    final XMLPermAnalysis aChoice = aEngine.analyze ("<r><a/><?xmute mutator=\"occurrence\"?><x/></r>".getBytes (StandardCharsets.UTF_8),
+                                                     "test.xml");
+    assertTrue (aChoice.hasErrors ());
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),

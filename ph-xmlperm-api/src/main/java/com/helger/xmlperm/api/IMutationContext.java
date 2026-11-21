@@ -82,6 +82,18 @@ public interface IMutationContext
   SchemaTypeInfo getSchemaTypeInfo (@NonNull IMutationTarget aTarget);
 
   /**
+   * Get what the schema says about the element of a target: for an element target the element
+   * itself, for an attribute target the element that owns the attribute.
+   *
+   * @param aTarget
+   *        The target. May not be <code>null</code>.
+   * @return <code>null</code> if no {@link ISchemaTypeSource} is configured, for other target
+   *         types, or if the schema does not cover the element.
+   */
+  @Nullable
+  SchemaElementInfo getSchemaElementInfo (@NonNull IMutationTarget aTarget);
+
+  /**
    * Add an error for the current declaration. Declarations with errors are not executed.
    *
    * @param sErrorText
