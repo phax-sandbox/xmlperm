@@ -44,16 +44,41 @@ public final class XMLPermAnalysis
   private final Document m_aDoc;
   private final ICommonsList <MutationDeclaration> m_aDeclarations;
   private final ErrorList m_aErrorList;
+  private final long m_nSeed;
+  private final String m_sNotation;
 
   XMLPermAnalysis (@Nullable final String sResourceID,
                    @Nullable final Document aDoc,
                    @NonNull final ICommonsList <MutationDeclaration> aDeclarations,
-                   @NonNull final ErrorList aErrorList)
+                   @NonNull final ErrorList aErrorList,
+                   final long nSeed,
+                   @Nullable final String sNotation)
   {
     m_sResourceID = sResourceID;
     m_aDoc = aDoc;
     m_aDeclarations = aDeclarations;
     m_aErrorList = aErrorList;
+    m_nSeed = nSeed;
+    m_sNotation = sNotation;
+  }
+
+  /**
+   * @return The seed that was used for the random values: the explicitly set seed of the settings,
+   *         else the seed of the document declaration, else the default seed.
+   */
+  public long getSeed ()
+  {
+    return m_nSeed;
+  }
+
+  /**
+   * @return The processing instruction target selected by the document declaration, or
+   *         <code>null</code> if the document has no notation.
+   */
+  @Nullable
+  public String getNotation ()
+  {
+    return m_sNotation;
   }
 
   /**
@@ -154,6 +179,8 @@ public final class XMLPermAnalysis
     return new ToStringGenerator (null).append ("ResourceID", m_sResourceID)
                                        .append ("Declarations", m_aDeclarations)
                                        .append ("ErrorList", m_aErrorList)
+                                       .append ("Seed", m_nSeed)
+                                       .appendIfNotNull ("Notation", m_sNotation)
                                        .getToString ();
   }
 }

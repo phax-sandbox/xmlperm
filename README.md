@@ -47,24 +47,27 @@ xml-mutate) or `xmlperm` (same syntax). Its data is a list of `key="value"` pair
 * List values (e.g. of `values`) are separated by commas. `values` has a `separator` key for values
   that contain commas themselves: `values="1,5|2,5" separator="|"`.
 
-### Notation declaration
+### Document declaration
 
-A document may select one of the two processing instruction targets with a notation declaration
-before the root element:
+Settings for the whole document are given in an optional document declaration before the root
+element:
 
 ```xml
-<?xmlperm notation="xmute"?>
+<?xmlperm notation="xmute" seed="4711"?>
 <Invoice>
   ...
 </Invoice>
 ```
 
-* `notation` is `xmute` or `xmlperm`. Only declarations with that target are processed; processing
-  instructions with the other target stay unchanged in the generated documents. The notation
-  declaration itself is removed.
-* The notation declaration is optional. Without it, both targets are processed, but a document must
-  not use both.
-* It must be placed before the root element, contain only the key `notation` and appear at most once.
+| Key | Description |
+|-----|-------------|
+| `notation` | `xmute` or `xmlperm`. Only declarations with that target are processed; processing instructions with the other target stay unchanged in the generated documents. Without it, both targets are processed, but a document must not use both |
+| `seed` | The seed for random values (an integer). A seed set by the caller (`--seed`, `XMLPermSettings.setSeed`) overrides it |
+
+* Both keys are optional, but at least one is needed - a processing instruction with `notation` or
+  `seed` is the document declaration. Other keys are not allowed.
+* It must be placed before the root element and appear at most once. It is removed from the
+  generated documents.
 
 Common keys, valid for every mutator:
 
@@ -104,7 +107,8 @@ exactly one mutation and the suggested file name is `<base>-<declaration>-<varia
 created (with a configurable limit) and the file name is `<base>-c<index>.xml`.
 
 Random values (mutators `length` and `reorder`) are created with a seeded random generator, so
-repeated runs create the same documents.
+repeated runs create the same documents. The seed is the one set by the caller, else the `seed` of
+the document declaration, else 0.
 
 ## Mutators
 
@@ -247,7 +251,7 @@ Options of `generate` and `check`:
 
 | Option | Description |
 |--------|-------------|
-| `--seed NUMBER` | The seed for random values (default 0) |
+| `--seed NUMBER` | The seed for random values. Overrides the `seed` of the document declaration (default: that seed, else 0) |
 | `--combine` | Combine mode (cartesian product of the variants of all declarations) |
 | `--max-combinations NUMBER` | The maximum number of documents per input in combine mode (default 10000) |
 | `--xsd FILE` | Validate every document against this XML Schema and compare the result with the expectation. May be repeated |
@@ -271,10 +275,11 @@ repeated runs with the same seed create the same manifest.
 ```json
 {
   "xmlperm": "1.0.0",
-  "settings": { "seed": 0, "combine": false, "xsd": [ "simple.xsd" ], "xsdVersion": "1.0" },
+  "settings": { "combine": false, "xsd": [ "simple.xsd" ], "xsdVersion": "1.0" },
   "inputs": [ {
     "file": "simple.xml",
     "baseName": "simple",
+    "seed": 0,
     "declarations": [ ..., {
       "index": 2, "line": 5, "pi": "xmute", "mutator": "values", "schemaExpectation": "invalid",
       "parameters": [ { "key": "mutator", "value": "values" }, { "key": "values", "value": "XXX" },
@@ -295,7 +300,10 @@ repeated runs with the same seed create the same manifest.
 }
 ```
 
+* `settings` - the options of the run; `seed` only if `--seed` was given.
 * `file` - the input path as given on the command line; `baseName` the prefix of its documents.
+* `seed` - the seed used for the input (see "Generated documents"); `notation` - the target selected
+  by the document declaration, if any.
 * `declarations` - every declaration of the input with its 1-based index (the number in the file
   names), the line of the processing instruction, all key/value pairs as written (flags have no
   `value`), the resolved targets and the number of variants. `id` and `description` are copied
@@ -350,7 +358,7 @@ v1.0.0 - work in progress
 * Initial version
 * Mutation declarations as `xmute` (xml-mutate compatible) and `xmlperm` processing instructions
 * Target selection via next sibling, `node`, `xpath` (with `$pi`) and `attribute`
-* Optional notation declaration (`<?xmlperm notation="xmute"?>`) to process only one of the two targets
+* Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
 * 21 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed

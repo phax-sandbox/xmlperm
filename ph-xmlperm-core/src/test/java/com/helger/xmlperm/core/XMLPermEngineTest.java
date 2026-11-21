@@ -19,6 +19,7 @@ package com.helger.xmlperm.core;
 import static com.helger.xmlperm.core.XMLPermTestHelper.assertSingleError;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
@@ -255,11 +256,45 @@ public final class XMLPermEngineTest
                        "must be placed before the root element");
     assertSingleError (sDecl + "<?xmlperm notation=\"xmute\"?>", "must be placed before the root element");
     assertSingleError ("<?xmlperm notation=\"xmute\"?><?xmlperm notation=\"xmute\"?>" + sDecl,
-                       "Only one notation declaration is allowed");
+                       "Only one document declaration is allowed");
     assertSingleError ("<?xmlperm notation=\"xmute\" mutator=\"remove\"?>" + sDecl,
-                       "may only contain the key 'notation' once");
+                       "may only contain the keys 'notation' and 'seed', each once");
+    assertSingleError ("<?xmlperm notation=\"xmute\" notation=\"xmute\"?>" + sDecl, "each once");
     assertSingleError ("<?xmlperm notation=\"foo\"?>" + sDecl,
                        "Invalid value 'foo' of key 'notation'. Allowed are 'xmute' and 'xmlperm'");
+  }
+
+  @Test
+  public void testDocumentSeed ()
+  {
+    final String sBody = "<r><?xmute mutator=\"length\" lengths=\"20\"?><a>x</a></r>";
+    final String sWithSeed = "<?xmlperm seed=\"4711\"?>" + sBody;
+
+    // The document seed is used instead of the default seed
+    final XMLPermAnalysis aAnalysis = XMLPermTestHelper.analyze (sWithSeed, new XMLPermSettings ());
+    assertEquals (4711, aAnalysis.getSeed ());
+    assertNull (aAnalysis.getNotation ());
+    assertEquals (XMLPermTestHelper.generate (sBody, new XMLPermSettings ().setSeed (4711)),
+                  XMLPermTestHelper.generate (sWithSeed));
+    assertNotEquals (XMLPermTestHelper.generate (sBody), XMLPermTestHelper.generate (sWithSeed));
+
+    // An explicit seed overrides the document seed, also an explicit default
+    assertEquals (0, XMLPermTestHelper.analyze (sWithSeed, new XMLPermSettings ().setSeed (0)).getSeed ());
+    assertEquals (XMLPermTestHelper.generate (sBody),
+                  XMLPermTestHelper.generate (sWithSeed, new XMLPermSettings ().setSeed (0)));
+    assertEquals (0, XMLPermTestHelper.analyze (sBody, new XMLPermSettings ()).getSeed ());
+    assertTrue (new XMLPermSettings ().setSeed (0).getClone ().isSeedExplicit ());
+    assertFalse (new XMLPermSettings ().getClone ().isSeedExplicit ());
+
+    // Both keys together
+    final XMLPermAnalysis aBoth = XMLPermTestHelper.analyze ("<?xmlperm notation=\"xmute\" seed=\"-3\"?>" + sBody,
+                                                             new XMLPermSettings ());
+    assertFalse (aBoth.hasErrors ());
+    assertEquals (-3, aBoth.getSeed ());
+    assertEquals (CXMLPerm.PI_TARGET_XMUTE, aBoth.getNotation ());
+
+    assertSingleError ("<?xmlperm seed=\"abc\"?>" + sBody, "Invalid value 'abc' of key 'seed'. An integer is required");
+    assertSingleError ("<?xmlperm seed?>" + sBody, "The key 'seed' of the document declaration requires a value");
   }
 
   @Test

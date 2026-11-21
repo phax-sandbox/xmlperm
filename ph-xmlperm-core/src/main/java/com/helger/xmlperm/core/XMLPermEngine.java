@@ -39,6 +39,7 @@ import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.functional.IThrowingConsumer;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayInputStream;
 import com.helger.base.location.SimpleLocation;
+import com.helger.base.string.StringParser;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.diagnostics.error.SingleError;
@@ -181,39 +182,79 @@ public final class XMLPermEngine
   }
 
   /**
-   * Check a notation declaration.
+   * The content of the optional document declaration.
    *
-   * @return The processing instruction target it selects, or <code>null</code> if an error was
-   *         reported.
+   * @param notation
+   *        The selected processing instruction target. <code>null</code> for both.
+   * @param seed
+   *        The seed for random values. <code>null</code> if not set.
+   */
+  private record DocumentDeclaration (@Nullable String notation, @Nullable Long seed)
+  {}
+
+  /**
+   * Check a document declaration.
+   *
+   * @return The content, or <code>null</code> if an error was reported.
    */
   @Nullable
-  private static String _checkNotation (@NonNull final ProcessingInstruction aPI,
-                                        @NonNull final MutationParameters aParams,
-                                        final boolean bHasNotation,
-                                        @NonNull final Consumer <String> aErrorHandler)
+  private static DocumentDeclaration _checkDocumentDeclaration (@NonNull final ProcessingInstruction aPI,
+                                                                @NonNull final MutationParameters aParams,
+                                                                final boolean bHasDocumentDeclaration,
+                                                                @NonNull final Consumer <String> aErrorHandler)
   {
-    if (bHasNotation)
+    if (bHasDocumentDeclaration)
     {
-      aErrorHandler.accept ("Only one notation declaration is allowed");
+      aErrorHandler.accept ("Only one document declaration is allowed");
       return null;
     }
     if (!_isBeforeDocumentElement (aPI))
     {
-      aErrorHandler.accept ("The notation declaration must be placed before the root element");
+      aErrorHandler.accept ("The document declaration must be placed before the root element");
       return null;
     }
-    if (aParams.getAllKeys ().size () != 1 || aParams.getCount (CXMLPerm.KEY_NOTATION) != 1)
+    for (final String sKey : aParams.getAllKeys ())
     {
-      aErrorHandler.accept ("The notation declaration may only contain the key '" + CXMLPerm.KEY_NOTATION + "' once");
-      return null;
+      if (!CXMLPerm.isDocumentKey (sKey) || aParams.getCount (sKey) != 1)
+      {
+        aErrorHandler.accept ("The document declaration may only contain the keys '" + CXMLPerm.KEY_NOTATION +
+                              "' and '" + CXMLPerm.KEY_SEED + "', each once");
+        return null;
+      }
+      if (aParams.getFirst (sKey) == null)
+      {
+        aErrorHandler.accept ("The key '" + sKey + "' of the document declaration requires a value");
+        return null;
+      }
     }
-    final String sValue = aParams.getFirst (CXMLPerm.KEY_NOTATION);
-    for (final String sTarget : new String [] { CXMLPerm.PI_TARGET_XMUTE, CXMLPerm.PI_TARGET_XMLPERM })
-      if (sTarget.equalsIgnoreCase (sValue))
-        return sTarget;
-    aErrorHandler.accept ("Invalid value '" + sValue + "' of key '" + CXMLPerm.KEY_NOTATION + "'. Allowed are '" +
-                          CXMLPerm.PI_TARGET_XMUTE + "' and '" + CXMLPerm.PI_TARGET_XMLPERM + "'");
-    return null;
+
+    String sNotation = null;
+    if (aParams.has (CXMLPerm.KEY_NOTATION))
+    {
+      final String sValue = aParams.getFirst (CXMLPerm.KEY_NOTATION);
+      for (final String sTarget : new String [] { CXMLPerm.PI_TARGET_XMUTE, CXMLPerm.PI_TARGET_XMLPERM })
+        if (sTarget.equalsIgnoreCase (sValue))
+          sNotation = sTarget;
+      if (sNotation == null)
+      {
+        aErrorHandler.accept ("Invalid value '" + sValue + "' of key '" + CXMLPerm.KEY_NOTATION + "'. Allowed are '" +
+                              CXMLPerm.PI_TARGET_XMUTE + "' and '" + CXMLPerm.PI_TARGET_XMLPERM + "'");
+        return null;
+      }
+    }
+
+    Long aSeed = null;
+    if (aParams.has (CXMLPerm.KEY_SEED))
+    {
+      final String sValue = aParams.getFirst (CXMLPerm.KEY_SEED);
+      aSeed = StringParser.parseLongObj (sValue.trim ());
+      if (aSeed == null)
+      {
+        aErrorHandler.accept ("Invalid value '" + sValue + "' of key '" + CXMLPerm.KEY_SEED + "'. An integer is required");
+        return null;
+      }
+    }
+    return new DocumentDeclaration (sNotation, aSeed);
   }
 
   private static void _validateKeys (@NonNull final MutationParameters aParams,
@@ -338,16 +379,16 @@ public final class XMLPermEngine
     final Document aDoc = XMLPermDOMReader.read (InputSourceFactory.create (aXML), aErrorList);
     final ICommonsList <MutationDeclaration> aDecls = new CommonsArrayList <> ();
     if (aDoc == null)
-      return new XMLPermAnalysis (sResourceID, null, aDecls, aErrorList);
+      return new XMLPermAnalysis (sResourceID, null, aDecls, aErrorList, m_aSettings.getSeed (), null);
 
     final ICommonsList <ProcessingInstruction> aAllPIs = new CommonsArrayList <> ();
     _collectDeclarationPIsRecursive (aDoc, aAllPIs);
     final ICommonsList <Integer> aAllLines = _readDeclarationLines (aXML);
 
-    // The optional notation declaration selects the processing instruction target of the
-    // declarations
-    ProcessingInstruction aNotationPI = null;
-    String sNotation = null;
+    // The optional document declaration selects the processing instruction target of the
+    // declarations and the seed
+    ProcessingInstruction aDocDeclPI = null;
+    DocumentDeclaration aDocDecl = null;
     final ICommonsList <ProcessingInstruction> aPIs = new CommonsArrayList <> ();
     final ICommonsList <Integer> aLines = new CommonsArrayList <> ();
     for (int i = 0; i < aAllPIs.size (); ++i)
@@ -355,21 +396,21 @@ public final class XMLPermEngine
       final ProcessingInstruction aPI = aAllPIs.get (i);
       final int nLine = i < aAllLines.size () ? aAllLines.get (i).intValue () : -1;
       final MutationParameters aParams = DeclarationParser.parse (aPI.getData (), x -> {});
-      if (aParams != null && aParams.has (CXMLPerm.KEY_NOTATION))
+      if (aParams != null && (aParams.has (CXMLPerm.KEY_NOTATION) || aParams.has (CXMLPerm.KEY_SEED)))
       {
-        final String sTarget = _checkNotation (aPI,
+        final DocumentDeclaration aChecked = _checkDocumentDeclaration (aPI,
                                                aParams,
-                                               aNotationPI != null,
+                                               aDocDeclPI != null,
                                                sErrorText -> aErrorList.add (SingleError.builderError ()
                                                                                         .errorLocation (new SimpleLocation (sResourceID,
                                                                                                                             nLine,
                                                                                                                             -1))
                                                                                         .errorText (sErrorText)
                                                                                         .build ()));
-        if (sTarget != null)
+        if (aChecked != null)
         {
-          aNotationPI = aPI;
-          sNotation = sTarget;
+          aDocDeclPI = aPI;
+          aDocDecl = aChecked;
         }
       }
       else
@@ -378,6 +419,10 @@ public final class XMLPermEngine
         aLines.add (Integer.valueOf (nLine));
       }
     }
+    final String sNotation = aDocDecl == null ? null : aDocDecl.notation ();
+    // An explicitly set seed overrides the one of the document
+    final long nSeed = m_aSettings.isSeedExplicit () || aDocDecl == null || aDocDecl.seed () == null ? m_aSettings.getSeed ()
+                                                                                                     : aDocDecl.seed ().longValue ();
     if (sNotation != null)
     {
       // Declarations of the other target stay in the document
@@ -395,7 +440,7 @@ public final class XMLPermEngine
                                    .errorLocation (new SimpleLocation (sResourceID))
                                    .errorText ("The document uses both '" + CXMLPerm.PI_TARGET_XMUTE + "' and '" +
                                                CXMLPerm.PI_TARGET_XMLPERM +
-                                               "' declarations. Select one with a notation declaration like <?" +
+                                               "' declarations. Select one with a document declaration like <?" +
                                                CXMLPerm.PI_TARGET_XMLPERM + " " + CXMLPerm.KEY_NOTATION +
                                                "=\"" + CXMLPerm.PI_TARGET_XMUTE + "\"?> before the root element")
                                    .build ());
@@ -425,7 +470,7 @@ public final class XMLPermEngine
 
       // Each declaration gets its own random generator, so that the values of one declaration do not
       // depend on the other declarations
-      final Random aRandom = new Random (m_aSettings.getSeed () * 31 + aDecl.getIndex ());
+      final Random aRandom = new Random (nSeed * 31 + aDecl.getIndex ());
       final MapBasedNamespaceContext aNSCtx = XMLPermDOMHelper.getInScopeNamespaceContext (aPI);
       final MutationContext aCtx = new MutationContext (aParams, aNSCtx, aRandom, sErrorText -> {
         aDecl.setHasErrors ();
@@ -463,13 +508,13 @@ public final class XMLPermEngine
       // references to the document, so they stay valid.
       for (final ProcessingInstruction aPI : aPIs)
         XMLPermDOMHelper.removeWithPrecedingWhitespace (aPI);
-      if (aNotationPI != null)
-        XMLPermDOMHelper.removeWithPrecedingWhitespace (aNotationPI);
+      if (aDocDeclPI != null)
+        XMLPermDOMHelper.removeWithPrecedingWhitespace (aDocDeclPI);
       for (final MutationDeclaration aDecl : aDecls)
         for (final MutationDeclaration.Target aTarget : aDecl.targets ())
           aTarget.setLocator (TargetLocator.create (aTarget.getTarget ()));
     }
-    return new XMLPermAnalysis (sResourceID, aDoc, aDecls, aErrorList);
+    return new XMLPermAnalysis (sResourceID, aDoc, aDecls, aErrorList, nSeed, sNotation);
   }
 
   /**

@@ -62,8 +62,10 @@ final class ManifestHelper
   static IJsonObject getSettingsJson (@NonNull final XMLPermSettings aSettings,
                                       @NonNull final CliXsdOptions aXsdOptions)
   {
-    final IJsonObject ret = new JsonObject ().add ("seed", aSettings.getSeed ())
-                                             .add ("combine", aSettings.isCombine ());
+    final IJsonObject ret = new JsonObject ();
+    if (aSettings.isSeedExplicit ())
+      ret.add ("seed", aSettings.getSeed ());
+    ret.add ("combine", aSettings.isCombine ());
     if (aSettings.isCombine ())
       ret.add ("maxCombinations", aSettings.getMaxCombinations ());
     if (aXsdOptions.isValidationRequested ())

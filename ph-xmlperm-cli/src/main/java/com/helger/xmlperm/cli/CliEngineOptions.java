@@ -34,8 +34,10 @@ final class CliEngineOptions
   /** The seed for random values. */
   @Option (names = "--seed",
            paramLabel = "NUMBER",
-           description = "The seed for random values (default: ${DEFAULT-VALUE}). The same seed creates the same documents.")
-  long m_nSeed = XMLPermSettings.DEFAULT_SEED;
+           description = "The seed for random values. Overrides the seed of the document declaration (default: the seed of the document declaration, else " +
+                         XMLPermSettings.DEFAULT_SEED +
+                         "). The same seed creates the same documents.")
+  Long m_aSeed;
 
   /** <code>true</code> for combine mode. */
   @Option (names = "--combine",
@@ -66,6 +68,9 @@ final class CliEngineOptions
   {
     if (m_nMaxCombinations <= 0)
       throw new ParameterException (aSpec.commandLine (), "The value of --max-combinations must be greater than 0");
-    return new XMLPermSettings ().setSeed (m_nSeed).setCombine (m_bCombine).setMaxCombinations (m_nMaxCombinations);
+    final XMLPermSettings ret = new XMLPermSettings ().setCombine (m_bCombine).setMaxCombinations (m_nMaxCombinations);
+    if (m_aSeed != null)
+      ret.setSeed (m_aSeed.longValue ());
+    return ret;
   }
 }

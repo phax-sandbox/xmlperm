@@ -39,6 +39,7 @@ public class XMLPermSettings
   public static final long DEFAULT_MAX_COMBINATIONS = 10_000;
 
   private long m_nSeed = DEFAULT_SEED;
+  private boolean m_bSeedExplicit = false;
   private boolean m_bCombine = DEFAULT_COMBINE;
   private long m_nMaxCombinations = DEFAULT_MAX_COMBINATIONS;
   private MutatorRegistry m_aMutatorRegistry = MutatorRegistry.getDefaultInstance ();
@@ -50,8 +51,8 @@ public class XMLPermSettings
   {}
 
   /**
-   * @return The seed for all random values. Runs with the same seed over the same input create the
-   *         same documents.
+   * @return The seed for all random values ({@link #DEFAULT_SEED} if none was set). Runs with the
+   *         same seed over the same input create the same documents.
    */
   public long getSeed ()
   {
@@ -59,6 +60,17 @@ public class XMLPermSettings
   }
 
   /**
+   * @return <code>true</code> if the seed was set with {@link #setSeed(long)}. An explicit seed
+   *         overrides the seed of a document declaration, the default seed does not.
+   */
+  public boolean isSeedExplicit ()
+  {
+    return m_bSeedExplicit;
+  }
+
+  /**
+   * Set the seed explicitly. It overrides the seed of a document declaration.
+   *
    * @param nSeed
    *        The seed for all random values.
    * @return this for chaining
@@ -67,6 +79,7 @@ public class XMLPermSettings
   public XMLPermSettings setSeed (final long nSeed)
   {
     m_nSeed = nSeed;
+    m_bSeedExplicit = true;
     return this;
   }
 
@@ -143,16 +156,19 @@ public class XMLPermSettings
   @NonNull
   public XMLPermSettings getClone ()
   {
-    return new XMLPermSettings ().setSeed (m_nSeed)
-                                 .setCombine (m_bCombine)
-                                 .setMaxCombinations (m_nMaxCombinations)
-                                 .setMutatorRegistry (m_aMutatorRegistry);
+    final XMLPermSettings ret = new XMLPermSettings ().setCombine (m_bCombine)
+                                                      .setMaxCombinations (m_nMaxCombinations)
+                                                      .setMutatorRegistry (m_aMutatorRegistry);
+    if (m_bSeedExplicit)
+      ret.setSeed (m_nSeed);
+    return ret;
   }
 
   @Override
   public String toString ()
   {
     return new ToStringGenerator (null).append ("Seed", m_nSeed)
+                                       .append ("SeedExplicit", m_bSeedExplicit)
                                        .append ("Combine", m_bCombine)
                                        .append ("MaxCombinations", m_nMaxCombinations)
                                        .getToString ();

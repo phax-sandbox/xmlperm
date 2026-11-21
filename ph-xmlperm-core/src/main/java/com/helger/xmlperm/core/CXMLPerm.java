@@ -45,11 +45,16 @@ public final class CXMLPerm
   public static final String PI_TARGET_XMLPERM = "xmlperm";
 
   /**
-   * The only key of the optional notation declaration before the root element. Its value is
+   * Key of the optional document declaration before the root element. Its value is
    * {@value #PI_TARGET_XMUTE} or {@value #PI_TARGET_XMLPERM}; only declarations with that processing
    * instruction target are processed then.
    */
   public static final String KEY_NOTATION = "notation";
+  /**
+   * Key of the optional document declaration before the root element: the seed for random values,
+   * used unless the caller sets a seed explicitly.
+   */
+  public static final String KEY_SEED = "seed";
 
   /** The required key with the name of the mutator */
   public static final String KEY_MUTATOR = "mutator";
@@ -106,6 +111,18 @@ public final class CXMLPerm
   public static boolean isDeclarationPITarget (@Nullable final String sPITarget)
   {
     return PI_TARGET_XMUTE.equals (sPITarget) || PI_TARGET_XMLPERM.equals (sPITarget);
+  }
+
+  /**
+   * Check if a key is one of the keys of the document declaration.
+   *
+   * @param sKey
+   *        The lower case key. May be <code>null</code>.
+   * @return <code>true</code> if it is {@value #KEY_NOTATION} or {@value #KEY_SEED}.
+   */
+  public static boolean isDocumentKey (@Nullable final String sKey)
+  {
+    return KEY_NOTATION.equals (sKey) || KEY_SEED.equals (sKey);
   }
 
   /**

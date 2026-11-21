@@ -33,9 +33,11 @@ Model and SPI: `IMutatorSPI` (ServiceLoader), `IMutationTarget`, `IMutationVaria
 
 ### ph-xmlperm-core
 - `XMLPermEngine.analyze` parses the input once (`XMLPermDOMReader`: namespace aware, no coalescing, comments
-  kept, DOCTYPE disallowed), finds `xmute`/`xmlperm` PIs in document order (an optional notation declaration
-  `<?xmlperm notation="xmute|xmlperm"?>` before the root selects one target and the other target's PIs stay in the
-  output; without it, mixing both targets is an error), parses them (`DeclarationParser`),
+  kept, DOCTYPE disallowed), finds `xmute`/`xmlperm` PIs in document order (an optional document declaration
+  before the root, a PI with only the keys `notation`/`seed`: `notation` selects one target and the other target's
+  PIs stay in the output, without it mixing both targets is an error; `seed` is used unless
+  `XMLPermSettings.isSeedExplicit` - the CLI `--seed` has no default for that reason; the effective seed is
+  `XMLPermAnalysis.getSeed`), parses them (`DeclarationParser`),
   validates keys against `CXMLPerm` common keys and the mutator's `MutatorParam`s, resolves targets
   (`TargetResolver`) and lets the mutator create the variants. Line numbers come from a second StAX pass
   (StAX reports the PI end; the start line is derived by counting newlines in the PI data).

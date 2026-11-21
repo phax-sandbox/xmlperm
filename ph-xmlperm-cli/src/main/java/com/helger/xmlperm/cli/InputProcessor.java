@@ -196,6 +196,9 @@ final class InputProcessor
     final IJsonObject ret = new JsonObject ().add ("file", aFile.getPath ()).add ("baseName", sBaseName);
 
     final XMLPermAnalysis aAnalysis = m_aEngine.analyze (aFile.toPath ());
+    ret.add ("seed", aAnalysis.getSeed ());
+    if (aAnalysis.getNotation () != null)
+      ret.add ("notation", aAnalysis.getNotation ());
     CliHelper.logErrors (m_aLog, aAnalysis.getErrorList ());
     if (!aAnalysis.getErrorList ().isEmpty ())
       ret.add ("messages", ManifestHelper.getErrorsJson (aAnalysis.getErrorList ()));
