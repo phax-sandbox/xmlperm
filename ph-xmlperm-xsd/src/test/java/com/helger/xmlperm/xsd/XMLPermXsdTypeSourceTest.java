@@ -117,6 +117,34 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testEnumerationFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:simpleType name='Currency'><xs:restriction base='xs:token'>" +
+                           "<xs:enumeration value='EUR'/><xs:enumeration value='USD'/><xs:enumeration value='GBP'/>" +
+                           "</xs:restriction></xs:simpleType>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence><xs:element name='c' type='Currency'/>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final XMLPermAnalysis aAnalysis = aEngine.analyze ("<r><?xmute mutator=\"enumeration\"?><c>EUR</c></r>".getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aDerived = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (x.getAllAppliedMutations ().toString () + ": " + aCheck, aCheck.isExpectationMet ());
+      if (x.isSchemaExpectationDerived ())
+        aDerived.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName ());
+    });
+    // lower case, changed character, truncated, extended, empty, placeholder
+    assertEquals (aDerived.toString (), 6, aDerived.size ());
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),

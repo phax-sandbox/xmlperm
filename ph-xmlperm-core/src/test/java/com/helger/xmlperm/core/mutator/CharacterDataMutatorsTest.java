@@ -171,6 +171,28 @@ public final class CharacterDataMutatorsTest
   }
 
   @Test
+  public void testEnumeration ()
+  {
+    // Valid codes except the current one, then the invalid ones derived from the first code
+    assertResults ("<r><?xmute mutator=\"enumeration\" codes=\"EUR,USD,GBP\"?><a>EUR</a></r>",
+                   "<r><a>USD</a></r>",
+                   "<r><a>GBP</a></r>",
+                   "<r><a>eur</a></r>",
+                   "<r><a>EUS</a></r>",
+                   "<r><a>EU</a></r>",
+                   "<r><a>EURX</a></r>",
+                   "<r><a/></r>",
+                   "<r><a>XXX-INVALID</a></r>");
+    // Alias, a limited number of valid codes: the first, the last and random ones
+    final ICommonsList <String> aResults = XMLPermTestHelper.generate ("<r><?xmute mutator=\"codelist\" codes=\"A|B|C|D|E|F\" separator=\"|\" mode=\"valid\" max=\"3\"?><a>x</a></r>");
+    assertEquals (3, aResults.size ());
+    assertEquals ("<r><a>A</a></r>", aResults.get (0));
+    assertEquals ("<r><a>F</a></r>", aResults.get (1));
+
+    assertSingleError ("<r><?xmute mutator=\"enumeration\"?><a>x</a></r>", "or a schema type with an enumeration is required");
+  }
+
+  @Test
   public void testCase ()
   {
     assertResults ("<r><?xmute mutator=\"case\"?><a>Hello</a></r>", "<r><a>HELLO</a></r>", "<r><a>hello</a></r>");
