@@ -33,5 +33,6 @@ com.helger.xmlperm.core.mutator.UnwrapMutator
 com.helger.xmlperm.core.mutator.ValuesMutator
 com.helger.xmlperm.core.mutator.WhitespaceMutator
 com.helger.xmlperm.core.mutator.WrapMutator
+com.helger.xmlperm.core.mutator.XmlAttributesMutator
 com.helger.xmlperm.core.mutator.XmlDeclarationMutator
 com.helger.xmlperm.core.mutator.XsiTypeMutator

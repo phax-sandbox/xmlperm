@@ -188,6 +188,16 @@ public final class StructureMutatorsTest
   }
 
   @Test
+  public void testXmlAttributes ()
+  {
+    assertResults ("<r><?xmute mutator=\"xml-attributes\"?><a xml:lang=\"de\"/></r>",
+                   "<r><a/></r>",
+                   "<r><a xml:lang=\"de\" xml:space=\"preserve\"/></r>",
+                   "<r><a xml:base=\"urn:xmlperm:base\" xml:lang=\"de\"/></r>",
+                   "<r><a xml:id=\"xmlperm-id-1\" xml:lang=\"de\"/></r>");
+  }
+
+  @Test
   public void testMove ()
   {
     // All positions for the middle element

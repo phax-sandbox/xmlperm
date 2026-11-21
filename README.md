@@ -156,6 +156,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `namespace` | element | - | The namespace written differently without changing the expanded name: another prefix, the default namespace instead of a prefix (or a prefix instead of the default namespace), the declaration moved to the root element; and as counterpart another namespace (URI with trailing `/`, or `urn:xmlperm:other`). The serialiser declares namespaces as needed, so all other names keep their namespaces |
 | `xsi-type` | element | `types` (qualified names) | `xsi:type` set to each given type and to an unknown type (known to be invalid for an element the schema declares), and an existing `xsi:type` removed. Prefixes are declared on the element if needed |
 | `attribute-order` | element | - | The attributes written in reverse and in a random order (meaningless in XML, but relevant for signatures and comparisons); namespace declarations keep their place |
+| `xml-attributes` | element | `attributes` (`lang`, `space`, `base`, `id`; default all) | `xml:lang`, `xml:space`, `xml:base` and `xml:id` added (or removed if present) - allowed by XML on every element, often not by strict schemas |
 | `rename` | element, attribute | `name`, `namespace`, `no-namespace` | One per name, per namespace, and one without namespace |
 | `insert` (`add`) | all | `xml`, `position` (`before`, `after` default, `first-child`, `last-child`), `value` | One per fragment and position; for a missing attribute one per value |
 | `replace` | element, text, CDATA, comment | `xml` (required) | The target replaced by each fragment |
@@ -485,7 +486,8 @@ v1.0.0 - work in progress
 * The `xml-declaration` mutator for variants of the XML declaration
 * The `attribute-order` mutator writes attributes in other orders
 * The `unicode-normalization` mutator for Unicode normalisation forms
-* 37 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
+* The `xml-attributes` mutator for the attributes of the XML namespace
+* 38 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)
