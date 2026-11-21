@@ -153,6 +153,24 @@ public final class CharacterDataMutatorsTest
   }
 
   @Test
+  public void testBoolean ()
+  {
+    assertResults ("<r><?xmute mutator=\"boolean\" mode=\"lexical,negated\"?><a>true</a></r>",
+                   "<r><a>1</a></r>",
+                   "<r><a>false</a></r>");
+    // Whitespace is collapsed, the spelling is kept for negation
+    assertResults ("<r><?xmute mutator=\"boolean\" mode=\"lexical,negated\"?><a> 0 </a></r>",
+                   "<r><a>false</a></r>",
+                   "<r><a>1</a></r>");
+    final ICommonsList <String> aInvalid = XMLPermTestHelper.generate ("<r><?xmute mutator=\"boolean\" mode=\"invalid\"?><a>x</a></r>");
+    assertEquals (14, aInvalid.size ());
+    assertEquals ("<r><a>TRUE</a></r>", aInvalid.getFirstOrNull ());
+    assertEquals ("<r><a/></r>", aInvalid.getLastOrNull ());
+
+    assertSingleError ("<r><?xmute mutator=\"boolean\"?><a>x</a></r>", "is not an xs:boolean");
+  }
+
+  @Test
   public void testCase ()
   {
     assertResults ("<r><?xmute mutator=\"case\"?><a>Hello</a></r>", "<r><a>HELLO</a></r>", "<r><a>hello</a></r>");

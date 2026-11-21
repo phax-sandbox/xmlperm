@@ -133,6 +133,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `number` | character content | `mode` (`boundary`, `precision`, `lexical`, `invalid`, `relative`; default all applicable), `type` (`decimal` default, `integer`, `double`), `min-inclusive`, `max-inclusive`, `min-exclusive`, `max-exclusive`, `total-digits`, `fraction-digits` | See below |
 | `regex` | character content | `expression` (required, repeatable): `/pattern/replacement/flags` | One per expression that matches (see below) |
 | `pattern` (in `ph-xmlperm-xsd`) | character content | `pattern` (repeatable, alternatives; default: the pattern facets of the schema type), `mode` (`match`, `violate`; default both) | Values matching and violating XSD patterns (see below) |
+| `boolean` | character content | `mode` (`lexical`, `negated`, `invalid`; default all) | The other spelling of the value (`true`/`1`), the negated value in the same spelling, and invalid values (`TRUE`, `yes`, `on`, `t`, `01`, `2`, empty, ...), which are known to be invalid unless the schema type is not boolean |
 | `case` | character content | `mode` (`upper`, `lower`; default both) | One per mode |
 | `chars` | character content | `set` (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`, `zwsp`, `bom`, `rtl`, `combining`, `latin1`, `cjk`, `emoji`; default all), `position` (`prefix`, `suffix` default, `replace`) | One per set and position |
 | `to-cdata` | element, text | - | The text becomes a CDATA section |
@@ -444,7 +445,8 @@ v1.0.0 - work in progress
 * Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
 * XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
 * The `pattern` mutator (`ph-xmlperm-xsd`) creates values matching and violating XSD pattern facets, from a parameter or the schema type
-* 22 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
+* The `boolean` mutator for `xs:boolean` values
+* 23 built-in mutators, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`) for elements, attributes, text, CDATA and comments
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)
