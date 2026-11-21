@@ -29,6 +29,7 @@ Each generated document contains exactly one mutation and none of the declaratio
 * **`ph-xmlperm-api`** - the mutation model and the mutator SPI (`IMutatorSpi`, `IMutationTarget`, `IMutationVariant`, `IMutationContext`, `MutationParameters`).
 * **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XmlPermEngine`).
 * **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XmlPermXsdValidator`), and the schema types of the targets for mutators such as `number` (`XmlPermXsdTypeSource`).
+* **`ph-xmlperm-coverage`** - creates the mutation declarations that cover the checks of an XML Schema for an instance (`XmlPermCoverageGenerator`, see "Schema coverage").
 * **`ph-xmlperm-schematron`** - optional Schematron validation of the generated documents against their declared rule expectations (`XmlPermSchematronValidator`). It depends only on the ph-schematron API: the application chooses the conversion and the XSLT processor (see "Schematron validation").
 * **`ph-xmlperm-genericode`** - genericode 1.0 code lists for the `enumeration` mutator, read with [ph-genericode](https://github.com/phax/ph-genericode) (`GenericodeCodeListLoader`). It needs a JAXB runtime (e.g. `com.sun.xml.bind:jaxb-impl`), which the application provides.
 * **`ph-xmlperm-report`** - the report of a run (settings, seeds, declarations, documents, expectations, validation results) and its JSON and XML writers (`XmlPermReport`, XML Schema `schemas/xmlperm-report-1.xsd`).
@@ -308,6 +309,38 @@ documents are ignored. If the validator cannot decide because a construct is not
 verdict is `NO_VERDICT`, which only meets an unspecified expectation. `checkBaseDocument` validates
 the input without mutations (and without declarations), which is expected to be valid.
 
+## Schema coverage
+
+Instead of writing declarations by hand, `ph-xmlperm-coverage` creates them from an XML Schema: it
+assesses a (valid) instance with the schema and inserts before every element the declarations that test
+what the schema says about it:
+
+| Schema information | Declaration |
+|--------------------|-------------|
+| minOccurs/maxOccurs of the element (once per group of same-named siblings) | `occurrence` |
+| `nillable="true"` | `nil` |
+| fixed or default value of the element or of an attribute (also of absent attributes) | `fixed-default` |
+| numeric simple type | `number` |
+| `xs:date`, `xs:dateTime`, `xs:time`, `xs:gYear`, `xs:gYearMonth` | `datetime` |
+| `xs:boolean` | `boolean` |
+| `xs:ID`, `xs:IDREF` | `id-ref` |
+| enumeration | `enumeration` |
+| pattern facets | `pattern` |
+| length facets of a string type | `length` |
+| required attribute | `remove` with `schema-invalid` |
+
+The value mutators apply to the simple content of an element and to every attribute. The generated
+declarations carry an `id` (`coverage-1`, ...) and use the processing instruction target of existing
+declarations (`xmlperm` if there are none), so existing declarations stay valid. The result can be run
+directly with the same schema: the mutators derive which variants are invalid, and the validation
+confirms them. Attributes whose namespace prefix is declared on the element itself cannot be addressed
+by a declaration before it and are reported as not covered.
+
+```bash
+java -jar ph-xmlperm-cli-x.y.z-shaded.jar coverage --xsd invoice.xsd -o invoice-covered.xml invoice.xml
+java -jar ph-xmlperm-cli-x.y.z-shaded.jar check --xsd invoice.xsd invoice-covered.xml
+```
+
 ## Schematron validation
 
 `schematron-invalid` lists the IDs of the Schematron rules (assertions or reports) that must fire for a
@@ -347,6 +380,7 @@ java -jar ph-xmlperm-cli-x.y.z-shaded.jar <command> [options]
 | `generate -o DIR FILE...` | Create the documents of all inputs in `DIR` (created if needed, existing files are overwritten) together with the report `xmlperm-report.json` (see `--report-format`). Inputs must have different base names |
 | `check FILE...` | Check the declarations and list them with their variant counts, without writing anything. With `--xsd` the documents are created in memory and validated |
 | `mutators [NAME...]` | List all or the named mutators with their targets and parameters |
+| `coverage --xsd FILE -o FILE FILE` | Write the input with the declarations that cover the checks of the XML Schema (see "Schema coverage") |
 | `help [COMMAND]` | Show the help of a command |
 | `generate-completion` | Create a bash/zsh completion script |
 
@@ -514,6 +548,7 @@ v1.0.0 - work in progress
 * Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
 * XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
 * The `pattern` mutator (`ph-xmlperm-xsd`) creates values matching and violating XSD pattern facets, from a parameter or the schema type
+* Schema coverage: the declarations covering the checks of an XML Schema are created for an instance (`ph-xmlperm-coverage`, CLI command `coverage`)
 * Schematron validation against the `schematron-valid`/`schematron-invalid` rule expectations (`ph-xmlperm-schematron`, only the ph-schematron API; the CLI uses SchXslt2 or the ISO skeleton with phoxtrot)
 * The `boolean` mutator for `xs:boolean` values
 * The `enumeration` (`codelist`) mutator for code lists, from a parameter, a genericode file (`ph-xmlperm-genericode`) or the schema enumeration

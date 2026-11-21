@@ -42,6 +42,7 @@ import picocli.CommandLine.Spec;
           subcommands = { GenerateCommand.class,
                           CheckCommand.class,
                           MutatorsCommand.class,
+                          CoverageCommand.class,
                           HelpCommand.class,
                           AutoComplete.GenerateCompletion.class })
 public final class XmlPermCli implements Callable <Integer>

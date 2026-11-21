@@ -84,6 +84,11 @@
         <artifactId>ph-xmlperm-schematron</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>com.helger.xmlperm</groupId>
+        <artifactId>ph-xmlperm-coverage</artifactId>
+        <version>${project.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 </project>

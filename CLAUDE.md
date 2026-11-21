@@ -21,7 +21,7 @@ The project is "XMLPerm" (XML permutations). GitHub repository `phax/xmlperm`, M
 ## Architecture
 
 **Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd`, `ph-xmlperm-report`,
-`ph-xmlperm-genericode` and `ph-xmlperm-schematron` (each on core only) <- `ph-xmlperm-cli`. Schematron expectations
+`ph-xmlperm-genericode` and `ph-xmlperm-schematron` (each on core only), `ph-xmlperm-coverage` (on xsd) <- `ph-xmlperm-cli`. Schematron expectations
 (`schematron-valid`/`-invalid`, rule IDs separated by whitespace; `MutationDeclaration.getSchematron*RuleIDs`,
 combined per document in `MutationResult.getSchematronRuleIDsToFire`/`NotToFire`) are evaluated by
 `ph-xmlperm-schematron`.
@@ -110,6 +110,14 @@ the type. Nodes are keyed by the element-only position path
 (`XmlPermDomHelper.getElementPath`), which both parsers agree on. Mutators read it via
 `IMutationContext.getSchemaTypeInfo`; without a source it is `null` and mutators use their parameters only - every
 mutator must keep working without a schema. The CLI sets the source whenever `--xsd` is given.
+
+### ph-xmlperm-coverage
+`XmlPermCoverageGenerator` assesses an instance with `XmlPermXsdTypeSource` (element positions collected before any
+insertion) and inserts declarations before each element: `occurrence` (once per same-named sibling group, only if the
+occurrence is known), `nil`, `fixed-default`, the value mutators by built-in type / facets (`_getValueMutators`), and
+`remove ... schema-invalid` for required attributes. It only adds declarations whose variants are proven by the
+mutators themselves - never add explicit `schema-valid` claims. The test runs the generated document through the engine
+and validates every result with phoxtrot; keep that end-to-end check when adding mappings. CLI command `coverage`.
 
 ### ph-xmlperm-schematron
 `XmlPermSchematronValidator` takes ready `ISchematronResource`s and depends only on `ph-schematron-api` - never add a
