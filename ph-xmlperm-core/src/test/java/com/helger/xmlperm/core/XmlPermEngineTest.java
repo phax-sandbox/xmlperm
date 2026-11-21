@@ -335,7 +335,7 @@ public final class XmlPermEngineTest
   public void testRegistry ()
   {
     final MutatorRegistry aRegistry = MutatorRegistry.getDefaultInstance ();
-    assertEquals (39, aRegistry.getAllMutators ().size ());
+    assertEquals (40, aRegistry.getAllMutators ().size ());
     assertTrue (aRegistry.getMutatorOfName ("EMPTY") instanceof EmptyMutator);
     assertNotNull (aRegistry.getMutatorOfName ("noop"));
     assertNotNull (aRegistry.getMutatorOfName ("code"));

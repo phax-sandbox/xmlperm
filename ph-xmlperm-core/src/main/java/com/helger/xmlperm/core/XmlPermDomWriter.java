@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Locale;
 
 import javax.xml.XMLConstants;
 
@@ -128,6 +129,8 @@ final class XmlPermDomWriter
   private int m_nTagAttrCount;
   // Only documents with an attribute order are checked for it, to keep the common path fast
   private boolean m_bAttributeOrder;
+  private boolean m_bCharRefs;
+  private String [] m_aTagAttrCharRefs = new String [16];
 
   /**
    * Constructor.
@@ -184,6 +187,22 @@ final class XmlPermDomWriter
    * Latin-1 strings; then runs of bytes that need no escaping are copied as a whole. Bytes of
    * multi-byte UTF-8 sequences are never ASCII, so the ASCII escapes cannot hit them.
    */
+  /** Every character as character reference, decimal or hexadecimal */
+  private void _writeCharRefs (@NonNull final String sText, @NonNull final String sMode) throws IOException
+  {
+    final boolean bHex = XmlPermCharRefs.MODE_HEX.equals (sMode);
+    final StringBuilder aSB = new StringBuilder (sText.length () * 6);
+    sText.codePoints ().forEach (c -> {
+      aSB.append ("&#");
+      if (bHex)
+        aSB.append ('x').append (Integer.toHexString (c).toUpperCase (Locale.ROOT));
+      else
+        aSB.append (c);
+      aSB.append (';');
+    });
+    _writeBytes (_ascii (aSB.toString ()));
+  }
+
   private void _writeEscaped (@NonNull final String sText,
                               final byte @NonNull [] @NonNull [] aEscapes,
                               final boolean @NonNull [] aSafe) throws IOException
@@ -257,9 +276,11 @@ final class XmlPermDomWriter
     {
       m_aTagAttrName = Arrays.copyOf (m_aTagAttrName, m_nTagAttrCount * 2);
       m_aTagAttrValue = Arrays.copyOf (m_aTagAttrValue, m_nTagAttrCount * 2);
+      m_aTagAttrCharRefs = Arrays.copyOf (m_aTagAttrCharRefs, m_nTagAttrCount * 2);
     }
     m_aTagAttrName[m_nTagAttrCount] = sName;
     m_aTagAttrValue[m_nTagAttrCount] = sValue;
+    m_aTagAttrCharRefs[m_nTagAttrCount] = null;
     m_nTagAttrCount++;
   }
 
@@ -431,6 +452,8 @@ final class XmlPermDomWriter
           sName = _getWithPrefix (sName, sRealPrefix);
       }
       _addTagAttribute (sName, aAttr.getValue ());
+      if (m_bCharRefs)
+        m_aTagAttrCharRefs[m_nTagAttrCount - 1] = XmlPermCharRefs.getOfNode (aAttr);
     }
 
     // Finally the namespace of the element itself
@@ -445,7 +468,10 @@ final class XmlPermDomWriter
       _writeByte (' ');
       _writeRaw (m_aTagAttrName[i]);
       _writeBytes (ATTR_START);
-      _writeEscaped (m_aTagAttrValue[i], ATTR_ESCAPES, ATTR_SAFE);
+      if (m_aTagAttrCharRefs[i] != null)
+        _writeCharRefs (m_aTagAttrValue[i], m_aTagAttrCharRefs[i]);
+      else
+        _writeEscaped (m_aTagAttrValue[i], ATTR_ESCAPES, ATTR_SAFE);
       _writeByte ('"');
     }
 
@@ -472,8 +498,14 @@ final class XmlPermDomWriter
         _writeElement ((Element) aNode);
         break;
       case Node.TEXT_NODE:
-        _writeEscaped (aNode.getNodeValue (), TEXT_ESCAPES, TEXT_SAFE);
+      {
+        final String sCharRefs = m_bCharRefs ? XmlPermCharRefs.getOfNode (aNode) : null;
+        if (sCharRefs != null)
+          _writeCharRefs (aNode.getNodeValue (), sCharRefs);
+        else
+          _writeEscaped (aNode.getNodeValue (), TEXT_ESCAPES, TEXT_SAFE);
         break;
+      }
       case Node.CDATA_SECTION_NODE:
         _writeCdata (aNode.getNodeValue ());
         break;
@@ -513,6 +545,7 @@ final class XmlPermDomWriter
   void write (@NonNull final Document aDoc) throws IOException
   {
     m_bAttributeOrder = XmlPermAttributeOrder.isUsed (aDoc);
+    m_bCharRefs = XmlPermCharRefs.isUsed (aDoc);
     _writeBytes (XML_DECLARATION);
     for (Node aChild = aDoc.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
       if (aChild.getNodeType () != Node.DOCUMENT_TYPE_NODE)

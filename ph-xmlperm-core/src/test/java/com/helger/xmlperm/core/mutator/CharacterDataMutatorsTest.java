@@ -242,6 +242,18 @@ public final class CharacterDataMutatorsTest
   }
 
   @Test
+  public void testCharRef ()
+  {
+    assertResults ("<r><?xmute mutator=\"char-ref\"?><a>A\u00E9\uD83D\uDE00</a></r>",
+                   "<r><a>&#65;&#233;&#128512;</a></r>",
+                   "<r><a>&#x41;&#xE9;&#x1F600;</a></r>");
+    assertResults ("<r><?xmute mutator=\"char-ref\" attribute=\"v\"?><a v=\"&lt;1\" w=\"x\"/></r>",
+                   "<r><a v=\"&#60;&#49;\" w=\"x\"/></r>",
+                   "<r><a v=\"&#x3C;&#x31;\" w=\"x\"/></r>");
+    assertSingleError ("<r><?xmute mutator=\"char-ref\"?><a><b/></a></r>", "contains no text node");
+  }
+
+  @Test
   public void testCase ()
   {
     assertResults ("<r><?xmute mutator=\"case\"?><a>Hello</a></r>", "<r><a>HELLO</a></r>", "<r><a>hello</a></r>");

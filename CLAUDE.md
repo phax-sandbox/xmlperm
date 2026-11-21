@@ -62,6 +62,9 @@ Model and SPI: `IMutatorSpi` (ServiceLoader), `IMutationTarget`, `IMutationVaria
   string once and copies runs of bytes found via a `boolean[256]` safe table - keep it that way. ph-commons
   `XMLWriter` is not used: it reorders namespace declarations, writes `<x />` and was 7x slower (still about 2x after
   the `StringReplace`/`XMLCharHelper`/`XMLMaskHelper` fixes in ph-commons 12.7.2: ~170-200 us per 220 KB e-invoice).
+- Writer hints per node (mutators `attribute-order`, `char-ref`): `XmlPermAttributeOrder` (element user data) and
+  `XmlPermCharRefs` (text/attribute user data) mark the document too; the writer only looks for node hints when the
+  document is marked, so the common path stays fast.
 - Document level serialisation (mutators `encoding`, `doctype`, `xml-declaration`): an `XmlPermXmlDeclaration` (built
   last, naming the declared encoding), an `XmlPermDoctype` (written after the XML
   declaration; an entity reference replaces the private-use `XmlPermDoctype.PLACEHOLDER` text) and/or an
