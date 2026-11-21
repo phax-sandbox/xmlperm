@@ -2,6 +2,9 @@
 
 XMLPerm - **XML** **Perm**utations
 
+> **Disclaimer:** this project is experimental and not yet ready for production usage. APIs, the declaration
+> notation and the output may still change without notice.
+
 A Java library to create mutated variants of XML documents for testing XML Schemas, Schematron
 rules and XML processing software. The mutations are declared directly in the XML document with
 processing instructions, in a notation compatible with [xml-mutate](https://github.com/itplr-kosit/xml-mutate).
