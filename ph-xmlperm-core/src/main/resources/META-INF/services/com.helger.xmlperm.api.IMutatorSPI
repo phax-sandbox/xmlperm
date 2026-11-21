@@ -9,6 +9,7 @@ com.helger.xmlperm.core.mutator.IdentityMutator
 com.helger.xmlperm.core.mutator.InsertMutator
 com.helger.xmlperm.core.mutator.LengthMutator
 com.helger.xmlperm.core.mutator.MoveMutator
+com.helger.xmlperm.core.mutator.NilMutator
 com.helger.xmlperm.core.mutator.NumberMutator
 com.helger.xmlperm.core.mutator.OccurrenceMutator
 com.helger.xmlperm.core.mutator.RegexMutator

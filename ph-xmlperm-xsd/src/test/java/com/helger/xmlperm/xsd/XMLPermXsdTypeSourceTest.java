@@ -182,6 +182,44 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testNilFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence>" +
+                           "<xs:element name='n' type='xs:string' nillable='true'/>" +
+                           "<xs:element name='m' type='xs:string'/>" +
+                           "<xs:element name='f' type='xs:string' nillable='true' fixed='F'/>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final XMLPermAnalysis aAnalysis = aEngine.analyze (("<r><?xmute mutator=\"nil\"?><n>a</n>" +
+                                                        "<?xmute mutator=\"nil\"?><m>b</m>" +
+                                                        "<?xmute mutator=\"nil\"?><f>F</f></r>").getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aDerived = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (x.getAllAppliedMutations ().toString () + ": " + aCheck, aCheck.isExpectationMet ());
+      if (x.isSchemaExpectationDerived ())
+        aDerived.add (x.getAllAppliedMutations ().getFirstOrNull ().declaration ().getIndex () +
+                      " " +
+                      x.getAllAppliedMutations ().getFirstOrNull ().variantName ());
+    });
+    // n: only nil with content; m: everything; f: nil (fixed) and nil with content
+    assertEquals (new CommonsArrayList <> ("1 nil with content",
+                                           "2 nil",
+                                           "2 nil with content",
+                                           "2 nil false",
+                                           "3 nil",
+                                           "3 nil with content"),
+                  aDerived);
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),

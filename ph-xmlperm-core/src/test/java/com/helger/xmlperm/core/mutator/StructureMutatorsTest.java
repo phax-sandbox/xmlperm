@@ -89,6 +89,40 @@ public final class StructureMutatorsTest
   }
 
   @Test
+  public void testNil ()
+  {
+    assertResults ("<r><?xmute mutator=\"nil\"?><a x=\"1\">text<b/></a></r>",
+                   "<r><a xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" x=\"1\" xsi:nil=\"true\"/></r>",
+                   "<r><a xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" x=\"1\" xsi:nil=\"true\">text<b/></a></r>",
+                   "<r><a xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" x=\"1\" xsi:nil=\"false\">text<b/></a></r>");
+    // An XSI prefix in scope is reused, an empty element has no "with content" variant
+    assertResults ("<r xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"><?xmute mutator=\"nil\"?><a/></r>",
+                   "<r xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"><a i:nil=\"true\"/></r>",
+                   "<r xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"><a i:nil=\"false\"/></r>");
+    // A prefix "xsi" bound to another namespace is not used
+    assertResults ("<r xmlns:xsi=\"urn:other\"><?xmute mutator=\"nil\" nillable=\"true\"?><a/></r>",
+                   "<r xmlns:xsi=\"urn:other\"><a xmlns:xsi1=\"http://www.w3.org/2001/XMLSchema-instance\" xsi1:nil=\"true\"/></r>",
+                   "<r xmlns:xsi=\"urn:other\"><a xmlns:xsi1=\"http://www.w3.org/2001/XMLSchema-instance\" xsi1:nil=\"false\"/></r>");
+
+    // Known invalid: with content always, everything for a non-nillable element
+    final ICommonsList <Boolean> aUnknown = _getKnownInvalid ("<r><?xmute mutator=\"nil\"?><a>t</a></r>");
+    assertEquals ("[false, true, false]", aUnknown.toString ());
+    assertEquals ("[true, true, true]", _getKnownInvalid ("<r><?xmute mutator=\"nil\" nillable=\"false\"?><a>t</a></r>").toString ());
+    assertEquals ("[false, true, false]", _getKnownInvalid ("<r><?xmute mutator=\"nil\" nillable=\"true\"?><a>t</a></r>").toString ());
+  }
+
+  private static ICommonsList <Boolean> _getKnownInvalid (final String sXML)
+  {
+    return XMLPermTestHelper.analyze (sXML, new XMLPermSettings ())
+                            .getAllDeclarations ()
+                            .getFirstOrNull ()
+                            .getAllTargets ()
+                            .getFirstOrNull ()
+                            .getAllVariants ()
+                            .getAllMapped (x -> Boolean.valueOf (x.isKnownInvalid ()));
+  }
+
+  @Test
   public void testMove ()
   {
     // All positions for the middle element
