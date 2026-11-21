@@ -378,6 +378,32 @@ public final class XMLPermXsdTypeSourceTest
   }
 
   @Test
+  public void testXsiTypeFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' targetNamespace='urn:t'>" +
+                           "<xs:complexType name='Base'><xs:sequence/></xs:complexType>" +
+                           "<xs:complexType name='Derived'><xs:complexContent><xs:extension base='t:Base'>" +
+                           "<xs:attribute name='x' type='xs:string'/></xs:extension></xs:complexContent></xs:complexType>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence><xs:element name='a' type='t:Base' form='unqualified'/>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XMLPermXsdValidator aValidator = new XMLPermXsdValidator (aSchema);
+    final XMLPermEngine aEngine = new XMLPermEngine (new XMLPermSettings ().setSchemaTypeSource (new XMLPermXsdTypeSource (aSchema)));
+    final XMLPermAnalysis aAnalysis = aEngine.analyze ("<t:r xmlns:t='urn:t'><?xmute mutator=\"xsi-type\" types=\"t:Derived\"?><a/></t:r>".getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aVerdicts = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (aCheck.toString (), aCheck.isExpectationMet ());
+      aVerdicts.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName () + "=" + aCheck.verdict ().getID ());
+    });
+    assertEquals (new CommonsArrayList <> ("type 't:Derived'=valid", "unknown type=invalid"), aVerdicts);
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),

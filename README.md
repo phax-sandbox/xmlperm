@@ -151,6 +151,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `move` | element | `position` (`first`, `last`, `before-previous`, `after-next`; default all applicable) | The element moved among its sibling elements |
 | `reorder` | element | `mode` (`all` default, `reverse`, `random`), `max` (default 100), `count` (default 10) | Permutations of the child elements, never the original order |
 | `namespace` | element | - | The namespace written differently without changing the expanded name: another prefix, the default namespace instead of a prefix (or a prefix instead of the default namespace), the declaration moved to the root element; and as counterpart another namespace (URI with trailing `/`, or `urn:xmlperm:other`). The serialiser declares namespaces as needed, so all other names keep their namespaces |
+| `xsi-type` | element | `types` (qualified names) | `xsi:type` set to each given type and to an unknown type (known to be invalid for an element the schema declares), and an existing `xsi:type` removed. Prefixes are declared on the element if needed |
 | `rename` | element, attribute | `name`, `namespace`, `no-namespace` | One per name, per namespace, and one without namespace |
 | `insert` (`add`) | all | `xml`, `position` (`before`, `after` default, `first-child`, `last-child`), `value` | One per fragment and position; for a missing attribute one per value |
 | `replace` | element, text, CDATA, comment | `xml` (required) | The target replaced by each fragment |
@@ -475,7 +476,8 @@ v1.0.0 - work in progress
 * The `split-text` mutator for text interrupted by comments, processing instructions or CDATA sections
 * The `encoding` mutator writes documents in other character encodings
 * The `doctype` mutator adds document type declarations with harmless DTD and entity payloads
-* 32 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
+* The `xsi-type` mutator for type substitution
+* 33 built-in mutators for elements, attributes, text, CDATA and comments, including `number` for numeric values (boundaries, precision, lexical forms, invalid values) and `regex` for sed style replacements (`/pattern/replacement/flags`)
 * Single mode (one mutation per document) and combine mode (cartesian product with limit)
 * Reproducible random values via a seed
 * Optional XML Schema validation against the `schema-valid`/`schema-invalid` expectations with phoxtrot (`ph-xmlperm-xsd`)

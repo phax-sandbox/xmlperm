@@ -76,17 +76,9 @@ public final class NilMutator extends AbstractMutator
         aElement.removeChild (aElement.getFirstChild ());
 
     // Use a prefix in scope for the XSI namespace, else declare one
-    String sPrefix = aElement.lookupPrefix (XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI);
-    if (sPrefix == null)
-    {
-      sPrefix = DEFAULT_PREFIX;
-      int nIndex = 1;
-      while (aElement.lookupNamespaceURI (sPrefix) != null)
-        sPrefix = DEFAULT_PREFIX + nIndex++;
-      aElement.setAttributeNS (XMLConstants.XMLNS_ATTRIBUTE_NS_URI,
-                               XMLConstants.XMLNS_ATTRIBUTE + ":" + sPrefix,
-                               XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI);
-    }
+    final String sPrefix = XMLPermDOMHelper.getOrDeclarePrefix (aElement,
+                                                                XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI,
+                                                                DEFAULT_PREFIX);
     aElement.setAttributeNS (XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, sPrefix + ":" + ATTR_NIL, sValue);
   }
 

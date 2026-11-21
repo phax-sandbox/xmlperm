@@ -110,6 +110,34 @@ public final class XMLPermDOMHelper
   }
 
   /**
+   * Get a prefix bound to a namespace at an element, declaring one on the element if none is bound.
+   *
+   * @param aElement
+   *        The element. May not be <code>null</code>.
+   * @param sNamespaceURI
+   *        The namespace URI. May neither be <code>null</code> nor empty.
+   * @param sPreferredPrefix
+   *        The prefix to declare: if it is bound to another namespace, a number is appended. May
+   *        neither be <code>null</code> nor empty.
+   * @return The prefix. Never <code>null</code> nor empty.
+   */
+  @NonNull
+  public static String getOrDeclarePrefix (@NonNull final Element aElement,
+                                           @NonNull final String sNamespaceURI,
+                                           @NonNull final String sPreferredPrefix)
+  {
+    final String sBound = aElement.lookupPrefix (sNamespaceURI);
+    if (sBound != null)
+      return sBound;
+    String ret = sPreferredPrefix;
+    int nIndex = 1;
+    while (aElement.lookupNamespaceURI (ret) != null)
+      ret = sPreferredPrefix + nIndex++;
+    aElement.setAttributeNS (XMLConstants.XMLNS_ATTRIBUTE_NS_URI, XMLConstants.XMLNS_ATTRIBUTE + ":" + ret, sNamespaceURI);
+    return ret;
+  }
+
+  /**
    * Get the whitespace-only text node directly preceding the passed node.
    *
    * @param aNode

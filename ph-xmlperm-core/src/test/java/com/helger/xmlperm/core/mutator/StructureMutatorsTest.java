@@ -155,6 +155,23 @@ public final class StructureMutatorsTest
   }
 
   @Test
+  public void testXsiType ()
+  {
+    // The declaration binds xs; the element does not, so the prefix is declared on it
+    final String sB = "<b xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><?xmute mutator=\"xsi-type\" types=\"xs:string\" xpath=\"/r/a\"?></b>";
+    assertResults ("<r>" + sB + "<a/></r>",
+                   "<r><b xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/><a xmlns:t=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"t:string\"/></r>",
+                   "<r><b xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/><a xmlns:t=\"urn:xmlperm:unknown\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"t:UnknownType\"/></r>");
+    // Bound prefixes are reused, an existing xsi:type is replaced and removed
+    final String sXSI = "xmlns:p=\"urn:p\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
+    assertResults ("<r " + sXSI + "><?xmute mutator=\"xsi-type\" types=\"p:T2\"?><a xsi:type=\"p:T1\"/></r>",
+                   "<r " + sXSI + "><a xsi:type=\"p:T2\"/></r>",
+                   "<r " + sXSI + "><a xmlns:t=\"urn:xmlperm:unknown\" xsi:type=\"t:UnknownType\"/></r>",
+                   "<r " + sXSI + "><a/></r>");
+    assertSingleError ("<r><?xmute mutator=\"xsi-type\" types=\"q:T\"?><a/></r>", "is not bound");
+  }
+
+  @Test
   public void testMove ()
   {
     // All positions for the middle element
