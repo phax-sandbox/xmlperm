@@ -19,6 +19,7 @@ package com.helger.xmlperm.core.mutator;
 import java.util.EnumSet;
 
 import javax.xml.XMLConstants;
+import javax.xml.namespace.QName;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -33,13 +34,16 @@ import com.helger.xmlperm.api.IMutationContext;
 import com.helger.xmlperm.api.IMutationTarget;
 import com.helger.xmlperm.api.IMutationVariant;
 import com.helger.xmlperm.api.MutatorParam;
+import com.helger.xmlperm.api.SchemaElementInfo;
 import com.helger.xmlperm.core.XmlName;
 import com.helger.xmlperm.core.XmlPermDomHelper;
 
 /**
  * Mutator <code>xsi-type</code>: sets <code>xsi:type</code> on the target element - to each type of
  * the key <code>types</code> (qualified names resolved with the namespaces in scope at the
- * declaration) and to an unknown type - and removes an existing <code>xsi:type</code>. Prefixes of
+ * declaration; without them the types of the schema type hierarchy: derived types, and base and
+ * abstract types, which are known to be invalid) and to an unknown type - and removes an existing
+ * <code>xsi:type</code>. Prefixes of
  * the type names are declared on the element if needed. The unknown type is known to be invalid for
  * an element the schema declares.
  *
@@ -83,6 +87,18 @@ public final class XsiTypeMutator extends AbstractMutator
     aElement.setAttributeNS (XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, sXsiPrefix + ":" + ATTR_TYPE, sValue);
   }
 
+  @Nullable
+  private static String _getNamespaceUri (@NonNull final QName aName)
+  {
+    return aName.getNamespaceURI ().isEmpty () ? null : aName.getNamespaceURI ();
+  }
+
+  @NonNull
+  private static String _getDisplayName (@NonNull final QName aName)
+  {
+    return aName.getNamespaceURI ().isEmpty () ? aName.getLocalPart () : "{" + aName.getNamespaceURI () + "}" + aName.getLocalPart ();
+  }
+
   @NonNull
   @ReturnsMutableCopy
   public ICommonsList <IMutationVariant> createVariants (@NonNull final IMutationContext aCtx,
@@ -107,7 +123,21 @@ public final class XsiTypeMutator extends AbstractMutator
       ret.add (IMutationVariant.of ("type '" + sType + "'", t -> _setType ((Element) t.getNode (), sNamespaceUri, sLocalName)));
     }
 
-    final boolean bDeclared = aCtx.getSchemaElementInfo (aTarget) != null;
+    // Without given types, the candidates of the schema type hierarchy
+    final SchemaElementInfo aSchema = aCtx.getSchemaElementInfo (aTarget);
+    if (!aCtx.getParameters ().has (PARAM_TYPES) && aSchema != null)
+    {
+      for (final QName aType : aSchema.derivedTypes ())
+        ret.add (IMutationVariant.of ("derived type " + _getDisplayName (aType),
+                                      t -> _setType ((Element) t.getNode (), _getNamespaceUri (aType), aType.getLocalPart ())));
+      // Base types and abstract types are never allowed
+      for (final QName aType : aSchema.forbiddenTypes ())
+        ret.add (IMutationVariant.of ("forbidden type " + _getDisplayName (aType),
+                                      true,
+                                      t -> _setType ((Element) t.getNode (), _getNamespaceUri (aType), aType.getLocalPart ())));
+    }
+
+    final boolean bDeclared = aSchema != null;
     ret.add (IMutationVariant.of ("unknown type",
                                   bDeclared,
                                   t -> _setType ((Element) t.getNode (), UNKNOWN_TYPE_NAMESPACE, UNKNOWN_TYPE_NAME)));

@@ -473,6 +473,42 @@ public final class XmlPermXsdTypeSourceTest
   }
 
   @Test
+  public void testXsiTypeHierarchyFromSchema ()
+  {
+    final String sSchema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' xmlns:t='urn:t' targetNamespace='urn:t'>" +
+                           "<xs:complexType name='Base'><xs:sequence/></xs:complexType>" +
+                           "<xs:complexType name='Derived'><xs:complexContent><xs:extension base='t:Base'>" +
+                           "<xs:attribute name='x' type='xs:string'/></xs:extension></xs:complexContent></xs:complexType>" +
+                           "<xs:complexType name='AbstractDerived' abstract='true'><xs:complexContent><xs:extension base='t:Base'/>" +
+                           "</xs:complexContent></xs:complexType>" +
+                           "<xs:complexType name='Other'><xs:sequence/></xs:complexType>" +
+                           "<xs:element name='r'><xs:complexType><xs:sequence><xs:element name='a' type='t:Base' form='unqualified'/>" +
+                           "<xs:element name='b' type='t:Derived' form='unqualified'/>" +
+                           "</xs:sequence></xs:complexType></xs:element></xs:schema>";
+    final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (sSchema, null)),
+                                                 EXsdVersion.V10,
+                                                 null);
+    final XmlPermXsdValidator aValidator = new XmlPermXsdValidator (aSchema);
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aSchema)));
+    final XmlPermAnalysis aAnalysis = aEngine.analyze ("<t:r xmlns:t='urn:t'><?xmute mutator=\"xsi-type\"?><a/><?xmute mutator=\"xsi-type\"?><b/></t:r>".getBytes (StandardCharsets.UTF_8),
+                                                       "test.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aVerdicts = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aValidator.check (x);
+      assertTrue (x.getAllAppliedMutations () + ": " + aCheck, aCheck.isExpectationMet ());
+      aVerdicts.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName () + "=" + aCheck.verdict ().getID ());
+    });
+    // Other is unrelated and not used; for b of type Derived, Base is a base type and therefore forbidden
+    assertEquals (new CommonsArrayList <> ("derived type {urn:t}Derived=valid",
+                                           "forbidden type {urn:t}AbstractDerived=invalid",
+                                           "unknown type=invalid",
+                                           "forbidden type {urn:t}Base=invalid",
+                                           "unknown type=invalid"),
+                  aVerdicts);
+  }
+
+  @Test
   public void testDerivedExpectationsAreMet ()
   {
     final XsdSchema aSchema = XsdSchema.compile (new CommonsArrayList <> (XsdSchemaSource.ofText (SCHEMA, null)),

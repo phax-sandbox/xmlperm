@@ -54,7 +54,13 @@ public final class XmlPermCoverageGeneratorTest
                                        " elementFormDefault='qualified'>" +
                                        "<xs:simpleType name='Currency'><xs:restriction base='xs:token'>" +
                                        "<xs:enumeration value='EUR'/><xs:enumeration value='USD'/></xs:restriction></xs:simpleType>" +
+                                       "<xs:complexType name='Party'><xs:sequence><xs:element name='Name' type='xs:string'/></xs:sequence></xs:complexType>" +
+                                       "<xs:complexType name='TaxParty'><xs:complexContent><xs:extension base='i:Party'><xs:sequence>" +
+                                       "<xs:element name='TaxID' type='xs:string'/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>" +
+                                       "<xs:complexType name='AbstractParty' abstract='true'><xs:complexContent><xs:extension base='i:Party'/>" +
+                                       "</xs:complexContent></xs:complexType>" +
                                        "<xs:element name='Invoice'><xs:complexType><xs:sequence>" +
+                                       "<xs:element name='Seller' type='i:Party'/>" +
                                        "<xs:element name='ID'><xs:simpleType><xs:restriction base='xs:token'>" +
                                        "<xs:pattern value='[A-Z]{2}[0-9]+'/></xs:restriction></xs:simpleType></xs:element>" +
                                        "<xs:element name='IssueDate' type='xs:date'/>" +
@@ -71,6 +77,7 @@ public final class XmlPermCoverageGeneratorTest
                                        "</xs:sequence></xs:complexType></xs:element></xs:schema>";
 
   private static final String INSTANCE = "<Invoice xmlns='urn:inv'>\n" +
+                                         "  <Seller><Name>ACME</Name></Seller>\n" +
                                          "  <ID>AB123</ID>\n" +
                                          "  <IssueDate>2024-01-31</IssueDate>\n" +
                                          "  <Line currency='EUR'>\n" +
@@ -102,6 +109,7 @@ public final class XmlPermCoverageGeneratorTest
     for (final String s : new String [] { "ID:pattern",
                                           "ID:occurrence",
                                           "IssueDate:datetime",
+                                          "Seller:xsi-type",
                                           "Line:occurrence",
                                           "Line:enumeration@currency",
                                           "Line:remove@currency",
@@ -121,7 +129,8 @@ public final class XmlPermCoverageGeneratorTest
     final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aSchema)));
     final XmlPermAnalysis aAnalysis = aEngine.analyze (sGenerated.getBytes (StandardCharsets.UTF_8), "generated.xml");
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
-    assertTrue (aValidator.checkBaseDocument (aAnalysis).isExpectationMet ());
+    final XsdCheckResult aBaseCheck = aValidator.checkBaseDocument (aAnalysis);
+    assertTrue (aBaseCheck.toString (), aBaseCheck.isExpectationMet ());
 
     final ICommonsList <String> aNotMet = new CommonsArrayList <> ();
     final AtomicInteger aInvalidExpected = new AtomicInteger ();

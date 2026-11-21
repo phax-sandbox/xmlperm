@@ -17,6 +17,7 @@
 package com.helger.xmlperm.xsd;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import javax.xml.namespace.QName;
@@ -29,8 +30,12 @@ import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.CommonsHashSet;
+import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsMap;
+import com.helger.collection.commons.ICommonsOrderedSet;
+import com.helger.collection.commons.ICommonsSet;
 import com.helger.phoxtrot.xsd.EXsdCompositor;
 import com.helger.phoxtrot.xsd.EXsdUse;
 import com.helger.phoxtrot.xsd.IXsdTypeDefinitionView;
@@ -92,6 +97,9 @@ public final class XmlPermXsdTypeSource implements ISchemaTypeSource
   private static final Occurs AMBIGUOUS = new Occurs (-2, -2);
 
   private final XsdSchema m_aSchema;
+  // The type hierarchy of the global types, for xsi:type
+  private final ICommonsMap <XsdName, ICommonsOrderedSet <XsdName>> m_aAncestors = new CommonsHashMap <> ();
+  private final ICommonsSet <XsdName> m_aAbstractTypes = new CommonsHashSet <> ();
 
   /**
    * Constructor
@@ -103,6 +111,37 @@ public final class XmlPermXsdTypeSource implements ISchemaTypeSource
   {
     ValueEnforcer.notNull (aSchema, "Schema");
     m_aSchema = aSchema;
+    for (final IXsdTypeDefinitionView aType : aSchema.getView ().getAllGlobalTypes ())
+    {
+      m_aAncestors.put (aType.getName (), _getAncestors (aType));
+      if (aType instanceof final XsdComplexTypeView aComplex && aComplex.isAbstract ())
+        m_aAbstractTypes.add (aType.getName ());
+    }
+  }
+
+  @NonNull
+  private static ICommonsOrderedSet <XsdName> _getAncestors (@NonNull final IXsdTypeDefinitionView aType)
+  {
+    final ICommonsOrderedSet <XsdName> ret = new CommonsLinkedHashSet <> ();
+    IXsdTypeDefinitionView aCur = aType;
+    // Bounded, as the chain of a broken schema could loop
+    for (int i = 0; i < 64; ++i)
+    {
+      final IXsdTypeDefinitionView aBase = aCur instanceof final XsdComplexTypeView aComplex ? aComplex.getBase ()
+                                                                                             : ((XsdSimpleTypeView) aCur).getBase ();
+      if (aBase == null || aBase.getName ().equals (aCur.getName ()))
+        break;
+      if (!aBase.getName ().local ().isEmpty ())
+        ret.add (aBase.getName ());
+      aCur = aBase;
+    }
+    return ret;
+  }
+
+  @NonNull
+  private static QName _toQName (@NonNull final XsdName aName)
+  {
+    return new QName (aName.space (), aName.local ());
   }
 
   /**
@@ -195,7 +234,7 @@ public final class XmlPermXsdTypeSource implements ISchemaTypeSource
   }
 
   @NonNull
-  private static SchemaElementInfo _createElementInfo (@NonNull final XsdNodeType aNodeType,
+  private SchemaElementInfo _createElementInfo (@NonNull final XsdNodeType aNodeType,
                                                        @Nullable final IXsdTypeDefinitionView aParentType)
   {
     final XsdElementView aDecl = aNodeType.declaration ();
@@ -216,12 +255,31 @@ public final class XmlPermXsdTypeSource implements ISchemaTypeSource
                                              aUse.use () == EXsdUse.PROHIBITED,
                                              aUse.defaultValue (),
                                              aUse.fixedValue ()));
+    // The xsi:type candidates of a named declared type
+    QName aDeclaredType = null;
+    final ICommonsList <QName> aDerived = new CommonsArrayList <> ();
+    final ICommonsList <QName> aForbidden = new CommonsArrayList <> ();
+    final XsdName aTypeName = aDecl == null ? null : aDecl.getType ().getName ();
+    if (aTypeName != null && !aTypeName.local ().isEmpty ())
+    {
+      aDeclaredType = _toQName (aTypeName);
+      for (final Map.Entry <XsdName, ICommonsOrderedSet <XsdName>> aEntry : m_aAncestors.entrySet ())
+        if (aEntry.getValue ().contains (aTypeName))
+          (m_aAbstractTypes.contains (aEntry.getKey ()) ? aForbidden : aDerived).add (_toQName (aEntry.getKey ()));
+      final ICommonsOrderedSet <XsdName> aAncestors = m_aAncestors.get (aTypeName);
+      if (aAncestors != null)
+        for (final XsdName aAncestor : aAncestors)
+          aForbidden.add (_toQName (aAncestor));
+    }
     return new SchemaElementInfo (bKnown ? Integer.valueOf (aOccurs.min ()) : null,
                                   bKnown ? Integer.valueOf (aOccurs.max ()) : null,
                                   aDecl != null && aDecl.isNillable (),
                                   aDecl == null ? null : aDecl.getDefault (),
                                   aDecl == null ? null : aDecl.getFixed (),
-                                  aAttrs);
+                                  aAttrs,
+                                  aDeclaredType,
+                                  aDerived,
+                                  aForbidden);
   }
 
   @NonNull

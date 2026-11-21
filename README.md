@@ -167,7 +167,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `move` | element | `position` (`first`, `last`, `before-previous`, `after-next`; default all applicable) | The element moved among its sibling elements |
 | `reorder` | element | `mode` (`all` default, `reverse`, `random`), `max` (default 100), `count` (default 10) | Permutations of the child elements, never the original order |
 | `namespace` | element | - | The namespace written differently without changing the expanded name: another prefix, the default namespace instead of a prefix (or a prefix instead of the default namespace), the declaration moved to the root element; and as counterpart another namespace (URI with trailing `/`, or `urn:xmlperm:other`). The serialiser declares namespaces as needed, so all other names keep their namespaces |
-| `xsi-type` | element | `types` (qualified names) | `xsi:type` set to each given type and to an unknown type (known to be invalid for an element the schema declares), and an existing `xsi:type` removed. Prefixes are declared on the element if needed |
+| `xsi-type` | element | `types` (qualified names; default: from the schema type hierarchy - the global derived types, and the base types and abstract derived types, which are known to be invalid) | `xsi:type` set to each given type and to an unknown type (known to be invalid for an element the schema declares), and an existing `xsi:type` removed. Prefixes are declared on the element if needed |
 | `attribute-order` | element | - | The attributes written in reverse and in a random order (meaningless in XML, but relevant for signatures and comparisons); namespace declarations keep their place |
 | `xml-attributes` | element | `attributes` (`lang`, `space`, `base`, `id`; default all) | `xml:lang`, `xml:space`, `xml:base` and `xml:id` added (or removed if present) - allowed by XML on every element, often not by strict schemas |
 | `rename` | element, attribute | `name`, `namespace`, `no-namespace` | One per name, per namespace, and one without namespace |
@@ -324,6 +324,7 @@ what the schema says about it:
 | `xs:date`, `xs:dateTime`, `xs:time`, `xs:gYear`, `xs:gYearMonth` | `datetime` |
 | `xs:boolean` | `boolean` |
 | `xs:ID`, `xs:IDREF` | `id-ref` |
+| named element type with derived types or base types in the schema | `xsi-type` |
 | enumeration | `enumeration` |
 | pattern facets | `pattern` |
 | length facets of a string type | `length` |
@@ -548,6 +549,8 @@ v1.0.0 - work in progress
 * Optional document declaration before the root element (`<?xmlperm notation="xmute" seed="4711"?>`) to process only one of the two targets and to set the seed
 * XML Schema expectations derived per variant (only "invalid", and only where the mutator can prove it) for declarations without `schema-valid`/`schema-invalid`
 * The `pattern` mutator (`ph-xmlperm-xsd`) creates values matching and violating XSD pattern facets, from a parameter or the schema type
+* The `xsi-type` mutator takes the derived, base and abstract types from the schema type hierarchy if no `types` are given
+* The `length` mutator takes the length facets of a string schema type if no lengths are given
 * Schema coverage: the declarations covering the checks of an XML Schema are created for an instance (`ph-xmlperm-coverage`, CLI command `coverage`)
 * Schematron validation against the `schematron-valid`/`schematron-invalid` rule expectations (`ph-xmlperm-schematron`, only the ph-schematron API; the CLI uses SchXslt2 or the ISO skeleton with phoxtrot)
 * The `boolean` mutator for `xs:boolean` values

@@ -42,6 +42,15 @@ import com.helger.collection.commons.ICommonsList;
  *        The fixed value of the declaration, <code>null</code> if none.
  * @param attributes
  *        The attribute uses of the type. Never <code>null</code>.
+ * @param declaredType
+ *        The name of the type of the declaration, <code>null</code> for an anonymous type.
+ * @param derivedTypes
+ *        The global, not abstract types derived from the declared type - candidates for
+ *        <code>xsi:type</code> (<code>block</code>/<code>final</code> may still forbid them).
+ *        Never <code>null</code>.
+ * @param forbiddenTypes
+ *        Global types that are never allowed as <code>xsi:type</code>: the base types of the
+ *        declared type and abstract derived types. Never <code>null</code>.
  * @author Philip Helger
  */
 public record SchemaElementInfo (@Nullable Integer minOccurs,
@@ -49,7 +58,10 @@ public record SchemaElementInfo (@Nullable Integer minOccurs,
                                  boolean nillable,
                                  @Nullable String defaultValue,
                                  @Nullable String fixedValue,
-                                 @NonNull ICommonsList <SchemaAttributeInfo> attributes)
+                                 @NonNull ICommonsList <SchemaAttributeInfo> attributes,
+                                 @Nullable QName declaredType,
+                                 @NonNull ICommonsList <QName> derivedTypes,
+                                 @NonNull ICommonsList <QName> forbiddenTypes)
 {
   /** The value of {@link #maxOccurs()} for no limit */
   public static final int UNBOUNDED = -1;

@@ -105,7 +105,9 @@ declarations still in) once per input to `assess`, which calls phoxtrot `XsdSche
 node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to `SchemaTypeInfo` with
 `XsdSimpleTypeView.getEffectiveFacets` (built-in bounds included). Per element it also provides `SchemaElementInfo` (`ISchemaTypeLookup.getElementInfo`, `IMutationContext.getSchemaElementInfo`): minOccurs/maxOccurs from the
 particle in the parent's content model (only if all enclosing groups occur once and are no choice with alternatives,
-else `null`), nillable/default/fixed of the declaration (phoxtrot `XsdNodeType.declaration`) and the attribute uses of
+else `null`), nillable/default/fixed of the declaration (phoxtrot `XsdNodeType.declaration`), the `xsi:type` candidates
+(`derivedTypes`/`forbiddenTypes` from the base chains of the global types, built once per schema; built-in base types
+like `xs:anyType` are not listed) and the attribute uses of
 the type. Nodes are keyed by the element-only position path
 (`XmlPermDomHelper.getElementPath`), which both parsers agree on. Mutators read it via
 `IMutationContext.getSchemaTypeInfo`; without a source it is `null` and mutators use their parameters only - every

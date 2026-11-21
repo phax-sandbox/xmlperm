@@ -60,6 +60,7 @@ import com.helger.xmlperm.core.mutator.NilMutator;
 import com.helger.xmlperm.core.mutator.NumberMutator;
 import com.helger.xmlperm.core.mutator.OccurrenceMutator;
 import com.helger.xmlperm.core.mutator.RemoveMutator;
+import com.helger.xmlperm.core.mutator.XsiTypeMutator;
 import com.helger.xmlperm.xsd.PatternMutator;
 import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
 
@@ -67,7 +68,7 @@ import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
  * Creates the mutation declarations that cover the checks of an XML Schema for an instance: the
  * instance is assessed with the schema (phoxtrot), and before every element the declarations are
  * inserted that test what the schema says about it - occurrence, nillable, fixed and default
- * values, the value space of its simple content and of its attributes (numbers, dates and times,
+ * values, <code>xsi:type</code> candidates of the type hierarchy, the value space of its simple content and of its attributes (numbers, dates and times,
  * booleans, enumerations, patterns, lengths, IDs) and required attributes. The generated document
  * can be passed to the engine directly; the mutators derive which variants are invalid, and the
  * removal of a required attribute is declared as <code>schema-invalid</code>.
@@ -287,6 +288,8 @@ public final class XmlPermCoverageGenerator
           aToAdd.add (new Planned (NilMutator.NAME, null, false));
         if (aType != null && (aElementInfo.fixedValue () != null || aElementInfo.defaultValue () != null))
           aToAdd.add (new Planned (FixedDefaultMutator.NAME, null, false));
+        if (aElementInfo.derivedTypes ().isNotEmpty () || aElementInfo.forbiddenTypes ().isNotEmpty ())
+          aToAdd.add (new Planned (XsiTypeMutator.NAME, null, false));
       }
       if (aType != null && !XmlPermDomHelper.hasChildElements (aElement))
         for (final String sMutator : _getValueMutators (aType))
