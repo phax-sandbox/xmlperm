@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed under European Union Public Licence (EUPL) version 1.2.
+
+-->
+<?xmlperm notation="xmlperm"?>
+<?xmlperm mutator="encoding" id="doc-encoding" encodings="utf-16, utf-16le, utf-8-bom, iso-8859-1, us-ascii" description="The whole invoice in other encodings - same content" schema-valid schematron-valid="BR-01 BR-02 BR-06 BR-CL-04 BR-CO-15"?>
+<?xmlperm mutator="xml-declaration" id="doc-xml-declaration" description="The XML declaration written differently" schema-valid schematron-valid="BR-01 BR-02 BR-06 BR-CL-04 BR-CO-15"?>
+<Invoice  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+ xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+ xmlns:qdt="urn:oasis:names:specification:ubl:schema:xsd:QualifiedDataTypes-2"
+ xmlns:udt="urn:oasis:names:specification:ubl:schema:xsd:UnqualifiedDataTypes-2"
+ xmlns:ccts="urn:un:unece:uncefact:documentation:2"
+ xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2 http://docs.oasis-open.org/ubl/os-UBL-2.1/xsd/maindoc/UBL-Invoice-2.1.xsd"> 
+    <?xmlperm mutator="values" id="price-negative" xpath="cac:InvoiceLine/cac:Price/cbc:PriceAmount" values="-1.00" description="Negative item net price in every line" schema-valid schematron-invalid="BR-27"?>
+    <?xmlperm mutator="remove" id="spec-id-missing" description="No specification identifier (BT-24)" schema-valid schematron-invalid="BR-01"?>
+    <cbc:CustomizationID>urn:cen.eu:en16931:2017</cbc:CustomizationID>
+    <?xmlperm mutator="remove" id="invoice-number-missing" description="No invoice number (BT-1): required by UBL too" schema-invalid schematron-invalid="BR-02"?>
+    <?xmlperm mutator="empty" id="invoice-number-empty" description="Empty invoice number: allowed by UBL, not by EN 16931" schema-valid schematron-invalid="BR-02"?>
+    <?xmlperm mutator="namespace" id="invoice-number-namespace" description="Invoice number with other namespace prefixes"?>
+    <cbc:ID>TOSL110</cbc:ID>
+    <?xmlperm mutator="datetime" id="issue-date-invalid" mode="invalid" description="Lexically invalid issue dates (BT-2)"?>
+    <cbc:IssueDate>2013-04-10</cbc:IssueDate>
+    <cbc:DueDate>2013-05-10</cbc:DueDate>
+    <?xmlperm mutator="values" id="type-code-valid" values="326, 384, 389" description="Other invoice type codes of UNTDID 1001 (partial, corrected, self-billed)" schema-valid schematron-valid="BR-CL-01"?>
+    <?xmlperm mutator="values" id="type-code-invalid" values="381, 999" description="A credit note code and an unknown code as invoice type code" schema-valid schematron-invalid="BR-CL-01"?>
+    <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+    <?xmlperm mutator="values" id="note-subject" values="#AAI#Ordered through our website, #QQQ#Ordered through our website" description="Note with a valid and an invalid subject code (BT-21)"?>
+    <?xmlperm mutator="split-text" id="note-split" description="Note text split by a comment, a PI or CDATA - same content" schema-valid schematron-valid="BR-CL-08"?>
+    <cbc:Note>Ordered through our website</cbc:Note>
+    <?xmlperm mutator="values" id="currency-other" values="EUR" description="Valid currency, but the amounts stay in DKK" schema-valid schematron-valid="BR-CL-04" schematron-invalid="BR-CO-15"?>
+    <?xmlperm mutator="values" id="currency-unknown" values="DKX, dkk" description="Currency codes not in ISO 4217" schema-valid schematron-invalid="BR-CL-04 BR-CO-15"?>
+    <cbc:DocumentCurrencyCode>DKK</cbc:DocumentCurrencyCode>
+   <cac:OrderReference>
+        <cbc:ID>123</cbc:ID>
+    </cac:OrderReference>
+    <cac:AccountingSupplierParty>
+        <cac:Party>
+            <cac:PartyIdentification>
+                <?xmlperm mutator="values" id="seller-scheme-unknown" attribute="schemeID" values="GLN" description="Seller identifier scheme not in the ISO 6523 ICD list" schema-valid schematron-invalid="BR-CL-10"?>
+                <cbc:ID schemeID="0088">5790000436101</cbc:ID>
+            </cac:PartyIdentification>
+            <cac:PostalAddress>
+                <cbc:StreetName>Main street 2, Building 4</cbc:StreetName>
+                <cbc:CityName>Big city</cbc:CityName>
+                <cbc:PostalZone>54321</cbc:PostalZone>
+                <?xmlperm mutator="remove" id="seller-country-missing" description="Seller postal address without country (BT-40)" schema-valid schematron-invalid="BR-09"?>
+                <cac:Country>
+                    <?xmlperm mutator="values" id="seller-country-invalid" values="XX, dk" description="Seller country code not in ISO 3166-1" schema-valid schematron-invalid="BR-CL-14"?>
+                    <cbc:IdentificationCode>DK</cbc:IdentificationCode>
+                </cac:Country>
+            </cac:PostalAddress>
+            <cac:PartyTaxScheme>
+                <?xmlperm mutator="values" id="seller-vat-prefix" values="16356706, XX16356706" description="Seller VAT identifier (BT-31) without a valid country prefix" schema-valid schematron-invalid="BR-CO-09"?>
+                <cbc:CompanyID>DK16356706</cbc:CompanyID>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:PartyTaxScheme>
+            <cac:PartyLegalEntity>
+                <?xmlperm mutator="remove" id="seller-name-missing" description="No seller name (BT-27)" schema-valid schematron-invalid="BR-06"?>
+                <?xmlperm mutator="char-ref" id="seller-name-charref" description="Seller name as character references - same content" schema-valid schematron-valid="BR-06"?>
+                <cbc:RegistrationName>SellerCompany</cbc:RegistrationName>
+                <cbc:CompanyID>DK16356706</cbc:CompanyID>
+            </cac:PartyLegalEntity>
+            <cac:Contact>
+                <cbc:Name>Anthon Larsen</cbc:Name>
+                <cbc:Telephone>+4598989898</cbc:Telephone>
+                <cbc:ElectronicMail>antonio@SubscriptionsSeller.dk</cbc:ElectronicMail>
+            </cac:Contact>
+        </cac:Party>
+    </cac:AccountingSupplierParty>
+    <cac:AccountingCustomerParty>
+        <cac:Party>
+            <cac:PartyIdentification>
+                <cbc:ID schemeID="0088">5790000436057</cbc:ID>
+            </cac:PartyIdentification>
+            <cac:PostalAddress>
+                <cbc:StreetName>Anystreet, Building 1</cbc:StreetName>
+                <cbc:CityName>Anytown</cbc:CityName>
+                <cbc:PostalZone>101</cbc:PostalZone>
+                <?xmlperm mutator="remove" id="buyer-country-missing" description="Buyer postal address without country (BT-55)" schema-valid schematron-invalid="BR-11"?>
+                <cac:Country>
+                    <cbc:IdentificationCode>DK</cbc:IdentificationCode>
+                </cac:Country>
+            </cac:PostalAddress>
+            <cac:PartyLegalEntity>
+                <?xmlperm mutator="remove" id="buyer-name-missing" description="No buyer name (BT-44)" schema-valid schematron-invalid="BR-07"?>
+                <cbc:RegistrationName>Buyercompany ltd</cbc:RegistrationName>
+            </cac:PartyLegalEntity>
+            <cac:Contact>
+                <cbc:Name>John Hansen</cbc:Name>
+            </cac:Contact>
+        </cac:Party>
+   </cac:AccountingCustomerParty>
+    <cac:Delivery>
+        <cbc:ActualDeliveryDate>2013-04-15</cbc:ActualDeliveryDate>
+        <cac:DeliveryLocation>
+            <cac:Address>
+                <cbc:StreetName>Deliverystreet</cbc:StreetName>
+                <cbc:CityName>Deliverycity</cbc:CityName>
+                <cbc:PostalZone>9000</cbc:PostalZone>
+                <?xmlperm mutator="remove" id="delivery-country-missing" description="Deliver to address without country (BT-80)" schema-valid schematron-invalid="BR-57"?>
+                <cac:Country>
+                    <cbc:IdentificationCode>DK</cbc:IdentificationCode>
+                </cac:Country>
+            </cac:Address>
+        </cac:DeliveryLocation>
+    </cac:Delivery>
+    <cac:PaymentMeans>
+        <?xmlperm mutator="values" id="payment-means-invalid" values="9999, 30 30" description="Payment means codes not in UNTDID 4461" schema-valid schematron-invalid="BR-CL-16"?>
+        <?xmlperm mutator="remove" id="payment-means-missing" description="No payment means code (BT-81): required by UBL too" schema-invalid schematron-invalid="BR-49"?>
+        <cbc:PaymentMeansCode>30</cbc:PaymentMeansCode>
+        <cbc:PaymentID>Payref1</cbc:PaymentID>
+        <cac:PayeeFinancialAccount>
+            <cbc:ID>DK1212341234123412</cbc:ID>
+        </cac:PayeeFinancialAccount>
+    </cac:PaymentMeans>
+    <cac:TaxTotal>
+        <?xmlperm mutator="number" id="vat-total-wrong" mode="relative" description="Invoice total VAT amount (BT-110) that is not the sum of the VAT breakdown" schema-valid schematron-invalid="BR-CO-14 BR-CO-15"?>
+        <?xmlperm mutator="values" id="vat-total-currency" attribute="currencyID" values="EUR" description="Total VAT amount in another currency than the invoice currency" schema-valid schematron-valid="BR-CL-03" schematron-invalid="BR-CO-15"?>
+        <cbc:TaxAmount currencyID="DKK">675.00</cbc:TaxAmount>
+        <cac:TaxSubtotal>
+            <cbc:TaxableAmount currencyID="DKK">1500.00</cbc:TaxableAmount>
+            <?xmlperm mutator="number" id="vat-subtotal-wrong" mode="relative" description="VAT category tax amount (BT-117) that does not match the total" schema-valid schematron-invalid="BR-CO-14"?>
+            <cbc:TaxAmount currencyID="DKK">375.00</cbc:TaxAmount>
+            <cac:TaxCategory>
+                <cbc:ID>S</cbc:ID>
+                <?xmlperm mutator="values" id="vat-rate-no-lines" values="24" description="VAT breakdown rate (BT-119) that no line uses" schema-valid schematron-invalid="BR-S-08 BR-S-09 BR-CO-17"?>
+                <cbc:Percent>25</cbc:Percent>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:TaxCategory>
+        </cac:TaxSubtotal>
+        <cac:TaxSubtotal>
+            <cbc:TaxableAmount currencyID="DKK">2500.00</cbc:TaxableAmount>
+            <cbc:TaxAmount currencyID="DKK">300.00</cbc:TaxAmount>
+            <cac:TaxCategory>
+                <cbc:ID>S</cbc:ID>
+                <cbc:Percent>12</cbc:Percent>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:TaxCategory>
+        </cac:TaxSubtotal>
+    </cac:TaxTotal>
+    <cac:LegalMonetaryTotal>
+        <?xmlperm mutator="number" id="line-total-wrong" mode="relative" description="Sum of invoice line net amounts (BT-106) that is not the sum of the lines" schema-valid schematron-invalid="BR-CO-10 BR-CO-13"?>
+        <cbc:LineExtensionAmount currencyID="DKK">4000.00</cbc:LineExtensionAmount>
+        <cbc:TaxExclusiveAmount currencyID="DKK">4000.00</cbc:TaxExclusiveAmount>
+        <?xmlperm mutator="values" id="total-decimals" values="4675.001" description="Invoice total with VAT (BT-112) with three decimals" schema-valid schematron-invalid="BR-DEC-14 UBL-DT-01 BR-CO-15 BR-CO-16"?>
+        <?xmlperm mutator="number" id="total-lexical" mode="lexical" description="Invoice total with VAT spelled differently - same value" schema-valid schematron-valid="BR-CO-15 BR-CO-16"?>
+        <cbc:TaxInclusiveAmount currencyID="DKK">4675.00</cbc:TaxInclusiveAmount>
+        <?xmlperm mutator="number" id="payable-wrong" mode="relative" description="Amount due for payment (BT-115) that is not the total with VAT" schema-valid schematron-invalid="BR-CO-16"?>
+        <cbc:PayableAmount currencyID="DKK">4675.00</cbc:PayableAmount>
+    </cac:LegalMonetaryTotal>
+    <?xmlperm mutator="duplicate" id="line-duplicate" description="First invoice line twice: the totals no longer match" schema-valid schematron-invalid="BR-CO-10 BR-S-08"?>
+    <?xmlperm mutator="remove" id="line-remove" description="First invoice line removed: the totals no longer match" schema-valid schematron-invalid="BR-CO-10 BR-S-08"?>
+    <cac:InvoiceLine>
+        <?xmlperm mutator="remove" id="line-id-missing" description="Invoice line without identifier (BT-126): required by UBL too" schema-invalid schematron-invalid="BR-21"?>
+        <cbc:ID>1</cbc:ID>
+        <?xmlperm mutator="values" id="unit-code-invalid" attribute="unitCode" values="EACH, ea" description="Unit codes not in UN/ECE Rec 20/21" schema-valid schematron-invalid="BR-CL-23"?>
+        <cbc:InvoicedQuantity unitCode="EA">1000</cbc:InvoicedQuantity>
+        <?xmlperm mutator="values" id="line-amount-decimals" values="1000.001" description="Line net amount (BT-131) with three decimals: BR-CO-10 rounds the sum, so it still holds" schema-valid schematron-invalid="BR-DEC-23 UBL-DT-01" schematron-valid="BR-CO-10"?>
+        <cbc:LineExtensionAmount currencyID="DKK">1000.00</cbc:LineExtensionAmount>
+        <cac:Item>
+            <?xmlperm mutator="duplicate" id="item-description-twice" description="Two item descriptions: allowed by UBL, not by the EN 16931 UBL syntax binding" schema-valid schematron-invalid="UBL-SR-50"?>
+            <cbc:Description>Printing paper, 2mm</cbc:Description>
+            <?xmlperm mutator="remove" id="item-name-missing" description="No item name (BT-153)" schema-valid schematron-invalid="BR-25"?>
+            <cbc:Name>Printing paper</cbc:Name>
+            <cac:SellersItemIdentification>
+                <cbc:ID>JB007</cbc:ID>
+            </cac:SellersItemIdentification>
+            <cac:ClassifiedTaxCategory>
+                <cbc:ID>S</cbc:ID>
+                <cbc:Percent>25</cbc:Percent>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:ClassifiedTaxCategory>
+        </cac:Item>
+        <cac:Price>
+            <cbc:PriceAmount currencyID="DKK">1.00</cbc:PriceAmount>
+        </cac:Price>
+    </cac:InvoiceLine>
+    <cac:InvoiceLine>
+        <cbc:ID>2</cbc:ID>
+        <cbc:InvoicedQuantity unitCode="EA">100</cbc:InvoicedQuantity>
+        <cbc:LineExtensionAmount currencyID="DKK">500.00</cbc:LineExtensionAmount>
+        <cac:Item>
+            <cbc:Description>Parker Pen, Black, model Sansa</cbc:Description>
+            <cbc:Name>Parker Pen</cbc:Name>
+            <cac:SellersItemIdentification>
+                <cbc:ID>JB008</cbc:ID>
+            </cac:SellersItemIdentification>
+            <cac:ClassifiedTaxCategory>
+                <cbc:ID>S</cbc:ID>
+                <?xmlperm mutator="values" id="line-vat-rate-zero" values="0" description="Standard rated line with VAT rate zero (BT-152)" schema-valid schematron-invalid="BR-S-05 BR-S-08"?>
+                <cbc:Percent>25</cbc:Percent>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:ClassifiedTaxCategory>
+        </cac:Item>
+        <cac:Price>
+            <cbc:PriceAmount currencyID="DKK">5.00</cbc:PriceAmount>
+        </cac:Price>
+    </cac:InvoiceLine>
+    <cac:InvoiceLine>
+        <cbc:ID>3</cbc:ID>
+        <cbc:InvoicedQuantity unitCode="EA">500</cbc:InvoicedQuantity>
+        <cbc:LineExtensionAmount currencyID="DKK">2500.00</cbc:LineExtensionAmount>
+        <cac:Item>
+            <cbc:Name>American Cookies</cbc:Name>
+            <cac:SellersItemIdentification>
+                <cbc:ID>JB009</cbc:ID>
+            </cac:SellersItemIdentification>
+            <cac:ClassifiedTaxCategory>
+                <cbc:ID>S</cbc:ID>
+                <cbc:Percent>12</cbc:Percent>
+                <cac:TaxScheme>
+                    <cbc:ID>VAT</cbc:ID>
+                </cac:TaxScheme>
+            </cac:ClassifiedTaxCategory>
+        </cac:Item>
+        <cac:Price>
+            <cbc:PriceAmount currencyID="DKK">5.00</cbc:PriceAmount>
+        </cac:Price>
+    </cac:InvoiceLine>
+</Invoice>
