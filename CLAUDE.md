@@ -203,7 +203,9 @@ declaration and final newline stripped). Expectations are derived from the rules
 
 ## Examples
 
-`examples/` holds real world use cases, not part of the Maven build. `examples/en16931-ubl` annotates an EN 16931
+`examples/` holds use cases, not part of the Maven build. `examples/basic1` holds the files of the wiki page
+Schematron-Rule-Development (order example, `step*.sh` per step, `order-covered.xml` is the output of step 2) - keep the
+page, the folder and its README in sync. `examples/en16931-ubl` annotates an EN 16931
 example invoice and validates the documents with the UBL 2.1 XSD and the EN 16931 Schematron; all inputs (XSDs,
 Schematrons, invoices) are copied into the folder; `run.sh` (hand annotated invoice) and `annotate.sh` (schema and
 Schematron coverage of `xml/*.xml` into `covered/`, including the bad example `example2-bad.xml`) share `common.sh`,

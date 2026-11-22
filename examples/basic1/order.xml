@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Order xmlns="urn:example:order">
+  <ID>O-1</ID>
+  <Currency>EUR</Currency>
+  <Buyer>
+    <Name>ACME</Name>
+  </Buyer>
+  <Line>
+    <Qty>2</Qty>
+    <Amount>10.00</Amount>
+  </Line>
+  <Line>
+    <Qty>1</Qty>
+    <Amount>5.50</Amount>
+  </Line>
+  <Total>15.50</Total>
+  <Note>Deliver on Monday</Note>
+</Order>

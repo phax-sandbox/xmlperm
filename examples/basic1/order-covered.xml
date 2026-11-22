@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xmlperm generated-from="order.xsd" xpath-version="3.1"?>
+<Order xmlns="urn:example:order">
+  <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-1"?>
+  <ID>O-1</ID>
+  <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-2"?>
+  <?xmlperm mutator="values" values="USD" schematron-valid="ORD-02" description="ORD-02: The currency must be EUR or USD" id="sch-coverage-1"?>
+  <?xmlperm mutator="values" values="eur, EUX, EU, EURX, XXX-INVALID" schematron-invalid="ORD-02" description="ORD-02: The currency must be EUR or USD" id="sch-coverage-2"?>
+  <?xmlperm mutator="empty" schematron-invalid="ORD-02" description="ORD-02: The currency must be EUR or USD" id="sch-coverage-3"?>
+  <Currency>EUR</Currency>
+  <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="ORD-01" id="coverage-3a"?>
+  <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-3b"?>
+  <Buyer>
+    <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-4"?>
+    <?xmlperm mutator="insert" xml="<Email>1</Email>" position="after" schematron-invalid="ORD-05" description="ORD-05: The buyer e-mail must not be sent" id="sch-coverage-5"?>
+    <Name>ACME</Name>
+  </Buyer>
+  <?xmlperm mutator="occurrence" min="1" max="unbounded" id="coverage-5"?>
+  <Line>
+    <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-6"?>
+    <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" variants="leading zeros" variants="plus sign" variants="trailing zeros" variants="no fraction digits" variants="decimal comma" variants="thousands separator" variants="space separator" variants="double sign" variants="trailing sign" variants="letter" variants="hexadecimal" variants="arabic-indic digits" variants="fullwidth digits" variants="empty" variants="exponent" variants="infinity" variants="not a number" variants="plus one" variants="times ten" variants="negated" id="coverage-7a"?>
+    <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" variants="minus one" schematron-valid="ORD-08" id="coverage-7b"?>
+    <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" variants="zero" schematron-invalid="ORD-08" id="coverage-7c"?>
+    <Qty>2</Qty>
+    <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-8"?>
+    <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" variants="leading zeros" variants="plus sign" variants="trailing zeros" variants="no fraction digits" variants="decimal comma" variants="thousands separator" variants="space separator" variants="double sign" variants="trailing sign" variants="letter" variants="hexadecimal" variants="arabic-indic digits" variants="fullwidth digits" variants="empty" variants="exponent" variants="infinity" variants="not a number" variants="minus one" variants="times ten" variants="negated" variants="zero" id="coverage-9a"?>
+    <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" variants="plus one" schematron-invalid="ORD-03" id="coverage-9b"?>
+    <?xmlperm mutator="values" values="11.00" recompute-xpath="/Order/Total" recompute-value="/Order ! (sum(Q{urn:example:order}Line/xs:decimal(Q{urn:example:order}Amount)))" schematron-valid="ORD-03" description="ORD-03: The total must be the sum of the line amounts" id="sch-coverage-4"?>
+    <Amount>10.00</Amount>
+  </Line>
+  <Line>
+    <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-10"?>
+    <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-11"?>
+    <Qty>1</Qty>
+    <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-12"?>
+    <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-13"?>
+    <Amount>5.50</Amount>
+  </Line>
+  <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-14"?>
+  <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-15"?>
+  <Total>15.50</Total>
+  <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-16"?>
+  <Note>Deliver on Monday</Note>
+</Order>
