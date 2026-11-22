@@ -507,6 +507,10 @@ Options of `generate` and `check`:
 | `-q`, `--quiet` | Only print warnings and errors |
 | `-v`, `--verbose` | Also print debug messages (e.g. every met expectation), the info messages of the libraries and stack traces |
 
+`coverage` takes `--xsd` (required), `--xsd-version`, `--sch`, `--sch-converter`, `-o` (the output file), `-q` and `-v`;
+there the schema and the Schematron are the source of the declarations, not a validation. `--sch-xslt` cannot be
+used, because the rules are analysed.
+
 Exit codes: `0` success, `1` an input has errors in its declarations or a document does not meet its
 XML Schema expectation, `2` invalid command line, `3` technical error (I/O, unusable XML Schema).
 A schema validation error is reported with its line and column in the generated document.

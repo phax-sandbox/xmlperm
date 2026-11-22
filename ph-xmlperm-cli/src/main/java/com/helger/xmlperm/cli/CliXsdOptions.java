@@ -43,7 +43,7 @@ final class CliXsdOptions
   /** The schema documents; empty if no validation is requested. */
   @Option (names = "--xsd",
            paramLabel = "FILE",
-           description = { "Validate every created document against this XML Schema and compare the result with the declared expectation (schema-valid, schema-invalid).",
+           description = { "The XML Schema. 'generate' and 'check' validate every created document against it and compare the result with the declared expectation (schema-valid, schema-invalid); 'coverage' derives the declarations from it.",
                            "May be repeated for schemas with several entry documents." })
   List <File> m_aXsdFiles;
 

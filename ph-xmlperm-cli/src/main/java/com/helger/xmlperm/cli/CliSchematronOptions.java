@@ -50,7 +50,7 @@ final class CliSchematronOptions
   /** The Schematron files. */
   @Option (names = "--sch",
            paramLabel = "FILE",
-           description = { "Validate every created document against this Schematron and compare the fired rules with the declared expectations (schematron-valid, schematron-invalid).",
+           description = { "The Schematron. 'generate' and 'check' validate every created document against it and compare the fired rules with the declared expectations (schematron-valid, schematron-invalid); 'coverage' derives the rule claims from it.",
                            "May be repeated." })
   List <File> m_aSchFiles;
 
