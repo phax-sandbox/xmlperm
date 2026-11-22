@@ -484,7 +484,7 @@ java -jar ph-xmlperm-cli-x.y.z-shaded.jar <command> [options]
 | Command | Description |
 |---------|-------------|
 | `generate -o DIR FILE...` | Create the documents of all inputs in `DIR` (created if needed, existing files are overwritten) together with the report `xmlperm-report.json` (see `--report-format`). Inputs must have different base names |
-| `check FILE...` | Check the declarations and list them with their variant counts, without writing anything. With `--xsd` the documents are created in memory and validated |
+| `check FILE...` | Check the declarations and list them with their variant counts, without writing documents. With `--xsd` or `--sch` the documents are created in memory and validated. With `--report-dir DIR` the report is written to `DIR` (documents are only listed if they were validated) |
 | `mutators [NAME...]` | List all or the named mutators with their targets and parameters |
 | `coverage --xsd FILE [--sch FILE] -o FILE FILE` | Write the input with the declarations that cover the checks of the XML Schema and, with `--sch`, the rules of the Schematron (see "Schema coverage") |
 | `help [COMMAND]` | Show the help of a command |
@@ -504,7 +504,8 @@ Options of `generate` and `check`:
 | `--sch-converter CONVERTER` | How `--sch` files are converted to XSLT: `schxslt2` (default) or `iso` (ISO skeleton) |
 | `--sch-xslt FILE` | Like `--sch`, with a Schematron already converted to XSLT (repeatable) |
 | `--no-report` | (`generate` only) Do not write the report |
-| `--report-format FORMAT` | (`generate` only) The format of the report: `json` (default, `xmlperm-report.json`), `xml` (`xmlperm-report.xml`) or `both` |
+| `--report-dir DIR` | (`check` only) Write the report of the run to this directory (created if needed) |
+| `--report-format FORMAT` | The format of the report: `json` (default, `xmlperm-report.json`), `xml` (`xmlperm-report.xml`) or `both` |
 | `-q`, `--quiet` | Only print warnings and errors |
 | `-v`, `--verbose` | Also print debug messages (e.g. every met expectation), the info messages of the libraries and stack traces |
 

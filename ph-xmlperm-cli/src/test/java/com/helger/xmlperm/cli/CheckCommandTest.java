@@ -17,9 +17,15 @@
 package com.helger.xmlperm.cli;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.io.IOException;
+
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import com.helger.xmlperm.cli.CliRunner.CliResult;
 
@@ -32,6 +38,10 @@ public final class CheckCommandTest
 {
   private static final String SIMPLE_XML = "src/test/resources/external/simple.xml";
   private static final String SIMPLE_XSD = "src/test/resources/external/simple.xsd";
+
+  /** The folder of the reports */
+  @Rule
+  public final TemporaryFolder m_aTempFolder = new TemporaryFolder ();
 
   @Test
   public void testCheck ()
@@ -67,6 +77,25 @@ public final class CheckCommandTest
     // XSD 1.1 gives the same results
     assertEquals (XmlPermCli.EXIT_FAILURE,
                   CliRunner.run ("check", "--xsd", SIMPLE_XSD, "--xsd-version", "1.1", SIMPLE_XML).exitCode ());
+  }
+
+  @Test
+  public void testCheckReport () throws IOException
+  {
+    final File aDir = new File (m_aTempFolder.getRoot (), "report");
+    // Without --report-dir nothing is written
+    assertEquals (XmlPermCli.EXIT_OK, CliRunner.run ("check", SIMPLE_XML).exitCode ());
+    assertFalse (aDir.exists ());
+
+    final CliResult aResult = CliRunner.run ("check", "--report-dir", aDir.getPath (), "--report-format", "both", SIMPLE_XML);
+    assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
+    assertTrue (new File (aDir, "xmlperm-report.json").isFile ());
+    assertTrue (new File (aDir, "xmlperm-report.xml").isFile ());
+    // Only the report, no documents
+    assertEquals (2, aDir.list ().length);
+
+    assertEquals (XmlPermCli.EXIT_USAGE,
+                  CliRunner.run ("check", "--report-dir", aDir.getPath (), "--report-format", "csv", SIMPLE_XML).exitCode ());
   }
 
   @Test

@@ -18,7 +18,6 @@ package com.helger.xmlperm.cli;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -29,8 +28,6 @@ import com.helger.collection.commons.CommonsHashMap;
 import com.helger.collection.commons.ICommonsMap;
 import com.helger.xmlperm.report.CXmlPermReport;
 import com.helger.xmlperm.report.XmlPermReport;
-import com.helger.xmlperm.report.XmlPermReportJsonWriter;
-import com.helger.xmlperm.report.XmlPermReportXmlWriter;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -52,10 +49,6 @@ import picocli.CommandLine.ParameterException;
                           "The documents are named <input>-<declaration>-<variant>.xml, in combine mode <input>-c<index>.xml." })
 public final class GenerateCommand extends AbstractInputCommand
 {
-  private static final String FORMAT_JSON = "json";
-  private static final String FORMAT_XML = "xml";
-  private static final String FORMAT_BOTH = "both";
-
   /** The output directory. */
   @Option (names = { "-o", "--output-dir" },
            required = true,
@@ -68,16 +61,8 @@ public final class GenerateCommand extends AbstractInputCommand
   boolean m_bNoReport;
 
   /** The report format. */
-  @Option (names = "--report-format",
-           paramLabel = "FORMAT",
-           description = "The format of the report: " +
-                         FORMAT_JSON +
-                         " (default), " +
-                         FORMAT_XML +
-                         " or " +
-                         FORMAT_BOTH +
-                         ".")
-  String m_sReportFormat = FORMAT_JSON;
+  @Option (names = "--report-format", paramLabel = "FORMAT", description = CliHelper.REPORT_FORMAT_DESCRIPTION)
+  String m_sReportFormat = CliHelper.REPORT_FORMAT_JSON;
 
   /** Constructor. Called by picocli. */
   public GenerateCommand ()
@@ -86,9 +71,7 @@ public final class GenerateCommand extends AbstractInputCommand
   @Override
   protected void checkArguments ()
   {
-    if (!FORMAT_JSON.equals (m_sReportFormat) && !FORMAT_XML.equals (m_sReportFormat) && !FORMAT_BOTH.equals (m_sReportFormat))
-      throw new ParameterException (m_aSpec.commandLine (),
-                                    "The report format '" + m_sReportFormat + "' is not supported - use json, xml or both");
+    CliHelper.checkReportFormat (m_aSpec, m_sReportFormat);
 
     // All documents go into one directory, so the inputs must have different base names
     final ICommonsMap <String, File> aBaseNames = new CommonsHashMap <> ();
@@ -121,19 +104,7 @@ public final class GenerateCommand extends AbstractInputCommand
   @Override
   protected void onFinished (@NonNull final ILogHandler aLog, @NonNull final XmlPermReport aReport) throws IOException
   {
-    if (m_bNoReport)
-      return;
-    if (!FORMAT_XML.equals (m_sReportFormat))
-    {
-      final Path aFile = m_aOutputDir.toPath ().resolve (CXmlPermReport.DEFAULT_FILENAME_JSON);
-      Files.writeString (aFile, XmlPermReportJsonWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
-      aLog.info ("Wrote the report '" + aFile + "'");
-    }
-    if (!FORMAT_JSON.equals (m_sReportFormat))
-    {
-      final Path aFile = m_aOutputDir.toPath ().resolve (CXmlPermReport.DEFAULT_FILENAME_XML);
-      Files.writeString (aFile, XmlPermReportXmlWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
-      aLog.info ("Wrote the report '" + aFile + "'");
-    }
+    if (!m_bNoReport)
+      CliHelper.writeReport (aLog, aReport, m_aOutputDir.toPath (), m_sReportFormat);
   }
 }

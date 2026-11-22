@@ -193,7 +193,7 @@ picocli client (`com.helger.xmlperm.cli.XmlPermCli`, shaded JAR), structure copi
 Commands `generate` and `check` share `AbstractInputCommand` (mixins `CliEngineOptions`, `CliXsdOptions`) and
 `InputProcessor` (analyse, generate only if writing or validating, serialise once for writing and validating,
 fill the `XmlPermReport.Input`); `mutators` lists the registry. `generate` writes the report (`--report-format
-json|xml|both`, `--no-report`). Exit codes in `XmlPermCli` (0 ok,
+json|xml|both`, `--no-report`), `check` with `--report-dir` (both via `CliHelper.writeReport`). Exit codes in `XmlPermCli` (0 ok,
 1 failure, 2 usage, 3 technical). Tests run in-process via `CliRunner`.
 
 ### Tests
@@ -208,7 +208,7 @@ Schematrons, invoices) are copied into the folder; `run.sh` (hand annotated invo
 Schematron coverage of `xml/*.xml` into `covered/`, including the bad example `example2-bad.xml`) share `common.sh`,
 only need the CLI JAR and both write the documents and the JSON report to the git-ignored `target/<name>` (reports
 contain absolute paths, so they are not checked in); `check.sh [FILE...]` runs `check` with both on covered instances
-(default `covered/*.xml`) without writing anything. Its `README.md` documents the derivation of every expectation,
+(default `covered/*.xml`) without writing documents; the report goes to the current folder. Its `README.md` documents the derivation of every expectation,
 the comparison of the hand and the generated claims, and the findings. Expectations there are derived from the rule tests, like in the
 mutator tests.
 

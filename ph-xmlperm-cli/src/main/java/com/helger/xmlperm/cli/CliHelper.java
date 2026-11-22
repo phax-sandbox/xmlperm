@@ -17,9 +17,14 @@
 package com.helger.xmlperm.cli;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.log.ILogHandler;
@@ -28,6 +33,10 @@ import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.SingleError;
 import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.phoxtrot.xsd.XsdError;
+import com.helger.xmlperm.report.CXmlPermReport;
+import com.helger.xmlperm.report.XmlPermReport;
+import com.helger.xmlperm.report.XmlPermReportJsonWriter;
+import com.helger.xmlperm.report.XmlPermReportXmlWriter;
 
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.ParameterException;
@@ -40,6 +49,25 @@ import picocli.CommandLine.ParameterException;
 @Immutable
 final class CliHelper
 {
+  /** The report format JSON */
+  static final String REPORT_FORMAT_JSON = "json";
+  /** The report format XML */
+  static final String REPORT_FORMAT_XML = "xml";
+  /** Both report formats */
+  static final String REPORT_FORMAT_BOTH = "both";
+  /** The description of the option <code>--report-format</code> */
+  static final String REPORT_FORMAT_DESCRIPTION = "The format of the report: " +
+                                                  REPORT_FORMAT_JSON +
+                                                  " (default, " +
+                                                  CXmlPermReport.DEFAULT_FILENAME_JSON +
+                                                  "), " +
+                                                  REPORT_FORMAT_XML +
+                                                  " (" +
+                                                  CXmlPermReport.DEFAULT_FILENAME_XML +
+                                                  ") or " +
+                                                  REPORT_FORMAT_BOTH +
+                                                  ".";
+
   private CliHelper ()
   {}
 
@@ -116,5 +144,63 @@ final class CliHelper
   {
     if (!aFile.isFile ())
       throw new ParameterException (aSpec.commandLine (), "The file '" + aFile.getPath () + "' does not exist");
+  }
+
+  /**
+   * Check the value of <code>--report-format</code>.
+   *
+   * @param aSpec
+   *        The command, for the usage error. May not be <code>null</code>.
+   * @param sFormat
+   *        The format. May be <code>null</code>.
+   * @throws ParameterException
+   *         if the format is not supported
+   */
+  static void checkReportFormat (@NonNull final CommandSpec aSpec, @Nullable final String sFormat)
+  {
+    if (!REPORT_FORMAT_JSON.equals (sFormat) && !REPORT_FORMAT_XML.equals (sFormat) && !REPORT_FORMAT_BOTH.equals (sFormat))
+      throw new ParameterException (aSpec.commandLine (),
+                                    "The report format '" +
+                                                          sFormat +
+                                                          "' is not supported - use " +
+                                                          REPORT_FORMAT_JSON +
+                                                          ", " +
+                                                          REPORT_FORMAT_XML +
+                                                          " or " +
+                                                          REPORT_FORMAT_BOTH);
+  }
+
+  /**
+   * Write the report of a run into a directory, as <code>xmlperm-report.json</code> and/or
+   * <code>xmlperm-report.xml</code>.
+   *
+   * @param aLog
+   *        The log handler. May not be <code>null</code>.
+   * @param aReport
+   *        The report. May not be <code>null</code>.
+   * @param aDir
+   *        The existing directory. May not be <code>null</code>.
+   * @param sFormat
+   *        The checked format. May not be <code>null</code>.
+   * @throws IOException
+   *         if writing fails
+   */
+  static void writeReport (@NonNull final ILogHandler aLog,
+                           @NonNull final XmlPermReport aReport,
+                           @NonNull final Path aDir,
+                           @NonNull final String sFormat) throws IOException
+  {
+    if (!REPORT_FORMAT_XML.equals (sFormat))
+    {
+      final Path aFile = aDir.resolve (CXmlPermReport.DEFAULT_FILENAME_JSON);
+      Files.writeString (aFile, XmlPermReportJsonWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
+      aLog.info ("Wrote the report '" + aFile + "'");
+    }
+    if (!REPORT_FORMAT_JSON.equals (sFormat))
+    {
+      final Path aFile = aDir.resolve (CXmlPermReport.DEFAULT_FILENAME_XML);
+      Files.writeString (aFile, XmlPermReportXmlWriter.getAsString (aReport, null), StandardCharsets.UTF_8);
+      aLog.info ("Wrote the report '" + aFile + "'");
+    }
   }
 }
