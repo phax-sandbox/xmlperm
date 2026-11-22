@@ -64,7 +64,10 @@ record SchematronTestShape (@NonNull EKind kind,
     CODE_LIST,
     /** <code>string-length(substring-after(p, '.')) &lt;= n</code> */
     DECIMALS,
-    /** <code>p &gt;= n</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&lt;</code> */
+    /**
+     * <code>p &gt;= n</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&lt;</code>, also as
+     * <code>xs:decimal(p) &gt;= n</code>
+     */
     COMPARISON,
     /**
      * <code>not(p)</code> with a path of child element steps (the first one may start with
@@ -93,7 +96,7 @@ record SchematronTestShape (@NonNull EKind kind,
   private static final Pattern NOT_EMPTY = Pattern.compile ("normalize-space\\((" + PATH + ")\\) ?!= ?''");
   private static final Pattern COUNT = Pattern.compile ("count\\((" + PATH + ")\\) ?(<=|<|=|le|lt|eq) ?(\\d+)");
   private static final Pattern DECIMALS = Pattern.compile ("string-length\\(substring-after\\((" + PATH + "), ?'\\.'\\)\\) ?(<=|<|le|lt) ?(\\d+)");
-  private static final Pattern COMPARISON = Pattern.compile ("\\(?(" + PATH + ")\\)? ?(>=|>|<=|<|ge|gt|le|lt) ?" + NUMBER);
+  private static final Pattern COMPARISON = Pattern.compile ("(?:xs:decimal\\()?\\(?(" + PATH + ")\\)?\\)? ?(>=|>|<=|<|ge|gt|le|lt) ?" + NUMBER);
   private static final Pattern CODE_LIST = Pattern.compile ("contains\\(' ((?:[^' ]+ )+)', ?concat\\(' ', ?normalize-space\\((" +
                                                             PATH +
                                                             ")\\), ?' '\\)\\)");

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
   <ns prefix="t" uri="urn:t"/>
+  <ns prefix="xs" uri="http://www.w3.org/2001/XMLSchema"/>
   <pattern id="main">
     <rule context="t:Doc">
       <assert id="R-01" test="exists(t:Code)">A code is required</assert>
@@ -14,6 +15,7 @@
       <assert test="t:ID">Without ID</assert>
       <report id="R-11" test="t:ID = 'X'">A report</report>
       <assert id="R-12" test="t:ID = 'nope'">Fires for the input</assert>
+      <assert id="R-14" test="xs:decimal(t:Amount) &lt;= 1000">A comparison of the decimal value</assert>
     </rule>
     <rule context="t:Doc">
       <assert id="R-13" test="t:ID">An earlier rule of the pattern matches</assert>

@@ -235,6 +235,7 @@ public final class XmlPermSchematronCoverageGeneratorTest
     aExpected.put ("no ID", ESchematronCoverageStatus.NO_ID);
     aExpected.put ("R-11", ESchematronCoverageStatus.UNSUPPORTED);
     aExpected.put ("R-12", ESchematronCoverageStatus.FIRES_ON_BASE);
+    aExpected.put ("R-14", ESchematronCoverageStatus.COVERED);
     aExpected.put ("R-13", ESchematronCoverageStatus.NOT_REACHABLE);
     aExpected.put ("R-09", ESchematronCoverageStatus.NOT_REACHABLE);
     assertEquals (aExpected, aStatus);
@@ -255,6 +256,9 @@ public final class XmlPermSchematronCoverageGeneratorTest
                                           "<?xmlperm mutator=\"values\" values=\"10.500\" schematron-invalid=\"R-04\"",
                                           "<?xmlperm mutator=\"values\" values=\"-1\" schematron-invalid=\"R-05\"",
                                           "<?xmlperm mutator=\"values\" values=\"0\" schematron-valid=\"R-05\"",
+                                          // xs:decimal (p) <= n: beyond and at the limit
+                                          "<?xmlperm mutator=\"values\" values=\"1001\" schematron-invalid=\"R-14\"",
+                                          "<?xmlperm mutator=\"values\" values=\"1000\" schematron-valid=\"R-14\"",
                                           "<?xmlperm mutator=\"duplicate\" count=\"2\" schematron-invalid=\"R-06\"",
                                           "<?xmlperm generated-from=\"doc.xsd\"?>" })
       assertTrue (s + " in " + sGenerated, sGenerated.contains (s));
