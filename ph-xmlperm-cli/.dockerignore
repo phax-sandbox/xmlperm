@@ -1,0 +1,3 @@
+# Only the shaded JAR is needed to build the image
+*
+!target/ph-xmlperm-cli-*-shaded.jar
