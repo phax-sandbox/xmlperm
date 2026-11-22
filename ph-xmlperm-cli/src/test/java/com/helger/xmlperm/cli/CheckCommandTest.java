@@ -21,11 +21,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import com.helger.base.array.ArrayHelper;
 import com.helger.xmlperm.cli.CliRunner.CliResult;
 
 /**
@@ -152,6 +155,45 @@ public final class CheckCommandTest
                 aResult.err ()
                        .contains ("'schematron-unchanged-2-1.xml' is expected to fire only the Schematron rules of the document without mutations, but [DOC-02] fired as well"));
     assertTrue (aResult.err (), aResult.err ().contains ("1 of 3 document(s)"));
+  }
+
+  @Test
+  public void testCheckThreads () throws IOException
+  {
+    // The output and the report do not depend on the number of threads
+    final String [] aInputs = { "--xsd",
+                                SIMPLE_XSD,
+                                "--sch",
+                                "src/test/resources/external/schematron.sch",
+                                SIMPLE_XML,
+                                "src/test/resources/external/schematron-unchanged.xml" };
+    String sReport = null;
+    CliResult aFirst = null;
+    for (final String sThreads : new String [] { "1", "4" })
+    {
+      final File aDir = new File (m_aTempFolder.getRoot (), "threads" + sThreads);
+      final CliResult aResult = CliRunner.run (ArrayHelper.getConcatenated (new String [] { "check",
+                                                                                         "--threads",
+                                                                                         sThreads,
+                                                                                         "--report-dir",
+                                                                                         aDir.getPath () },
+                                                                            aInputs));
+      assertEquals (XmlPermCli.EXIT_FAILURE, aResult.exitCode ());
+      final String sThisReport = Files.readString (new File (aDir, "xmlperm-report.json").toPath ());
+      if (aFirst == null)
+      {
+        aFirst = aResult;
+        sReport = sThisReport;
+      }
+      else
+      {
+        assertEquals (aFirst.out (), aResult.out ().replace ("threads4", "threads1"));
+        assertEquals (aFirst.err (), aResult.err ());
+        assertEquals (sReport, sThisReport);
+      }
+    }
+
+    assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("check", "--threads", "0", SIMPLE_XML).exitCode ());
   }
 
   @Test

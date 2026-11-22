@@ -20,6 +20,11 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -51,14 +56,43 @@ import com.helger.xmlperm.xsd.XsdCheckResult;
  * @author Philip Helger
  */
 @NotThreadSafe
-final class InputProcessor
+final class InputProcessor implements AutoCloseable
 {
+  /** The default number of validation threads */
+  static final int DEFAULT_THREADS = 4;
+
+  /**
+   * The validations of a created document.
+   *
+   * @param xsd
+   *        The XML Schema validation, <code>null</code> if not requested.
+   * @param schematron
+   *        The Schematron validation, <code>null</code> if not requested or not done.
+   */
+  private record Checks (@Nullable XsdCheckResult xsd, @Nullable SchematronCheckResult schematron)
+  {}
+
+  /**
+   * A created document whose validation runs on the pool.
+   *
+   * @param result
+   *        The created document.
+   * @param filename
+   *        Its file name.
+   * @param checks
+   *        The validation in progress.
+   */
+  private record Pending (@NonNull MutationResult result, @NonNull String filename, @NonNull Future <Checks> checks)
+  {}
+
   private final ILogHandler m_aLog;
   private final XmlPermEngine m_aEngine;
   private final XmlPermXsdValidator m_aValidator;
   private final XmlPermSchematronValidator m_aSchValidator;
   private final Path m_aOutputDir;
   private final boolean m_bListDeclarations;
+  private final int m_nThreads;
+  private ExecutorService m_aPool;
 
   private int m_nFailedInputs;
   private long m_nDocuments;
@@ -79,15 +113,20 @@ final class InputProcessor
    * @param bListDeclarations
    *        <code>true</code> to log each declaration with its variant count (debug level, shown
    *        with <code>-v</code>).
+   * @param nThreads
+   *        The number of threads that validate the created documents. 1 validates on the calling
+   *        thread. Must be &gt; 0.
    */
   InputProcessor (@NonNull final ILogHandler aLog,
                   @NonNull final XmlPermEngine aEngine,
                   @Nullable final XmlPermXsdValidator aValidator,
                   @Nullable final XmlPermSchematronValidator aSchValidator,
                   @Nullable final Path aOutputDir,
-                  final boolean bListDeclarations)
+                  final boolean bListDeclarations,
+                  final int nThreads)
   {
     ValueEnforcer.notNull (aLog, "Log");
+    ValueEnforcer.isGT0 (nThreads, "Threads");
     ValueEnforcer.notNull (aEngine, "Engine");
     m_aLog = aLog;
     m_aEngine = aEngine;
@@ -95,6 +134,25 @@ final class InputProcessor
     m_aSchValidator = aSchValidator;
     m_aOutputDir = aOutputDir;
     m_bListDeclarations = bListDeclarations;
+    m_nThreads = nThreads;
+  }
+
+  /**
+   * @return The validation pool, created on first use, <code>null</code> with a single thread.
+   */
+  @Nullable
+  private ExecutorService _getPool ()
+  {
+    if (m_nThreads > 1 && m_aPool == null)
+    {
+      final AtomicInteger aCounter = new AtomicInteger ();
+      m_aPool = Executors.newFixedThreadPool (m_nThreads, aRunnable -> {
+        final Thread ret = new Thread (aRunnable, "xmlperm-validation-" + aCounter.incrementAndGet ());
+        ret.setDaemon (true);
+        return ret;
+      });
+    }
+    return m_aPool;
   }
 
   private void _logDeclaration (@NonNull final MutationDeclaration aDecl)
@@ -165,17 +223,8 @@ final class InputProcessor
       }
   }
 
-  @Nullable
-  private XsdCheckResult _checkDocument (@NonNull final MutationResult aResult,
-                                         final byte @NonNull [] aBytes,
-                                         @NonNull final String sFilename)
+  private void _logXsdCheck (@NonNull final XsdCheckResult aCheck, @NonNull final String sFilename)
   {
-    if (m_aValidator == null)
-      return null;
-
-    // Decoded with the encoding of the document, which may not be UTF-8
-    final XsdCheckResult aCheck = m_aValidator.check (XmlPermSerializer.getAsString (aBytes, aResult.getDocument ()),
-                                                      aResult.getSchemaExpectation ());
     if (!aCheck.isExpectationMet ())
     {
       if (aCheck.verdict () == EXsdVerdict.NO_VERDICT)
@@ -198,7 +247,6 @@ final class InputProcessor
         m_aLog.warn ("The XML Schema validator cannot decide about '" + sFilename + "'");
       else
         m_aLog.debug ("'" + sFilename + "' is " + aCheck.verdict ().getID () + " as expected");
-    return aCheck;
   }
 
   private static XmlPermReport.@NonNull SchematronCheck _getReportSchematronCheck (@NonNull final SchematronCheckResult aCheck)
@@ -219,15 +267,8 @@ final class InputProcessor
                                               aCheck.error ());
   }
 
-  @NonNull
-  private SchematronCheckResult _checkSchematron (@NonNull final MutationResult aResult,
-                                                  final byte @NonNull [] aBytes,
-                                                  @NonNull final String sFilename,
-                                                  @NonNull final SchematronCheckResult aBaseCheck)
+  private void _logSchematronCheck (@NonNull final SchematronCheckResult aCheck, @NonNull final String sFilename)
   {
-    final SchematronCheckResult aCheck = m_aSchValidator.check (aResult, aBytes, aBaseCheck);
-    if (aCheck.error () != null)
-      m_aLog.error ("'" + sFilename + "': " + aCheck.error ());
     if (aCheck.isExpectationMet ())
       m_aLog.debug ("'" + sFilename + "' fired the Schematron rule(s) " + aCheck.getFiredRuleIDs () + " as expected");
     else
@@ -245,7 +286,106 @@ final class InputProcessor
         if (aCheck.getUnexpectedRuleIDs ().isNotEmpty ())
           m_aLog.error ("'" + sFilename + "' is expected not to fire the Schematron rule(s) " + aCheck.getUnexpectedRuleIDs () + ", but they fired");
       }
-    return aCheck;
+  }
+
+  /**
+   * Validate a created document. Thread-safe: only the validators are used, nothing is logged or
+   * counted.
+   */
+  @NonNull
+  private Checks _validate (@NonNull final MutationResult aResult,
+                            final byte @NonNull [] aBytes,
+                            @Nullable final SchematronCheckResult aBase)
+  {
+    // Decoded with the encoding of the document, which may not be UTF-8
+    final XsdCheckResult aCheck = m_aValidator == null ? null
+                                                       : m_aValidator.check (XmlPermSerializer.getAsString (aBytes,
+                                                                                                            aResult.getDocument ()),
+                                                                             aResult.getSchemaExpectation ());
+    // The Schematron expects schema-valid input: a document the XML Schema rejects is not checked
+    final SchematronCheckResult aSchCheck = aBase == null || aCheck != null && aCheck.verdict () == EXsdVerdict.INVALID
+                                                                                                      ? null
+                                                                                                      : m_aSchValidator.check (aResult,
+                                                                                                                               aBytes,
+                                                                                                                               aBase);
+    return new Checks (aCheck, aSchCheck);
+  }
+
+  /**
+   * Serialise a created document, write it if requested and validate it. Thread-safe: each document
+   * is a copy of its own.
+   */
+  @NonNull
+  private Checks _writeAndValidate (@NonNull final MutationResult aResult,
+                                    @NonNull final String sFilename,
+                                    final boolean bValidate,
+                                    @Nullable final SchematronCheckResult aBase) throws IOException
+  {
+    // Serialise once - the written bytes are the validated bytes
+    final byte [] aBytes = aResult.getAsBytes ();
+    if (m_aOutputDir != null)
+      Files.write (m_aOutputDir.resolve (sFilename), aBytes);
+    return bValidate ? _validate (aResult, aBytes, aBase) : new Checks (null, null);
+  }
+
+  /**
+   * Log, count and report the validations of a created document - in the order of creation.
+   */
+  private void _onValidated (final XmlPermReport.@NonNull Input aInput,
+                             @NonNull final MutationResult aResult,
+                             @NonNull final String sFilename,
+                             @NonNull final Checks aChecks)
+  {
+    final XsdCheckResult aCheck = aChecks.xsd ();
+    final SchematronCheckResult aSchCheck = aChecks.schematron ();
+    if (aCheck != null)
+      _logXsdCheck (aCheck, sFilename);
+    if (aSchCheck != null)
+    {
+      if (aSchCheck.error () != null)
+        m_aLog.error ("'" + sFilename + "': " + aSchCheck.error ());
+      _logSchematronCheck (aSchCheck, sFilename);
+    }
+    // A document counts once, even if both validations fail
+    if (aCheck != null && !aCheck.isExpectationMet () || aSchCheck != null && !aSchCheck.isExpectationMet ())
+      m_nUnmetExpectations++;
+    aInput.addDocument (XmlPermReport.Document.of (aResult,
+                                                   sFilename,
+                                                   aCheck == null ? null : _getReportCheck (aCheck),
+                                                   aSchCheck == null ? null : _getReportSchematronCheck (aSchCheck)));
+  }
+
+  /**
+   * Wait for the oldest pending validation and handle it.
+   *
+   * @throws IOException
+   *         if writing the document failed
+   */
+  private void _drainOne (final XmlPermReport.@NonNull Input aInput,
+                          @NonNull final ICommonsList <Pending> aPending) throws IOException
+  {
+    final Pending aFirst = aPending.removeFirst ();
+    final Checks aChecks;
+    try
+    {
+      aChecks = aFirst.checks ().get ();
+    }
+    catch (final InterruptedException ex)
+    {
+      Thread.currentThread ().interrupt ();
+      throw new IllegalStateException ("Interrupted while validating '" + aFirst.filename () + "'", ex);
+    }
+    catch (final ExecutionException ex)
+    {
+      if (ex.getCause () instanceof final RuntimeException aRT)
+        throw aRT;
+      if (ex.getCause () instanceof final Error aError)
+        throw aError;
+      if (ex.getCause () instanceof final IOException aIO)
+        throw aIO;
+      throw new IllegalStateException ("Failed to process '" + aFirst.filename () + "'", ex.getCause ());
+    }
+    _onValidated (aInput, aFirst.result (), aFirst.filename (), aChecks);
   }
 
   /**
@@ -302,28 +442,36 @@ final class InputProcessor
     if (m_aOutputDir != null || bValidate)
     {
       final long nUnmetBefore = m_nUnmetExpectations;
-      final long nCreated = m_aEngine.generate (aAnalysis, aResult -> {
-        final String sFilename = aResult.getSuggestedFilename (sBaseName);
-        // Serialise once - the written bytes are the validated bytes
-        final byte [] aBytes = aResult.getAsBytes ();
-        if (m_aOutputDir != null)
-          Files.write (m_aOutputDir.resolve (sFilename), aBytes);
-        final XsdCheckResult aCheck = _checkDocument (aResult, aBytes, sFilename);
-        // The Schematron expects schema-valid input: a document the XML Schema rejects is not checked
-        final SchematronCheckResult aSchCheck = aBase == null || aCheck != null && aCheck.verdict () == EXsdVerdict.INVALID
-                                                                                                          ? null
-                                                                                                          : _checkSchematron (aResult,
-                                                                                                                              aBytes,
-                                                                                                                              sFilename,
-                                                                                                                              aBase);
-        // A document counts once, even if both validations fail
-        if (aCheck != null && !aCheck.isExpectationMet () || aSchCheck != null && !aSchCheck.isExpectationMet ())
-          m_nUnmetExpectations++;
-        ret.addDocument (XmlPermReport.Document.of (aResult,
-                                                    sFilename,
-                                                    aCheck == null ? null : _getReportCheck (aCheck),
-                                                    aSchCheck == null ? null : _getReportSchematronCheck (aSchCheck)));
-      });
+      final ExecutorService aPool = _getPool ();
+      // The validations in progress, in the order of creation; handled in that order, so the output does not
+      // depend on the number of threads
+      final ICommonsList <Pending> aPending = new CommonsArrayList <> ();
+      final long nCreated;
+      try
+      {
+        nCreated = m_aEngine.generate (aAnalysis, aResult -> {
+          final String sFilename = aResult.getSuggestedFilename (sBaseName);
+          if (aPool == null)
+            _onValidated (ret, aResult, sFilename, _writeAndValidate (aResult, sFilename, bValidate, aBase));
+          else
+          {
+            // At most two documents per thread wait or are processed, so the memory stays bounded
+            if (aPending.size () >= 2 * m_nThreads)
+              _drainOne (ret, aPending);
+            aPending.add (new Pending (aResult,
+                                       sFilename,
+                                       aPool.submit ( () -> _writeAndValidate (aResult, sFilename, bValidate, aBase))));
+          }
+        });
+        while (aPending.isNotEmpty ())
+          _drainOne (ret, aPending);
+      }
+      finally
+      {
+        // Only after an exception
+        for (final Pending aOpen : aPending)
+          aOpen.checks ().cancel (true);
+      }
       m_nDocuments += nCreated;
 
       if (m_aOutputDir != null)
@@ -359,5 +507,17 @@ final class InputProcessor
   long getDocumentCount ()
   {
     return m_nDocuments;
+  }
+
+  /**
+   * Stop the validation threads.
+   */
+  public void close ()
+  {
+    if (m_aPool != null)
+    {
+      m_aPool.shutdownNow ();
+      m_aPool = null;
+    }
   }
 }

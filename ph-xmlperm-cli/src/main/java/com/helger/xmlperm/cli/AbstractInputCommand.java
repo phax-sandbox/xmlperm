@@ -41,6 +41,8 @@ import com.helger.xmlperm.xsd.XmlPermXsdValidator;
 
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.Option;
+import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
@@ -70,6 +72,13 @@ abstract class AbstractInputCommand implements Callable <Integer>
 
   @Mixin
   CliSchematronOptions m_aSchOptions;
+
+  /** The number of validation threads. */
+  @Option (names = "--threads",
+           paramLabel = "N",
+           defaultValue = "" + InputProcessor.DEFAULT_THREADS,
+           description = "The number of threads that validate the created documents (default: ${DEFAULT-VALUE}); 1 validates them one after another. The output does not depend on it.")
+  int m_nThreads;
 
   /** The input documents. */
   @Parameters (paramLabel = "FILE", arity = "1..*", description = "The XML documents with mutation declarations.")
@@ -144,6 +153,8 @@ abstract class AbstractInputCommand implements Callable <Integer>
     for (final File aFile : m_aFiles)
       CliHelper.checkInputFile (m_aSpec, aFile);
     checkArguments ();
+    if (m_nThreads < 1)
+      throw new ParameterException (m_aSpec.commandLine (), "The value of --threads must be greater than 0");
     // XPath 3.1 is always available in the client
     final XmlPermSettings aSettings = m_aEngineOptions.createSettings (m_aSpec)
                                                       .setXPath31Evaluator (new XmlPermXPath31Evaluator ());
@@ -177,7 +188,8 @@ abstract class AbstractInputCommand implements Callable <Integer>
                                                           aValidator,
                                                           aSchValidator,
                                                           prepareOutputDir (aLog),
-                                                          isListDeclarations ());
+                                                          isListDeclarations (),
+                                                          m_nThreads);
     final XmlPermReport.Schema aSchema;
     if (m_aXsdOptions.isValidationRequested ())
     {
@@ -189,8 +201,15 @@ abstract class AbstractInputCommand implements Callable <Integer>
     else
       aSchema = null;
     final XmlPermReport aReport = new XmlPermReport (XmlPermReport.Settings.of (aSettings, aSchema, m_aSchOptions.getReportSettings ()));
-    for (final File aFile : m_aFiles)
-      aReport.addInput (aProcessor.process (aFile, getBaseName (aFile)));
+    try
+    {
+      for (final File aFile : m_aFiles)
+        aReport.addInput (aProcessor.process (aFile, getBaseName (aFile)));
+    }
+    finally
+    {
+      aProcessor.close ();
+    }
 
     onFinished (aLog, aReport);
     return Integer.valueOf (aProcessor.hasFailures () ? XmlPermCli.EXIT_FAILURE : XmlPermCli.EXIT_OK);

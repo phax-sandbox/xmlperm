@@ -68,6 +68,9 @@ Model and SPI: `IMutatorSpi` (ServiceLoader), `IMutationTarget`, `IMutationVaria
 - **Variant contract:** variants are created from the original DOM but applied to a clone, so they must never
   hold references to original nodes - only precomputed values (strings, indices, parsed fragments from a
   separate document).
+- `XmlPermDomReader` parses with `XmlPermDocumentBuilderCache` (one `DocumentBuilder` per thread, factory configured
+  like ph-commons `DOMReader`, which creates a new factory and builder per document for non-default settings - about
+  5% of a `check` run); `XmlPermSchematronValidator` uses it too and parses each document once for all Schematrons.
 - `XmlPermSerializer` writes with the own `XmlPermDomWriter` (DOM straight to UTF-8 bytes): about twice as fast as
   the JDK identity transformer it replaced (2026-11-20, ~70-100 us vs ~160 us per 220 KB e-invoice) and byte-identical
   to it - escaping, C1/non-BMP character references, namespace order (document element's namespace first), empty
@@ -198,7 +201,11 @@ picocli client (`com.helger.xmlperm.cli.XmlPermCli`, shaded JAR), structure copi
 `CliLogHandler`, headline via method, `isVerboseRequested` before any logger exists, exception handler -> exit 3).
 Commands `generate` and `check` share `AbstractInputCommand` (mixins `CliEngineOptions`, `CliXsdOptions`) and
 `InputProcessor` (analyse, generate only if writing or validating, serialise once for writing and validating,
-fill the `XmlPermReport.Input`; `check` lists every declaration at debug level only, i.e. with `-v` - real documents have
+fill the `XmlPermReport.Input`; `--threads` (default 4, `InputProcessor.DEFAULT_THREADS`): the engine generates on the
+calling thread, serialising/writing/validating (`_writeAndValidate`, thread-safe) runs on a fixed platform pool with at
+most 2 documents per thread in flight, results are logged/counted/reported strictly in creation order (`_drainOne`) so the
+output is identical for any thread count - keep that (`CheckCommandTest.testCheckThreads`); virtual threads were measured
+and bring nothing (CPU-bound, phoxtrot runs XSLT on its own platform threads); `check` lists every declaration at debug level only, i.e. with `-v` - real documents have
 hundreds); `mutators` lists the registry. `generate` writes the report (`--report-format
 json|xml|both`, `--no-report`), `check` with `--report-dir` (both via `CliHelper.writeReport`). Exit codes in `XmlPermCli` (0 ok,
 1 failure, 2 usage, 3 technical). Tests run in-process via `CliRunner`.

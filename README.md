@@ -512,6 +512,7 @@ Options of `generate` and `check`:
 | `--sch FILE` | Validate every created document against this Schematron and compare the fired rules with the declared expectations (repeatable) |
 | `--sch-converter CONVERTER` | How `--sch` files are converted to XSLT: `schxslt2` (default) or `iso` (ISO skeleton) |
 | `--sch-xslt FILE` | Like `--sch`, with a Schematron already converted to XSLT (repeatable) |
+| `--threads N` | The number of threads that serialise, write and validate the created documents (default 4); `1` processes them one after another. The output and the report are the same for any number |
 | `--no-report` | (`generate` only) Do not write the report |
 | `--report-dir DIR` | (`check` only) Write the report of the run to this directory (created if needed) |
 | `--report-format FORMAT` | The format of the report: `json` (default, `xmlperm-report.json`), `xml` (`xmlperm-report.xml`) or `both` |
