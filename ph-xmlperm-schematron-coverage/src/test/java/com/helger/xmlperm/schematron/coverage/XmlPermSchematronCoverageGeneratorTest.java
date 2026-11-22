@@ -57,6 +57,54 @@ public final class XmlPermSchematronCoverageGeneratorTest
 {
   private static final Path BASE = Path.of ("src/test/resources/external");
 
+  private static XmlPermSchematronCoverageResult _generate (final String sSchFile) throws Exception
+  {
+    final File aSch = BASE.resolve (sSchFile).toFile ();
+    final ICommonsList <String> aErrors = new CommonsArrayList <> ();
+    final PSSchema aRules = XmlPermSchematronRules.read (new FileSystemResource (aSch), aErrors::add);
+    assertNotNull (aErrors.toString (), aRules);
+    final XmlPermXsdValidator aXsd = XmlPermXsdValidator.createFromFiles (List.of (BASE.resolve ("doc.xsd")), EXsdVersion.V10);
+    final XmlPermSchematronValidator aSchValidator = new XmlPermSchematronValidator (List.of (SchematronResourceSCH.builderFromFile (aSch)
+                                                                                                                       .build ()));
+    final XmlPermSchematronCoverageResult ret = new XmlPermSchematronCoverageGenerator (aXsd.getSchema (),
+                                                                                       List.of ("doc.xsd"),
+                                                                                       List.of (aRules),
+                                                                                       aSchValidator).generate (Files.readAllBytes (BASE.resolve ("doc.xml")),
+                                                                                                                "doc.xml");
+    assertNotNull (ret.errors ().toString (), ret.document ());
+    assertFalse (ret.errors ().toString (), ret.errors ().containsAtLeastOneError ());
+    return ret;
+  }
+
+  @Test
+  public void testLimitsAndDuplicateIDs () throws Exception
+  {
+    final XmlPermSchematronCoverageResult aResult = _generate ("limits.sch");
+    final ICommonsList <String> aStatus = new CommonsArrayList <> ();
+    for (final SchematronAssertCoverage aAssert : aResult.asserts ())
+      aStatus.add (aAssert.id () + " " + aAssert.status () + (aAssert.detail () == null ? "" : " - " + aAssert.detail ()));
+    assertEquals (List.of ("L-01 UNSUPPORTED - The limit 1001 of the COUNT test is larger than 1000",
+                           "L-02 UNSUPPORTED - The limit 99999999999 of the COUNT test is larger than 1000",
+                           "L-03 UNSUPPORTED - The limit 101 of the DECIMALS test is larger than 100",
+                           "L-04 COVERED",
+                           "D-01 COVERED",
+                           "D-01 COVERED"),
+                  aStatus);
+    final String sErrors = aResult.errors ().toString ();
+    assertTrue (sErrors, sErrors.contains ("The Schematron rule ID(s) [D-01] are used by more than one assertion or report"));
+    assertTrue (XmlPermSerializer.getAsString (aResult.document ())
+                                 .contains ("<?xmlperm mutator=\"values\" values=\"10.5" + "0".repeat (100) + "\" schematron-invalid=\"L-04\""));
+  }
+
+  @Test
+  public void testNoRules () throws Exception
+  {
+    final XmlPermSchematronCoverageResult aResult = _generate ("empty.sch");
+    assertTrue (aResult.asserts ().isEmpty ());
+    final String sErrors = aResult.errors ().toString ();
+    assertTrue (sErrors, sErrors.contains ("The Schematrons contain no assertions or reports"));
+  }
+
   @Test
   public void testGenerateAndRun () throws Exception
   {

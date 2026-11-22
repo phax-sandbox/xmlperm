@@ -390,7 +390,9 @@ fires for it is reported and not covered.
    | `p >= n` (`>`, `<=`, `<`) | the value beyond the limit / at the limit | fires / must not fire |
 
    The forms are recognised in the test text; other tests, reports and tests with variables are
-   reported as not supported.
+   reported as not supported, and so are count limits above 1000 and decimal limits above 100.
+   A warning names rule IDs used by more than one assertion (fired rules are compared by ID) and
+   Schematrons without assertions.
 3. Every document of these mutations is created and validated. A schema-invalid document gets no
    Schematron claim; a claim is only written if the Schematron confirms it. So a test that only looks
    like one of the forms creates no wrong claim.

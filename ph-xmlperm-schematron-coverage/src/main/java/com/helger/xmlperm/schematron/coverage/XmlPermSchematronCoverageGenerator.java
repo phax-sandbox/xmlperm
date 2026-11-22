@@ -180,6 +180,10 @@ public final class XmlPermSchematronCoverageGenerator
 
   private static final String TEMP_ID_PREFIX = "sch-candidate-";
   private static final int MAX_CODES = 10;
+  /** The largest limit of a count test - one more element than that is created */
+  private static final int MAX_COUNT_LIMIT = 1000;
+  /** The largest limit of a decimals test - one more decimal than that is created */
+  private static final int MAX_DECIMALS_LIMIT = 100;
   private static final String ID_PREFIX = "sch-coverage-";
   private static final String XSD_COVERAGE_ID_PREFIX = "coverage-";
   private static final Pattern ID_KEY = Pattern.compile ("(^|\\s)id\\s*=\\s*(\"[^\"]*\"|'[^']*')");
@@ -515,6 +519,67 @@ public final class XmlPermSchematronCoverageGenerator
     }
   }
 
+  /**
+   * @return The largest supported limit of the test, or -1 if the test has no limit that creates
+   *         content of its size.
+   */
+  private static int _getMaxLimit (final SchematronTestShape.@NonNull EKind eKind)
+  {
+    return switch (eKind)
+    {
+      case COUNT -> MAX_COUNT_LIMIT;
+      case DECIMALS -> MAX_DECIMALS_LIMIT;
+      default -> -1;
+    };
+  }
+
+  /**
+   * @return <code>true</code> if the limit of a count or decimals test is too large to create the
+   *         content that violates it.
+   */
+  private static boolean _isLimitTooLarge (@NonNull final SchematronTestShape aShape)
+  {
+    final int nMax = _getMaxLimit (aShape.kind ());
+    if (nMax < 0)
+      return false;
+    // The number consists of digits only; more than 9 digits may not fit into an int
+    final String sNumber = aShape.number ();
+    return sNumber.length () > 9 || Integer.parseInt (sNumber) > nMax;
+  }
+
+  /**
+   * Warn about Schematrons without assertions and about IDs used by more than one assertion: fired
+   * rules are compared by ID, so a claim of such an ID does not tell which of them fired.
+   */
+  private static void _warnAboutRules (@NonNull final ICommonsList <AssertState> aAsserts,
+                                       @Nullable final String sResourceID,
+                                       @NonNull final ErrorList aErrors)
+  {
+    if (aAsserts.isEmpty ())
+    {
+      aErrors.add (SingleError.builderWarn ()
+                              .errorLocation (new SimpleLocation (sResourceID))
+                              .errorText ("The Schematrons contain no assertions or reports - nothing can be covered")
+                              .build ());
+      return;
+    }
+    final ICommonsSet <String> aSeen = new CommonsHashSet <> ();
+    final ICommonsOrderedSet <String> aDuplicates = new CommonsLinkedHashSet <> ();
+    for (final AssertState aState : aAsserts)
+    {
+      final String sID = aState.m_aAssert.getID ();
+      if (sID != null && !aSeen.add (sID))
+        aDuplicates.add (sID);
+    }
+    if (aDuplicates.isNotEmpty ())
+      aErrors.add (SingleError.builderWarn ()
+                              .errorLocation (new SimpleLocation (sResourceID))
+                              .errorText ("The Schematron rule ID(s) " +
+                                          aDuplicates +
+                                          " are used by more than one assertion or report - a claim of such an ID does not tell which of them fired")
+                              .build ());
+  }
+
   @NonNull
   private static Map <String, String> _getNamespaces (@NonNull final PSSchema aRules)
   {
@@ -596,28 +661,39 @@ public final class XmlPermSchematronCoverageGenerator
                         aState.m_sDetail = sTest.indexOf ('$') >= 0 ? "The test uses variables" : "The form of the test is not supported";
                       }
                       else
-                      {
-                        // The first context node is enough to cover the assertion
-                        final Node aContext = aContextNodes.getFirstOrNull ();
-                        final ICommonsList <String> aPathErrors = new CommonsArrayList <> ();
-                        final List <Node> aNodes = ".".equals (aShape.path ()) ? List.of (aContext)
-                                                                               : aEvaluator.selectNodes (aShape.path (),
-                                                                                                         aContext,
-                                                                                                         aDummyPi,
-                                                                                                         aNamespaces,
-                                                                                                         aPathErrors::add);
-                        final int nBefore = aCandidates.size ();
-                        if (aNodes != null)
-                          _addCandidatesOfShape (aCandidates, nAssertIndex, sID, aShape, aContext, new CommonsArrayList <> (aNodes));
-                        if (aCandidates.size () == nBefore)
+                        if (_isLimitTooLarge (aShape))
                         {
                           aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
-                          aState.m_sDetail = aNodes == null ? "The path '" + aShape.path () + "' cannot be evaluated: " + aPathErrors
-                                                            : "No mutation can be derived for the " +
-                                                              aShape.kind () +
-                                                              " test at the first context node";
+                          aState.m_sDetail = "The limit " +
+                                             aShape.number () +
+                                             " of the " +
+                                             aShape.kind () +
+                                             " test is larger than " +
+                                             _getMaxLimit (aShape.kind ());
                         }
-                      }
+                        else
+                        {
+                          // The first context node is enough to cover the assertion
+                          final Node aContext = aContextNodes.getFirstOrNull ();
+                          final ICommonsList <String> aPathErrors = new CommonsArrayList <> ();
+                          final List <Node> aNodes = ".".equals (aShape.path ()) ? List.of (aContext)
+                                                                                 : aEvaluator.selectNodes (aShape.path (),
+                                                                                                           aContext,
+                                                                                                           aDummyPi,
+                                                                                                           aNamespaces,
+                                                                                                           aPathErrors::add);
+                          final int nBefore = aCandidates.size ();
+                          if (aNodes != null)
+                            _addCandidatesOfShape (aCandidates, nAssertIndex, sID, aShape, aContext, new CommonsArrayList <> (aNodes));
+                          if (aCandidates.size () == nBefore)
+                          {
+                            aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+                            aState.m_sDetail = aNodes == null ? "The path '" + aShape.path () + "' cannot be evaluated: " + aPathErrors
+                                                              : "No mutation can be derived for the " +
+                                                                aShape.kind () +
+                                                                " test at the first context node";
+                          }
+                        }
                     }
           }
         }
@@ -899,6 +975,7 @@ public final class XmlPermSchematronCoverageGenerator
     // Derive the candidates from the rules
     final ICommonsList <Candidate> aCandidates = new CommonsArrayList <> ();
     _collectCandidates (aBase, aBaseCheck.getFiredRuleIDs (), aAsserts, aCandidates);
+    _warnAboutRules (aAsserts, sResourceID, aErrors);
 
     // All documents of the XML Schema coverage, before the base document is changed
     final ICommonsOrderedMap <String, ICommonsList <Outcome>> aXsdOutcomes = _runDocument (aEngine,
