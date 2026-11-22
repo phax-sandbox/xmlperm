@@ -519,16 +519,21 @@ A schema validation error is reported with its line and column in the generated 
 
 ### Docker
 
-The command line client is also available as Docker image `phelger/xmlperm` (Java 25 JRE, linux/amd64 and
-linux/arm64), tagged with the version, `latest` (the newest release) and `snapshot` (the current development
-version). The working directory in the container is `/data` - mount the files there:
+The command line client is also available as Docker image [`phelger/xmlperm`](https://hub.docker.com/r/phelger/xmlperm)
+(Java 25 JRE, linux/amd64 and linux/arm64), tagged with the version, `latest` (the newest release) and `snapshot`
+(the current development version). The arguments of `docker run` after the image name are passed to the client.
+The working directory in the container is `/data`. The recommended way: run it from the directory with your files,
+mount that directory with `-v "$PWD:/data"`, and use paths relative to it:
 
 ```
 docker run --rm -v "$PWD:/data" phelger/xmlperm check --xsd invoice.xsd --sch rules.sch invoice.xml
 ```
 
-The exit code of the client is the exit code of the container. On Linux add `--user "$(id -u):$(id -g)"`, so that
-the files written to `/data` (documents, reports) belong to you and not to root.
+Files outside the mounted directory are not visible in the container - an absolute path of the host, or `../`
+out of the mounted directory, does not work; mount a common parent directory instead. Files referenced by
+declarations (e.g. code lists) must be inside it too. The exit code of the client is the exit code of the
+container. On Linux add `--user "$(id -u):$(id -g)"`, so that the files written to `/data` (documents, reports)
+belong to you and not to root.
 
 `docker/build.sh` builds the image from `ph-xmlperm-cli/Dockerfile`:
 
