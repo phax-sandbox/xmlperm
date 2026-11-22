@@ -46,11 +46,17 @@ public final class CheckCommandTest
   @Test
   public void testCheck ()
   {
-    final CliResult aResult = CliRunner.run ("check", SIMPLE_XML);
+    // Without -v only the summary per input, not every declaration
+    CliResult aResult = CliRunner.run ("check", SIMPLE_XML);
     assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
     assertTrue (aResult.out ().contains ("4 declaration(s), 5 document(s)"));
-    assertTrue (aResult.out ().contains ("Declaration 1 (line 4, mutator 'values'): 2 variants, schema valid"));
-    assertTrue (aResult.out ().contains ("Declaration 2 (line 5, mutator 'values'): 1 variant, schema invalid"));
+    assertFalse (aResult.out () + aResult.err (), (aResult.out () + aResult.err ()).contains ("Declaration 1 (line"));
+
+    aResult = CliRunner.run ("check", "-v", SIMPLE_XML);
+    assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
+    // Debug messages go to stderr
+    assertTrue (aResult.err (), aResult.err ().contains ("[debug]   Declaration 1 (line 4, mutator 'values'): 2 variants, schema valid"));
+    assertTrue (aResult.err ().contains ("[debug]   Declaration 2 (line 5, mutator 'values'): 1 variant, schema invalid"));
   }
 
   @Test

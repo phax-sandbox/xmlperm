@@ -39,7 +39,7 @@ import picocli.CommandLine.Option;
  */
 @Command (name = "check",
           mixinStandardHelpOptions = true,
-          description = { "Check the mutation declarations of the inputs and list them, without writing the documents.",
+          description = { "Check the mutation declarations of the inputs, without writing the documents. With -v every declaration is listed with its variant count.",
                           "With --xsd and/or --sch the documents are created in memory and validated against the XML Schema and the Schematron.",
                           "With --report-dir the report of the run is written there." })
 public final class CheckCommand extends AbstractInputCommand

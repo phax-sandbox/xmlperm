@@ -192,7 +192,8 @@ picocli client (`com.helger.xmlperm.cli.XmlPermCli`, shaded JAR), structure copi
 `CliLogHandler`, headline via method, `isVerboseRequested` before any logger exists, exception handler -> exit 3).
 Commands `generate` and `check` share `AbstractInputCommand` (mixins `CliEngineOptions`, `CliXsdOptions`) and
 `InputProcessor` (analyse, generate only if writing or validating, serialise once for writing and validating,
-fill the `XmlPermReport.Input`); `mutators` lists the registry. `generate` writes the report (`--report-format
+fill the `XmlPermReport.Input`; `check` lists every declaration at debug level only, i.e. with `-v` - real documents have
+hundreds); `mutators` lists the registry. `generate` writes the report (`--report-format
 json|xml|both`, `--no-report`), `check` with `--report-dir` (both via `CliHelper.writeReport`). Exit codes in `XmlPermCli` (0 ok,
 1 failure, 2 usage, 3 technical). Tests run in-process via `CliRunner`.
 

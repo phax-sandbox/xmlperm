@@ -484,7 +484,7 @@ java -jar ph-xmlperm-cli-x.y.z-shaded.jar <command> [options]
 | Command | Description |
 |---------|-------------|
 | `generate -o DIR FILE...` | Create the documents of all inputs in `DIR` (created if needed, existing files are overwritten) together with the report `xmlperm-report.json` (see `--report-format`). Inputs must have different base names |
-| `check FILE...` | Check the declarations and list them with their variant counts, without writing documents. With `--xsd` or `--sch` the documents are created in memory and validated. With `--report-dir DIR` the report is written to `DIR` (documents are only listed if they were validated) |
+| `check FILE...` | Check the declarations (with `-v` each is listed with its variant count), without writing documents. With `--xsd` or `--sch` the documents are created in memory and validated. With `--report-dir DIR` the report is written to `DIR` (documents are only listed if they were validated) |
 | `mutators [NAME...]` | List all or the named mutators with their targets and parameters |
 | `coverage --xsd FILE [--sch FILE] -o FILE FILE` | Write the input with the declarations that cover the checks of the XML Schema and, with `--sch`, the rules of the Schematron (see "Schema coverage") |
 | `help [COMMAND]` | Show the help of a command |

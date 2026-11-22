@@ -77,7 +77,8 @@ final class InputProcessor
    *        The directory to write the documents to. Must exist. May be <code>null</code> to not
    *        write them.
    * @param bListDeclarations
-   *        <code>true</code> to log each declaration with its variant count.
+   *        <code>true</code> to log each declaration with its variant count (debug level, shown
+   *        with <code>-v</code>).
    */
   InputProcessor (@NonNull final ILogHandler aLog,
                   @NonNull final XmlPermEngine aEngine,
@@ -111,7 +112,8 @@ final class InputProcessor
       aSB.append (", schema ").append (aDecl.getSchemaExpectation ().getID ());
     if (aDecl.getDescription () != null)
       aSB.append (" - ").append (aDecl.getDescription ());
-    m_aLog.info (aSB.toString ());
+    // Only with -v: real documents have hundreds of declarations
+    m_aLog.debug (aSB.toString ());
   }
 
   private void _logXsdErrors (@NonNull final XsdCheckResult aCheck, final boolean bAsError)
