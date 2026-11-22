@@ -388,11 +388,20 @@ fires for it is reported and not covered.
    | `contains(' A B ', concat(' ', normalize-space(p), ' '))` (with or without the guard `not(contains(normalize-space(p), ' '))`) | `values` with codes of the list; `values` with values derived from the current code that are not in the list, and `empty` | must not fire / fires |
    | `string-length(substring-after(p, '.')) <= n` | the value with one decimal too many (trailing zeros) | fires |
    | `p >= n` (`>`, `<=`, `<`) | the value beyond the limit / at the limit | fires / must not fire |
+   | `not(p)` (child element steps, unions `(a\|b)`, a leading `//`, a final `@a`) | `insert` of the missing rest of the path at its deepest existing element, built from the XML Schema, or of the missing attribute | fires |
 
    The forms are recognised in the test text; other tests, reports and tests with variables are
    reported as not supported, and so are count limits above 1000 and decimal limits above 100.
    A warning names rule IDs used by more than one assertion (fired rules are compared by ID) and
    Schematrons without assertions.
+
+   For `not(p)` the missing elements get their smallest valid content from the XML Schema 1.0
+   (`XmlPermXsdInstanceBuilder` in `ph-xmlperm-xsd`): required attributes and child elements, the first
+   choice alternative that can be built, a value each simple type accepts, a member for an abstract element and
+   an element of `urn:xmlperm:wildcard` for a required lax wildcard. Not supported: XML Schema 1.1, identity
+   constraints, abstract complex types, path elements only allowed by substitution groups or wildcards, required
+   strict wildcards, `IDREF`/`ENTITY`/`NOTATION`/`QName` values and required recursion. The resulting document is
+   validated like any other, so a gap costs coverage, never a wrong claim.
 3. Every document of these mutations is created and validated. A schema-invalid document gets no
    Schematron claim; a claim is only written if the Schematron confirms it. So a test that only looks
    like one of the forms creates no wrong claim.

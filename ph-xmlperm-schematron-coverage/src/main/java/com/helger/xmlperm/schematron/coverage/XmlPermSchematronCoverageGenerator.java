@@ -38,6 +38,7 @@ import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.location.SimpleLocation;
 import com.helger.base.string.StringHex;
+import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringImplode;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
@@ -51,7 +52,17 @@ import com.helger.collection.commons.ICommonsOrderedSet;
 import com.helger.collection.commons.ICommonsSet;
 import com.helger.diagnostics.error.SingleError;
 import com.helger.diagnostics.error.list.ErrorList;
+import com.helger.phoxtrot.xsd.EXsdUse;
+import com.helger.phoxtrot.xsd.IXsdTypeDefinitionView;
+import com.helger.phoxtrot.xsd.XsdAssessment;
+import com.helger.phoxtrot.xsd.XsdAttributeUseView;
+import com.helger.phoxtrot.xsd.XsdComplexTypeView;
+import com.helger.phoxtrot.xsd.XsdElementView;
+import com.helger.phoxtrot.xsd.XsdName;
+import com.helger.phoxtrot.xsd.XsdNodeType;
 import com.helger.phoxtrot.xsd.XsdSchema;
+import com.helger.phoxtrot.xsd.XsdUnsupportedException;
+import com.helger.phoxtrot.xsd.XsdValidationOptions;
 import com.helger.schematron.model.PSAssertReport;
 import com.helger.schematron.model.PSNS;
 import com.helger.schematron.model.PSPattern;
@@ -70,6 +81,7 @@ import com.helger.xmlperm.core.XmlPermSerializer;
 import com.helger.xmlperm.core.XmlPermSettings;
 import com.helger.xmlperm.core.mutator.DuplicateMutator;
 import com.helger.xmlperm.core.mutator.EmptyMutator;
+import com.helger.xmlperm.core.mutator.InsertMutator;
 import com.helger.xmlperm.core.mutator.RemoveMutator;
 import com.helger.xmlperm.core.mutator.ValuesMutator;
 import com.helger.xmlperm.coverage.XmlPermCoverageGenerator;
@@ -78,6 +90,7 @@ import com.helger.xmlperm.schematron.SchematronCheckResult;
 import com.helger.xmlperm.schematron.XmlPermSchematronValidator;
 import com.helger.xmlperm.xsd.EXsdVerdict;
 import com.helger.xmlperm.xsd.XmlPermXPath31Evaluator;
+import com.helger.xmlperm.xsd.XmlPermXsdInstanceBuilder;
 import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
 import com.helger.xmlperm.xsd.XmlPermXsdValidator;
 
@@ -472,6 +485,9 @@ public final class XmlPermSchematronCoverageGenerator
                        new CommonsArrayList <> (new Param (ValuesMutator.PARAM_VALUES, aBoundary.toPlainString ())));
         break;
       }
+      case ABSENT:
+        // Handled by _addAbsenceCandidates
+        break;
       case CODE_LIST:
       {
         final Node aTarget = _getValueTarget (aNodes);
@@ -590,6 +606,235 @@ public final class XmlPermSchematronCoverageGenerator
   }
 
   /**
+   * @return The governing XML Schema types of the elements of the instance by element position path,
+   *         <code>null</code> if they are unknown.
+   */
+  @Nullable
+  private Map <List <Integer>, IXsdTypeDefinitionView> _getElementTypes (@NonNull final Document aBase)
+  {
+    final XsdAssessment aAssessment;
+    try
+    {
+      aAssessment = m_aSchema.assessText (XmlPermSerializer.getAsString (aBase), new XsdValidationOptions ());
+    }
+    catch (final XsdUnsupportedException ex)
+    {
+      return null;
+    }
+    final ICommonsMap <List <Integer>, IXsdTypeDefinitionView> ret = new CommonsHashMap <> ();
+    for (final XsdNodeType aNodeType : aAssessment.nodeTypes ())
+      if (!aNodeType.isAttribute ())
+        ret.put (aNodeType.elementPath (), aNodeType.type ());
+    return ret;
+  }
+
+  /**
+   * @return The steps of a path, split at the slashes outside of parentheses.
+   */
+  @NonNull
+  private static ICommonsList <String> _getSteps (@NonNull final String sPath)
+  {
+    final ICommonsList <String> ret = new CommonsArrayList <> ();
+    int nDepth = 0;
+    int nStart = 0;
+    for (int i = 0; i < sPath.length (); ++i)
+    {
+      final char c = sPath.charAt (i);
+      if (c == '(')
+        nDepth++;
+      else
+        if (c == ')')
+          nDepth--;
+        else
+          if (c == '/' && nDepth == 0)
+          {
+            ret.add (sPath.substring (nStart, i));
+            nStart = i + 1;
+          }
+    }
+    ret.add (sPath.substring (nStart));
+    return ret;
+  }
+
+  /**
+   * @return The name of a step of a Schematron path, <code>null</code> if its prefix is not bound.
+   */
+  @Nullable
+  private static XsdName _getStepName (@NonNull final String sQName, @NonNull final Map <String, String> aNamespaces)
+  {
+    final int nColon = sQName.indexOf (':');
+    if (nColon < 0)
+      return new XsdName ("", sQName);
+    final String sNamespace = aNamespaces.get (sQName.substring (0, nColon));
+    return sNamespace == null ? null : new XsdName (sNamespace, sQName.substring (nColon + 1));
+  }
+
+  @NonNull
+  private static XsdName _getXsdName (@NonNull final Element aElement)
+  {
+    return new XsdName (aElement.getNamespaceURI () == null ? "" : aElement.getNamespaceURI (), aElement.getLocalName ());
+  }
+
+  /**
+   * Derive the candidate of an absence test <code>not(p)</code>: the deepest existing element of the
+   * path gets the missing rest - built from the XML Schema with its required content - or the
+   * missing attribute.
+   *
+   * @return <code>null</code> if a candidate was added, else the reason why not.
+   */
+  @Nullable
+  private String _addAbsenceCandidates (@NonNull final ICommonsList <Candidate> aCandidates,
+                                        final int nAssertIndex,
+                                        @NonNull final String sID,
+                                        @NonNull final String sPath,
+                                        @NonNull final Node aContext,
+                                        @NonNull final IXPathDocumentEvaluator aEvaluator,
+                                        @NonNull final ProcessingInstruction aDummyPi,
+                                        @NonNull final Map <String, String> aNamespaces,
+                                        @Nullable final Map <List <Integer>, IXsdTypeDefinitionView> aTypes)
+  {
+    if (aTypes == null)
+      return "The XML Schema types of the instance are unknown";
+    final boolean bDescendant = sPath.startsWith ("//");
+    final ICommonsList <String> aSteps = _getSteps (bDescendant ? sPath.substring (2) : sPath);
+    XsdName aAttribute = null;
+    String sAttribute = null;
+    if (aSteps.getLastOrNull ().startsWith ("@"))
+    {
+      sAttribute = aSteps.removeLast ().substring (1);
+      aAttribute = _getStepName (sAttribute, aNamespaces);
+      if (aAttribute == null)
+        return "The prefix of '" + sAttribute + "' is not bound";
+    }
+    // The alternative names of each element step
+    final ICommonsList <ICommonsList <XsdName>> aNames = new CommonsArrayList <> ();
+    for (final String sStep : aSteps)
+    {
+      final ICommonsList <XsdName> aAlternatives = new CommonsArrayList <> ();
+      for (final String sName : StringHelper.getExploded ('|', sStep.replace ("(", "").replace (")", "")))
+      {
+        final XsdName aName = _getStepName (sName, aNamespaces);
+        if (aName == null)
+          return "The prefix of '" + sName + "' is not bound";
+        aAlternatives.add (aName);
+      }
+      aNames.add (aAlternatives);
+    }
+
+    // The deepest existing element of the path
+    int nExisting = 0;
+    Node aAnchor = aContext;
+    for (int k = aSteps.size (); k >= 1; --k)
+    {
+      final String sPrefix = (bDescendant ? "//" : "") + StringImplode.imploder ().source (aSteps.subList (0, k)).separator ("/").build ();
+      final List <Node> aFound = aEvaluator.selectNodes (sPrefix, aContext, aDummyPi, aNamespaces, x -> {});
+      if (aFound != null && !aFound.isEmpty ())
+      {
+        nExisting = k;
+        aAnchor = aFound.get (0);
+        break;
+      }
+    }
+    if (nExisting == 0 && bDescendant)
+      return "No element of the path '" + sPath + "' exists, so the place of the missing elements is unknown";
+    if (!(aAnchor instanceof final Element aParent))
+      return "The context of the path is no element";
+    if (!(aTypes.get (XmlPermDomHelper.getElementPath (aParent)) instanceof final XsdComplexTypeView aParentType))
+      return "The element '" + aParent.getTagName () + "' has no complex type";
+
+    if (nExisting == aSteps.size ())
+    {
+      // All elements exist: the attribute is missing
+      if (aAttribute == null)
+        return "The path '" + sPath + "' exists";
+      XsdAttributeUseView aUse = null;
+      for (final XsdAttributeUseView aCur : aParentType.getAttributes ())
+        if (aCur.name ().equals (aAttribute) && aCur.use () != EXsdUse.PROHIBITED)
+          aUse = aCur;
+      if (aUse == null || aUse.type () == null)
+        return "The attribute '" + sAttribute + "' is not declared for the element '" + aParent.getTagName () + "'";
+      final String sName = aAttribute.space ().isEmpty () ? aAttribute.local ()
+                                                          : aParent.lookupPrefix (aAttribute.space ()) == null ? null
+                                                                                                               : aParent.lookupPrefix (aAttribute.space ()) +
+                                                                                                                 ':' +
+                                                                                                                 aAttribute.local ();
+      if (sName == null)
+        return "The namespace of the attribute '" + sAttribute + "' is not in scope";
+      final XmlPermXsdInstanceBuilder aBuilder = new XmlPermXsdInstanceBuilder (m_aSchema, aParent);
+      final String sValue = aBuilder.getSampleValue (aUse.type (), aUse.fixedValue (), aUse.defaultValue ());
+      if (sValue == null)
+        return aBuilder.getError ();
+      final int nBefore = aCandidates.size ();
+      _addCandidate (aCandidates,
+                     nAssertIndex,
+                     new Claim (sID, true),
+                     aParent,
+                     InsertMutator.NAME,
+                     new CommonsArrayList <> (new Param (CXmlPerm.KEY_ATTRIBUTE, sName), new Param (InsertMutator.PARAM_VALUE, sValue)));
+      return aCandidates.size () > nBefore ? null : "The value '" + sValue + "' cannot be written into a declaration";
+    }
+
+    // The first missing element, with the rest of the path forced into it
+    XsdElementView aDecl = null;
+    for (final XsdName aName : aNames.get (nExisting))
+      if (aDecl == null)
+        aDecl = XmlPermXsdInstanceBuilder.findChildDeclaration (aParentType, aName);
+    if (aDecl == null)
+      return "The element '" + aSteps.get (nExisting) + "' is not declared in the content of '" + aParent.getTagName () + "'";
+    final ICommonsList <XsdName> aForced = new CommonsArrayList <> ();
+    for (int i = nExisting + 1; i < aNames.size (); ++i)
+      aForced.add (aNames.get (i).getFirstOrNull ());
+
+    // In the order of the content model: before the first child element that comes later
+    final ICommonsList <XsdName> aOrder = XmlPermXsdInstanceBuilder.getChildElementOrder (aParentType);
+    final int nIndex = aOrder.indexOf (aDecl.getName ());
+    Element aNext = null;
+    Element aLast = null;
+    for (Node aChild = aParent.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
+      if (aChild instanceof final Element aChildElement)
+      {
+        aLast = aChildElement;
+        if (aNext == null && aOrder.indexOf (_getXsdName (aChildElement)) > nIndex)
+          aNext = aChildElement;
+      }
+    final Element aTarget;
+    final String sPosition;
+    // The namespaces in scope at the declaration, which is inserted before the target
+    final Element aScope;
+    if (aNext != null)
+    {
+      aTarget = aNext;
+      sPosition = InsertMutator.POS_BEFORE;
+      aScope = aParent;
+    }
+    else
+      if (aLast != null)
+      {
+        aTarget = aLast;
+        sPosition = InsertMutator.POS_AFTER;
+        aScope = aParent;
+      }
+      else
+      {
+        aTarget = aParent;
+        sPosition = InsertMutator.POS_LAST_CHILD;
+        aScope = aParent.getParentNode () instanceof final Element aGrandParent ? aGrandParent : null;
+      }
+    final XmlPermXsdInstanceBuilder aBuilder = new XmlPermXsdInstanceBuilder (m_aSchema, aScope);
+    final String sFragment = aBuilder.buildElement (aDecl, aForced, aAttribute);
+    if (sFragment == null)
+      return aBuilder.getError ();
+    final int nBefore = aCandidates.size ();
+    _addCandidate (aCandidates,
+                   nAssertIndex,
+                   new Claim (sID, true),
+                   aTarget,
+                   InsertMutator.NAME,
+                   new CommonsArrayList <> (new Param (InsertMutator.PARAM_XML, sFragment), new Param (InsertMutator.PARAM_POSITION, sPosition)));
+    return aCandidates.size () > nBefore ? null : "The fragment cannot be written into a declaration";
+  }
+
+  /**
    * Analyse all assertions of the Schematrons against the base document and derive the candidates.
    */
   private void _collectCandidates (@NonNull final Document aBase,
@@ -599,6 +844,7 @@ public final class XmlPermSchematronCoverageGenerator
   {
     // The evaluator needs the declaration of the variable $pi in the document; Schematron expressions
     // do not use it, and it is removed again
+    final Map <List <Integer>, IXsdTypeDefinitionView> aTypes = _getElementTypes (aBase);
     final ProcessingInstruction aDummyPi = aBase.createProcessingInstruction (CXmlPerm.PI_TARGET_XMLPERM, "");
     aBase.appendChild (aDummyPi);
     final IXPathDocumentEvaluator aEvaluator = new XmlPermXPath31Evaluator ().createForDocument (aBase);
@@ -672,6 +918,25 @@ public final class XmlPermSchematronCoverageGenerator
                                              _getMaxLimit (aShape.kind ());
                         }
                         else
+                          if (aShape.kind () == SchematronTestShape.EKind.ABSENT)
+                          {
+                            // The first context node is enough to cover the assertion
+                            final String sReason = _addAbsenceCandidates (aCandidates,
+                                                                          nAssertIndex,
+                                                                          sID,
+                                                                          aShape.path (),
+                                                                          aContextNodes.getFirstOrNull (),
+                                                                          aEvaluator,
+                                                                          aDummyPi,
+                                                                          aNamespaces,
+                                                                          aTypes);
+                            if (sReason != null)
+                            {
+                              aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+                              aState.m_sDetail = sReason;
+                            }
+                          }
+                          else
                         {
                           // The first context node is enough to cover the assertion
                           final Node aContext = aContextNodes.getFirstOrNull ();
@@ -1049,7 +1314,7 @@ public final class XmlPermSchematronCoverageGenerator
       final ICommonsList <String> aAllNames = aCandidateOutcomes.get (sCandidateID).getAllMapped (Outcome::variantName);
       final ICommonsList <String> aOwnNames = aAllNames.getAll (aClaims::containsKey);
       final Element aAnchor = _getElementByPath (aCovered, XmlPermDomHelper.getElementPath (aCandidate.anchor ()));
-      if (aAnchor == null || aOwnNames.containsAny (x -> !_isWritable (x)))
+      if (aAnchor == null)
         continue;
       final ICommonsOrderedMap <String, ICommonsOrderedSet <Claim>> aClaimsOfKey = new CommonsLinkedHashMap <> ();
       for (final Map.Entry <String, ICommonsList <String>> aGroup : _group (aOwnNames, aClaims, aClaimsOfKey).entrySet ())
@@ -1067,7 +1332,20 @@ public final class XmlPermSchematronCoverageGenerator
                                                       : StringImplode.getImploded (", ", aIDs);
         final StringBuilder aSB = new StringBuilder (aCandidate.data ());
         if (aGroup.getValue ().size () != aAllNames.size ())
+        {
+          // The variant names are only written if the declaration is split
+          if (aGroup.getValue ().containsAny (x -> !_isWritable (x)))
+          {
+            aErrors.add (SingleError.builderWarn ()
+                                    .errorLocation (new SimpleLocation (sResourceID))
+                                    .errorText ("The claims " +
+                                                aIDs +
+                                                " cannot be written: a variant name contains both kinds of quotes or '?>'")
+                                    .build ());
+            continue;
+          }
           aSB.append (_getVariantsData (aGroup.getValue ()));
+        }
         aSB.append (_getClaimData (aGroupClaims));
         if (_isWritable (sDescription))
           _appendKey (aSB, CXmlPerm.KEY_DESCRIPTION, sDescription);

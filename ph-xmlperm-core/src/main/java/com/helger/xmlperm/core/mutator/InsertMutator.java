@@ -56,14 +56,21 @@ public final class InsertMutator extends AbstractMutator
   /** Mutator name */
   public static final String NAME = "insert";
 
-  private static final String PARAM_XML = "xml";
-  private static final String PARAM_POSITION = "position";
-  private static final String PARAM_VALUE = "value";
+  /** The key <code>xml</code> */
+  public static final String PARAM_XML = "xml";
+  /** The key <code>position</code> */
+  public static final String PARAM_POSITION = "position";
+  /** The key <code>value</code> */
+  public static final String PARAM_VALUE = "value";
 
-  private static final String POS_BEFORE = "before";
-  private static final String POS_AFTER = "after";
-  private static final String POS_FIRST_CHILD = "first-child";
-  private static final String POS_LAST_CHILD = "last-child";
+  /** The position <code>before</code> */
+  public static final String POS_BEFORE = "before";
+  /** The position <code>after</code> */
+  public static final String POS_AFTER = "after";
+  /** The position <code>first-child</code> */
+  public static final String POS_FIRST_CHILD = "first-child";
+  /** The position <code>last-child</code> */
+  public static final String POS_LAST_CHILD = "last-child";
 
   /**
    * Constructor

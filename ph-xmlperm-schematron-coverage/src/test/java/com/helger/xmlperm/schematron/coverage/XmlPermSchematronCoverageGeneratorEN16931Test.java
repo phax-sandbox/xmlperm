@@ -83,7 +83,8 @@ public final class XmlPermSchematronCoverageGeneratorEN16931Test
       LOGGER.info (e + ": " + aResult.getCount (e));
     // Every claim the analysis derives is confirmed by the Schematron
     assertEquals (0, aResult.getCount (ESchematronCoverageStatus.NOT_CONFIRMED));
-    assertTrue (aResult.getCount (ESchematronCoverageStatus.COVERED) >= 40);
+    // Including the absence rules UBL-CR-* (the missing content built from the XML Schema)
+    assertTrue (aResult.getCount (ESchematronCoverageStatus.COVERED) >= 700);
 
     // Every expectation of the result is met
     final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ())));

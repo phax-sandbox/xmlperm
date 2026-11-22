@@ -65,7 +65,12 @@ record SchematronTestShape (@NonNull EKind kind,
     /** <code>string-length(substring-after(p, '.')) &lt;= n</code> */
     DECIMALS,
     /** <code>p &gt;= n</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&lt;</code> */
-    COMPARISON
+    COMPARISON,
+    /**
+     * <code>not(p)</code> with a path of child element steps (the first one may start with
+     * <code>//</code>, a step may be a union <code>(a|b)</code>), optionally ending with an attribute
+     */
+    ABSENT
   }
 
   private static final String NAME = "(?:@?(?:[A-Za-z_][\\w.\\-]*:)?(?:[A-Za-z_][\\w.\\-]*|\\*)|\\.\\.|\\.)";
@@ -73,6 +78,17 @@ record SchematronTestShape (@NonNull EKind kind,
   private static final String PATH = STEP + "(?:/" + STEP + ")*";
   private static final String NUMBER = "(-?\\d+(?:\\.\\d+)?)";
 
+  private static final String QNAME = "(?:[A-Za-z_][\\w.\\-]*:)?[A-Za-z_][\\w.\\-]*";
+  private static final String UNION_STEP = "(?:" + QNAME + "|\\(" + QNAME + "(?:\\|" + QNAME + ")+\\))";
+  private static final Pattern ABSENT = Pattern.compile ("not\\(((?://)?" +
+                                                         UNION_STEP +
+                                                         "(?:/" +
+                                                         UNION_STEP +
+                                                         ")*(?:/@" +
+                                                         QNAME +
+                                                         ")?|@" +
+                                                         QNAME +
+                                                         ")\\)");
   private static final Pattern EXISTS = Pattern.compile ("(?:exists\\()?\\(?(" + PATH + ")\\)?\\)?");
   private static final Pattern NOT_EMPTY = Pattern.compile ("normalize-space\\((" + PATH + ")\\) ?!= ?''");
   private static final Pattern COUNT = Pattern.compile ("count\\((" + PATH + ")\\) ?(<=|<|=|le|lt|eq) ?(\\d+)");
@@ -240,6 +256,9 @@ record SchematronTestShape (@NonNull EKind kind,
                                       _getOperator (aMatcher.group (2)),
                                       aMatcher.group (3),
                                       new CommonsArrayList <> ());
+    aMatcher = ABSENT.matcher (sNormalized);
+    if (aMatcher.matches ())
+      return new SchematronTestShape (EKind.ABSENT, aMatcher.group (1), null, null, new CommonsArrayList <> ());
     final SchematronTestShape aCodeList = _getCodeList (sNormalized);
     if (aCodeList != null)
       return aCodeList;

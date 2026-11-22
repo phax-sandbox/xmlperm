@@ -57,23 +57,91 @@ public final class XmlPermSchematronCoverageGeneratorTest
 {
   private static final Path BASE = Path.of ("src/test/resources/external");
 
-  private static XmlPermSchematronCoverageResult _generate (final String sSchFile) throws Exception
+  private static XmlPermSchematronCoverageResult _generate (final String sSchFile, final String sXsdFile, final String sXmlFile)
+                                                                                                                                throws Exception
   {
     final File aSch = BASE.resolve (sSchFile).toFile ();
     final ICommonsList <String> aErrors = new CommonsArrayList <> ();
     final PSSchema aRules = XmlPermSchematronRules.read (new FileSystemResource (aSch), aErrors::add);
     assertNotNull (aErrors.toString (), aRules);
-    final XmlPermXsdValidator aXsd = XmlPermXsdValidator.createFromFiles (List.of (BASE.resolve ("doc.xsd")), EXsdVersion.V10);
+    final XmlPermXsdValidator aXsd = XmlPermXsdValidator.createFromFiles (List.of (BASE.resolve (sXsdFile)), EXsdVersion.V10);
     final XmlPermSchematronValidator aSchValidator = new XmlPermSchematronValidator (List.of (SchematronResourceSCH.builderFromFile (aSch)
                                                                                                                        .build ()));
     final XmlPermSchematronCoverageResult ret = new XmlPermSchematronCoverageGenerator (aXsd.getSchema (),
-                                                                                       List.of ("doc.xsd"),
+                                                                                       List.of (sXsdFile),
                                                                                        List.of (aRules),
-                                                                                       aSchValidator).generate (Files.readAllBytes (BASE.resolve ("doc.xml")),
-                                                                                                                "doc.xml");
+                                                                                       aSchValidator).generate (Files.readAllBytes (BASE.resolve (sXmlFile)),
+                                                                                                                sXmlFile);
     assertNotNull (ret.errors ().toString (), ret.document ());
     assertFalse (ret.errors ().toString (), ret.errors ().containsAtLeastOneError ());
     return ret;
+  }
+
+  private static XmlPermSchematronCoverageResult _generate (final String sSchFile) throws Exception
+  {
+    return _generate (sSchFile, "doc.xsd", "doc.xml");
+  }
+
+  /**
+   * Run all documents of the generated document: every expectation must be met; the Schematron is
+   * only checked for schema-valid documents.
+   */
+  private static void _assertAllExpectationsMet (final String sGenerated, final String sSchFile, final String sXsdFile)
+                                                                                                                       throws Exception
+  {
+    final XmlPermXsdValidator aXsd = XmlPermXsdValidator.createFromFiles (List.of (BASE.resolve (sXsdFile)), EXsdVersion.V10);
+    final XmlPermSchematronValidator aSchValidator = new XmlPermSchematronValidator (List.of (SchematronResourceSCH.builderFromFile (BASE.resolve (sSchFile)
+                                                                                                                                         .toFile ())
+                                                                                                                       .build ()));
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ())));
+    final XmlPermAnalysis aAnalysis = aEngine.analyze (sGenerated.getBytes (StandardCharsets.UTF_8), "generated.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aNotMet = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aXsd.check (x);
+      if (!aCheck.isExpectationMet ())
+        aNotMet.add (x.getSuggestedFilename ("doc") + ": " + aCheck);
+      if (aCheck.verdict () != EXsdVerdict.INVALID)
+      {
+        final SchematronCheckResult aSchCheck = aSchValidator.check (x, x.getAsBytes ());
+        if (!aSchCheck.isExpectationMet ())
+          aNotMet.add (x.getSuggestedFilename ("doc") + ": " + aSchCheck);
+      }
+    });
+    assertTrue (aNotMet.toString (), aNotMet.isEmpty ());
+  }
+
+  @Test
+  public void testAbsence () throws Exception
+  {
+    final XmlPermSchematronCoverageResult aResult = _generate ("absence.sch", "absence.xsd", "absence.xml");
+    final ICommonsList <String> aStatus = new CommonsArrayList <> ();
+    for (final SchematronAssertCoverage aAssert : aResult.asserts ())
+      aStatus.add (aAssert.id () + " " + aAssert.status () + (aAssert.detail () == null ? "" : " - " + aAssert.detail ()));
+    assertEquals (List.of ("A-01 COVERED",
+                           "A-02 COVERED",
+                           "A-03 COVERED",
+                           "A-04 COVERED",
+                           "A-05 COVERED",
+                           // B next to A violates the choice: the document is schema-invalid
+                           "A-06 SCHEMA_INVALID",
+                           "A-07 UNSUPPORTED - A required wildcard with processContents 'strict' is not supported",
+                           "A-08 UNSUPPORTED - No element of the path '//t:Missing/t:X' exists, so the place of the missing elements is unknown",
+                           "A-09 UNSUPPORTED - The element 't:Unknown' is not declared in the content of 'Doc'"),
+                  aStatus);
+
+    final String sGenerated = XmlPermSerializer.getAsString (aResult.document ());
+    for (final String s : new String [] {
+                                          // Before the first child element that comes later in the sequence
+                                          "<?xmlperm mutator=\"insert\" xml=\"<Opt>1</Opt>\" position=\"before\" schematron-invalid=\"A-01\"",
+                                          // The required attribute and child elements are built too
+                                          "<?xmlperm mutator=\"insert\" xml='<Party type=\"x\"><Name>1</Name><Address><Street>1</Street><Country>DE</Country></Address></Party>' position=\"before\" schematron-invalid=\"A-02\"",
+                                          // Into the first line, after its last child
+                                          "<?xmlperm mutator=\"insert\" xml=\"<Note>1</Note>\" position=\"after\" schematron-invalid=\"A-03\"",
+                                          "<?xmlperm mutator=\"insert\" attribute=\"scheme\" value=\"1\" schematron-invalid=\"A-04\"",
+                                          "<?xmlperm mutator=\"insert\" xml=\"<Tail>2026-01-01</Tail>\" position=\"after\" schematron-invalid=\"A-05\"" })
+      assertTrue (s + " in " + sGenerated, sGenerated.contains (s));
+    _assertAllExpectationsMet (sGenerated, "absence.sch", "absence.xsd");
   }
 
   @Test

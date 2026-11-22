@@ -152,17 +152,17 @@ examples/en16931-ubl/annotate.sh   # covered/<name>-covered.xml, documents and J
 
 ### `example1.xml`
 
-About 2 seconds. Of the 982 assertions:
+A few seconds. Of the 982 assertions:
 
 | Status | Count | Examples |
 |--------|-------|----------|
-| covered | 42 | BR-01, BR-02, BR-05 to BR-14, BR-21, BR-25 to BR-27, BR-45, BR-47, BR-50, BR-57, BR-CO-04, BR-DEC-09 ... BR-DEC-23, BR-CL-03/04/14/16/17/18/23, UBL-SR-24/26/42/48/50, UBL-DT-01, BR-S-05 |
+| covered | 703 | 661 of the 678 `UBL-CR-*` warnings (`not(p)`, see below), and BR-01, BR-02, BR-05 to BR-14, BR-21, BR-25 to BR-27, BR-45, BR-47, BR-50, BR-57, BR-CO-04, BR-DEC-09 ... BR-DEC-23, BR-CL-03/04/14/16/17/18/23, UBL-SR-24/26/42/48/50, UBL-DT-01, BR-S-05 |
 | only schema-invalid documents | 11 | BR-03, BR-15, BR-24, BR-46, BR-49 (UBL requires the element, and empty is no valid date or amount), UBL-SR-09/11/12/15/16/27 (UBL allows the element once) |
 | not reachable | 119 | the rules of the VAT categories other than `S`, allowances and charges, payee, ... - not in this invoice |
-| not supported | 810 | the 698 `UBL-CR-*` warnings (`not(p)`), arithmetic (BR-CO-10, BR-CO-13 to BR-CO-17, BR-S-08/09), compound tests (BR-CL-01 with `self::`) |
+| not supported | 149 | arithmetic (BR-CO-10, BR-CO-13 to BR-CO-17, BR-S-08/09), compound tests (BR-CL-01 with `self::`), counts and decimals without a mutation at the first context node, and 17 `UBL-CR-*` warnings: 6 of another form (`not(p) or ...`, `not(//@a)`), 7 with `//` where no element of the path is in the invoice, 4 that name an element that is not allowed there (see F7) |
 | not confirmed | 0 | |
 
-The result has 314 declarations and 1283 documents; `check` with the XSD and the Schematron meets all
+The result has 973 declarations and 1941 documents; `check` with the XSD and the Schematron meets all
 expectations. Claims on mutations of the schema coverage are written by splitting the declaration, e.g.
 
 ```xml
@@ -172,6 +172,18 @@ expectations. Claims on mutations of the schema coverage are written by splittin
 
 and the other mutations are new declarations, e.g.
 `<?xmlperm mutator="empty" schematron-invalid="BR-02" description="[BR-02]-An Invoice shall have an Invoice number (BT-1)." id="sch-coverage-7"?>`.
+
+The `UBL-CR-*` warnings forbid elements and attributes that EN 16931 does not use (`not(p)`). For each, the
+deepest existing element of the path gets the missing rest, built from the XML Schema with its required
+content, inserted where the content model allows it - or the missing attribute. A required wildcard gets an
+element of the namespace `urn:xmlperm:wildcard`:
+
+```xml
+<?xmlperm mutator="insert" xml='<ns1:UBLExtensions xmlns:ns1="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2" xmlns:ns2="urn:xmlperm:wildcard"><ns1:UBLExtension><ns1:ExtensionContent><ns2:XmlPermWildcard/></ns1:ExtensionContent></ns1:UBLExtension></ns1:UBLExtensions>' position="before" schematron-invalid="UBL-CR-001" description="[UBL-CR-001]-A UBL invoice should not include extensions" id="sch-coverage-23"?>
+<?xmlperm mutator="insert" xml="<cbc:TierRatePercent>1</cbc:TierRatePercent>" position="before" schematron-invalid="UBL-CR-603" description="[UBL-CR-603]-A UBL invoice should not include the InvoiceLine Item ClassifiedTaxCategory TierRatePercent" id="sch-coverage-620"?>
+```
+
+Every such document is validated against the XSD before its claim is written, like all other candidates.
 
 ### Compared with the hand annotation
 
@@ -185,6 +197,7 @@ The rules that must fire, by rule ID (the hand annotation of step 3 against the 
 | | BR-CO-09 | A code list over `substring(cbc:CompanyID, 1, 2)`, not over the value |
 | | BR-CO-10, BR-CO-13 to BR-CO-17, BR-S-08, BR-S-09 | Sums and rounding - only the hand annotation derives them (e.g. that the negated VAT subtotal passes BR-S-09) |
 | Only generated | BR-05, BR-08, BR-10, BR-12, BR-13, BR-14, BR-26, BR-45, BR-47, BR-50, BR-CL-03, BR-CL-17, BR-CL-18, BR-CO-04, BR-DEC-09, BR-DEC-12, BR-DEC-18, BR-DEC-19, BR-DEC-20, UBL-SR-24, UBL-SR-26, UBL-SR-42, UBL-SR-48 (23) | Simple rules the hand annotation left out |
+| | 661 `UBL-CR-*` | The hand annotation covers none of the absence warnings |
 
 The rules that must not fire overlap less: both state valid codes (BR-CL-04), but the hand annotation mainly
 states value-preserving changes (`char-ref`, `split-text`, other encodings, the lexical forms of a total, the
@@ -199,14 +212,15 @@ The input itself breaks EN 16931: no `cbc:CustomizationID` and the currency `EUR
 
 ```
 [warn] ... The input fires the Schematron rule(s) [BR-01, BR-CO-15, BR-CL-04] - they cannot be covered
-Schematron coverage of 982 rule(s): covered 40, no id 0, fires on base 3, not reachable 119, unsupported 809, schema invalid 11, not confirmed 0
+Schematron coverage of 982 rule(s): covered 701, no id 0, fires on base 3, not reachable 119, unsupported 148, schema invalid 11, not confirmed 0
 ```
 
 These three rules get the status "fires on base" and no claim - a claim that a rule fires proves nothing if it
-fires anyway. All other rules are covered as for `example1.xml` (40 instead of 42: BR-01 and BR-CL-04 are among
-the three). The run meets all 1260 expectations. The report shows the three rules under `baseDocument` -
-`schematron` - `fired`, and in the 445 schema-valid documents too - except where a mutation removes the cause: the
-document without `cbc:DocumentCurrencyCode` (`occurrence`, count 0) fires neither BR-CL-04 nor BR-CO-15.
+fires anyway. All other rules are covered as for `example1.xml` (701 instead of 703: BR-01 and BR-CL-04 are among
+the three). The run meets all 1918 expectations. The report shows the three rules under `baseDocument` -
+`schematron` - `fired`, and in the 1103 schema-valid documents too - except where a mutation removes the cause: the document without
+`cbc:DocumentCurrencyCode` (`occurrence`, count 0) fires neither BR-CL-04 nor BR-CO-15, and the document that
+inserts the missing `cbc:CustomizationID` with a `schemeID` for UBL-CR-648 does not fire BR-01.
 
 ## Findings
 
@@ -282,6 +296,19 @@ The covered file states the schema in its declarations (`occurrence` with `min`/
 835 documents of all declarations except `xsi-type` are byte-identical to the run with the XSD and have the same
 expectations; the 79 `xsi-type` declarations ("needs the schema" in their description) only create the unknown
 type variant then, because base types are only known to be invalid from the schema.
+
+### F7 - Three absence warnings can never fire
+
+The absence analysis finds the declaration of every element of a `UBL-CR-*` path. Three paths name elements that
+UBL 2.1 does not allow there, so the warnings never fire for a schema-valid invoice:
+
+| Rule | Path | UBL 2.1 |
+|------|------|---------|
+| UBL-CR-629 | `(cac:InvoiceLine\|cac:CreditNoteLine)/cac:Price/cbc:ValidityPeriod` | `cac:ValidityPeriod` (aggregate) |
+| UBL-CR-630 | `(cac:InvoiceLine\|cac:CreditNoteLine)/cac:Price/cbc:PriceList` | `cac:PriceList` (aggregate) |
+| UBL-CR-651 | `cbc:SalesOrderID/@schemeID` at the invoice | `cbc:SalesOrderID` only in `cac:OrderReference` |
+
+(UBL-CR-672, `cbc:CreditNoteTypeCode`, is reported for the same reason, but it is meant for credit notes.)
 
 ## Use as an integration test
 

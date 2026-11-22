@@ -104,6 +104,10 @@ characters, categories/blocks approximated with the JDK) and verifies every valu
 only verified non-matches are known invalid (and only if whitespace normalisation cannot change them). Schema patterns
 come from `SchemaTypeInfo.patterns` (one list per restriction step), which needs the schema compiled with
 `XsdCompileOptions.setKeepDocumentation (true)` - `XmlPermXsdValidator.createFromFiles` does that.
+`XmlPermXsdInstanceBuilder` builds the smallest valid fragment of an element declaration (XSD 1.0: required attributes
+and particles, first buildable choice alternative, values checked with `XsdSimpleTypeView.isValidValue`, substitution
+member for abstract elements, `urn:xmlperm:wildcard` element for required lax wildcards) with an optional forced path;
+its unsupported features are listed in its Javadoc and on the wiki page Schema-Coverage - keep both in sync.
 `XmlPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
 declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
 node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to `SchemaTypeInfo` with
@@ -149,8 +153,10 @@ schema-valid documents that the Schematron confirms. Documents byte-identical (S
 become claims of that declaration (split with `variants`, ids `coverage-Na`, `-Nb`), the others new `sch-coverage-N`
 declarations. Code lists use `values` (not `enumeration`, whose stated codes would claim XSD invalidity). The
 result has a status per assertion (`ESchematronCoverageStatus`). Tests: exact expectations on own resources and the
-EN 16931 example (`../examples/en16931-ubl`), both run every claim end to end - keep that. Backlog: arithmetic
-rules ("observed" claims), absence rules `not(path)`.
+EN 16931 example (`../examples/en16931-ubl`), both run every claim end to end - keep that. Absence rules `not(p)`
+(`SchematronTestShape.EKind.ABSENT`, `_addAbsenceCandidates`): the deepest existing element of the path (governing
+types from `XsdSchema.assessText` of the base) gets the missing rest built by `XmlPermXsdInstanceBuilder`, inserted
+with `insert` in content model order (or the missing attribute). Backlog: arithmetic rules ("observed" claims).
 
 ### ph-xmlperm-genericode
 `GenericodeCodeListLoader` implements the api `ICodeListLoaderSpi` (ServiceLoader, format `genericode` = key of the
