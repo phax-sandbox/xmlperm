@@ -299,7 +299,11 @@ final class InputProcessor
         if (m_aOutputDir != null)
           Files.write (m_aOutputDir.resolve (sFilename), aBytes);
         final XsdCheckResult aCheck = _checkDocument (aResult, aBytes, sFilename);
-        final SchematronCheckResult aSchCheck = _checkSchematron (aResult, aBytes, sFilename);
+        // The Schematron expects schema-valid input: a document the XML Schema rejects is not checked
+        final SchematronCheckResult aSchCheck = aCheck != null && aCheck.verdict () == EXsdVerdict.INVALID ? null
+                                                                                                          : _checkSchematron (aResult,
+                                                                                                                              aBytes,
+                                                                                                                              sFilename);
         // A document counts once, even if both validations fail
         if (aCheck != null && !aCheck.isExpectationMet () || aSchCheck != null && !aSchCheck.isExpectationMet ())
           m_nUnmetExpectations++;

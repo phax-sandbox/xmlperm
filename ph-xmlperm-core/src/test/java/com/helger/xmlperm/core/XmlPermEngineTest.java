@@ -241,6 +241,26 @@ public final class XmlPermEngineTest
   }
 
   @Test
+  public void testVariants ()
+  {
+    final String sUpper = "<r>\n  <a>AB</a>\n</r>";
+    final String sLower = "<r>\n  <a>ab</a>\n</r>";
+    // All variants of the mutator
+    XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"case\"?>\n  <a>Ab</a>\n</r>", sUpper, sLower);
+    // Only the selected ones, in the order of the mutator
+    XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"case\" variants=\"lower case\"?>\n  <a>Ab</a>\n</r>", sLower);
+    XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"case\" variants=\"lower case\" variants=\"upper case\"?>\n  <a>Ab</a>\n</r>",
+                                     sUpper,
+                                     sLower);
+    // A name may contain commas
+    XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"values\" values=\"1|2,5\" separator=\"|\" variants=\"value '2,5'\"?>\n  <a>x</a>\n</r>",
+                                     "<r>\n  <a>2,5</a>\n</r>");
+    assertSingleError ("<r><?xmlperm mutator=\"case\" variants=\"other\"?><a>Ab</a></r>",
+                       "The mutator creates no variant 'other' for element 'a'. Its variants are: 'upper case', 'lower case'");
+    assertSingleError ("<r><?xmlperm mutator=\"case\" variants?><a>Ab</a></r>", "The key 'variants' requires a value");
+  }
+
+  @Test
   public void testNotation ()
   {
     final String sBody = "<r>\n  <?xmute mutator=\"remove\"?>\n  <a/>\n  <?xmlperm mutator=\"remove\"?>\n  <b/>\n</r>";

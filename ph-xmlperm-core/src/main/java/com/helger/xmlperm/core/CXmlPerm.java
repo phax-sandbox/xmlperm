@@ -87,6 +87,12 @@ public final class CXmlPerm
    * <code>cdata</code> or <code>comment</code>
    */
   public static final String KEY_NODE = "node";
+  /**
+   * Optional name of a variant of the mutator to create; the other variants are not created. May be
+   * repeated, one name per key (names may contain commas). The names are those the mutator gives its
+   * variants, as listed in the report, e.g. <code>count 0</code>.
+   */
+  public static final String KEY_VARIANTS = "variants";
   /** Expectation flag: the result is valid according to the XML Schema */
   public static final String KEY_SCHEMA_VALID = "schema-valid";
   /** Expectation flag: the result is invalid according to the XML Schema */
@@ -103,6 +109,7 @@ public final class CXmlPerm
                                                                                  KEY_XPATH,
                                                                                  KEY_ATTRIBUTE,
                                                                                  KEY_NODE,
+                                                                                 KEY_VARIANTS,
                                                                                  KEY_SCHEMA_VALID,
                                                                                  KEY_SCHEMA_INVALID,
                                                                                  KEY_SCHEMATRON_VALID,

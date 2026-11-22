@@ -95,14 +95,12 @@ public record SchematronCheckResult (@NonNull ICommonsOrderedSet <String> toFire
   }
 
   /**
-   * @return <code>true</code> if the validation had a verdict, all rules that must fire fired and
-   *         none of the rules that must not fire fired. Without expectations always
-   *         <code>true</code>.
+   * @return <code>true</code> if the Schematron could be applied, all rules that must fire fired and
+   *         none of the rules that must not fire fired. A Schematron that cannot be applied (e.g. a
+   *         dynamic XPath error) never meets the expectation, also without declared expectations.
    */
   public boolean isExpectationMet ()
   {
-    if (!hasExpectation ())
-      return true;
     return error == null && getMissingRuleIDs ().isEmpty () && getUnexpectedRuleIDs ().isEmpty ();
   }
 }

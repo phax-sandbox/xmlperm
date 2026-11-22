@@ -45,6 +45,7 @@ import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.functional.IThrowingConsumer;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayInputStream;
 import com.helger.base.location.SimpleLocation;
+import com.helger.base.string.StringImplode;
 import com.helger.base.string.StringParser;
 import com.helger.base.wrapper.Wrapper;
 import com.helger.collection.commons.CommonsArrayList;
@@ -347,6 +348,23 @@ public final class XmlPermEngine
     return aElement == null ? null : aLookup.getElementInfo (XmlPermDomHelper.getElementPath (aElement));
   }
 
+
+  /**
+   * @return The variants with the given names, in the order of the mutator. A name that the mutator
+   *         did not create is an error.
+   */
+  @NonNull
+  private static ICommonsList <IMutationVariant> _selectVariants (@NonNull final ICommonsList <IMutationVariant> aVariants,
+                                                                  @NonNull final ICommonsList <String> aNames,
+                                                                  @NonNull final MutationTarget aTarget,
+                                                                  @NonNull final MutationContext aCtx)
+  {
+    for (final String sName : aNames)
+      if (aVariants.containsNone (x -> x.getName ().equals (sName)))
+        aCtx.error ("The mutator creates no variant '" + sName + "' for " + aTarget.getDisplayName () + ". Its variants are: " +
+                    StringImplode.imploder ().source (aVariants, x -> "'" + x.getName () + "'").separator (", ").build ());
+    return aVariants.getAll (x -> aNames.contains (x.getName ()));
+  }
   private static void _validateKeys (@NonNull final MutationParameters aParams,
                                      @NonNull final IMutatorSpi aMutator,
                                      @NonNull final MutationContext aCtx)
@@ -377,7 +395,7 @@ public final class XmlPermEngine
                   "' cannot be combined");
 
     // Keys with a value
-    for (final String sKey : new String [] { CXmlPerm.KEY_XPATH, CXmlPerm.KEY_NODE, CXmlPerm.KEY_ATTRIBUTE })
+    for (final String sKey : new String [] { CXmlPerm.KEY_XPATH, CXmlPerm.KEY_NODE, CXmlPerm.KEY_ATTRIBUTE, CXmlPerm.KEY_VARIANTS })
       if (aParams.has (sKey) && aParams.getAll (sKey).size () != aParams.getCount (sKey))
         aCtx.error ("The key '" + sKey + "' requires a value");
 
@@ -446,7 +464,9 @@ public final class XmlPermEngine
         aCtx.error ("The " + aTarget.getDisplayName () + " does not exist");
         continue;
       }
-      final ICommonsList <IMutationVariant> aVariants = aMutator.createVariants (aCtx, aTarget);
+      ICommonsList <IMutationVariant> aVariants = aMutator.createVariants (aCtx, aTarget);
+      if (aParams.has (CXmlPerm.KEY_VARIANTS) && !aDecl.hasErrors ())
+        aVariants = _selectVariants (aVariants, aParams.getAll (CXmlPerm.KEY_VARIANTS), aTarget, aCtx);
       if (aVariants.isEmpty () && !aDecl.hasErrors ())
         aCtx.warn ("The mutator '" + aMutator.getName () + "' created no variant for " + aTarget.getDisplayName ());
       aDecl.addTarget (new MutationDeclaration.Target (aTarget, aVariants));

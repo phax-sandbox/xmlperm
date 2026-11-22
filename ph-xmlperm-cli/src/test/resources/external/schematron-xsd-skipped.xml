@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Doc xmlns="urn:test">
+  <?xmlperm mutator="remove" schema-invalid schematron-valid="DOC-01" description="Schema-invalid: the wrong Schematron claim is not checked"?>
+  <ID>1</ID>
+  <?xmlperm mutator="values" values="abc" schema-invalid description="Schema-invalid: the Schematron error is not reached"?>
+  <Amount currencyID="EUR">100.00</Amount>
+  <Note>1</Note>
+</Doc>

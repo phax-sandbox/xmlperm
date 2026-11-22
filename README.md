@@ -99,6 +99,7 @@ Common keys, valid for every mutator:
 | `xpath` | XPath expression selecting the targets, XPath 1.0 or 3.1 depending on `xpath-version` of the document declaration (see below) |
 | `node` | Kind of the next sibling to select: `element` (default), `text`, `cdata` or `comment` |
 | `attribute` | Attribute name(s) on the selected element(s). May be repeated |
+| `variants` | Only create the variant of this name - the names the mutator gives its variants, as listed in the report, e.g. `variants="count 0"`. May be repeated, one name per key (names may contain commas). A name the mutator does not create is an error |
 | `schema-valid`, `schema-invalid` | Expected XML Schema validation result (see "XML Schema validation") |
 | `schematron-valid`, `schematron-invalid` | Schematron rule IDs, separated by whitespace, that must not fire / must fire, e.g. `schematron-invalid="BR-DE-5 BR-DE-6"` (see "Schematron validation") |
 
@@ -388,9 +389,14 @@ final XmlPermSchematronValidator aValidator = new XmlPermSchematronValidator (Li
 final SchematronCheckResult aCheck = aValidator.check (aResult, aResult.getAsBytes ());
 ```
 
+A Schematron that cannot be applied to a document (e.g. a dynamic XPath error) never meets the
+expectation, also for a document without Schematron expectations.
+
 The command line client converts Schematron files with SchXslt2 (default) or the ISO skeleton and runs
-them with phoxtrot; it contains no Saxon. The input without mutations is validated too, for
-information.
+them with phoxtrot; it contains no Saxon. With `--xsd` it checks only the documents that are not
+invalid against the XML Schema - the Schematron expects schema-valid input, and the Schematron
+expectations of a schema-invalid document are not checked. The input without mutations is validated
+too, for information.
 
 ## Command line client
 

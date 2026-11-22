@@ -70,6 +70,26 @@ public final class CheckCommandTest
   }
 
   @Test
+  public void testCheckSchematronOnlyForSchemaValid ()
+  {
+    final String sSch = "src/test/resources/external/schematron-xsd.sch";
+    // Schema-invalid documents are not checked against the Schematron
+    CliResult aResult = CliRunner.run ("check",
+                                       "--xsd",
+                                       SIMPLE_XSD,
+                                       "--sch",
+                                       sSch,
+                                       "src/test/resources/external/schematron-xsd-skipped.xml");
+    assertEquals (aResult.out () + aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
+
+    // A Schematron that cannot be applied to a schema-valid document fails it, also without expectations
+    aResult = CliRunner.run ("check", "--xsd", SIMPLE_XSD, "--sch", sSch, "src/test/resources/external/schematron-xsd-error.xml");
+    assertEquals (XmlPermCli.EXIT_FAILURE, aResult.exitCode ());
+    assertTrue (aResult.err (), aResult.err ().contains ("could not be applied"));
+    assertTrue (aResult.err (), aResult.err ().contains ("1 of 1 document(s)"));
+  }
+
+  @Test
   public void testErrors ()
   {
     // Errors in the declarations

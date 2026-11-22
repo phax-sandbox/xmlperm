@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Doc xmlns="urn:test">
+  <ID>1</ID>
+  <Amount currencyID="EUR">100.00</Amount>
+  <?xmlperm mutator="values" values="x" schema-valid description="Schema-valid, but the Schematron cannot be applied"?>
+  <Note>1</Note>
+</Doc>
