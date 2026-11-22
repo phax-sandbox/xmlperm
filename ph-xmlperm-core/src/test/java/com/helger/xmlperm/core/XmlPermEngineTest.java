@@ -453,6 +453,45 @@ public final class XmlPermEngineTest
   }
 
   @Test
+  public void testSchematronUnchanged ()
+  {
+    final String sXML = "<r>" +
+                        "<?xmute mutator=\"char-ref\" schematron-unchanged?><a>x</a>" +
+                        "<?xmute mutator=\"values\" values=\"y\" schematron-invalid=\"BR-1\"?><b/>" +
+                        "</r>";
+    XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze (sXML, new XmlPermSettings ());
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    assertTrue (aAnalysis.getAllDeclarations ().get (0).isSchematronUnchanged ());
+    assertFalse (aAnalysis.getAllDeclarations ().get (1).isSchematronUnchanged ());
+
+    ICommonsList <MutationResult> aResults = new CommonsArrayList <> ();
+    new XmlPermEngine ().generate (aAnalysis, aResults::add);
+    // The variants of char-ref, then the one of values
+    assertTrue (aResults.size () > 2);
+    for (final MutationResult aResult : aResults)
+      assertEquals (aResult != aResults.getLastOrNull (), aResult.isSchematronUnchanged ());
+
+    // Combined with a mutation without the flag, it adds no expectation
+    final XmlPermSettings aCombine = new XmlPermSettings ().setCombine (true);
+    aAnalysis = XmlPermTestHelper.analyze (sXML, aCombine);
+    aResults = new CommonsArrayList <> ();
+    new XmlPermEngine (aCombine).generate (aAnalysis, aResults::add);
+    assertTrue (aResults.isNotEmpty ());
+    for (final MutationResult aResult : aResults)
+    {
+      assertFalse (aResult.isSchematronUnchanged ());
+      assertEquals ("[BR-1]", aResult.getSchematronRuleIDsToFire ().toString ());
+    }
+
+    // A flag, once, not with the rule lists
+    for (final String sPI : new String [] { "<?xmute mutator=\"char-ref\" schematron-unchanged=\"BR-1\"?>",
+                                            "<?xmute mutator=\"char-ref\" schematron-unchanged schematron-unchanged?>",
+                                            "<?xmute mutator=\"char-ref\" schematron-unchanged schematron-valid=\"BR-1\"?>",
+                                            "<?xmute mutator=\"char-ref\" schematron-invalid=\"BR-1\" schematron-unchanged?>" })
+      assertTrue (sPI, XmlPermTestHelper.analyze ("<r>" + sPI + "<a>x</a></r>", new XmlPermSettings ()).hasErrors ());
+  }
+
+  @Test
   public void testRegistry ()
   {
     final MutatorRegistry aRegistry = MutatorRegistry.getDefaultInstance ();

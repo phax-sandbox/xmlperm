@@ -429,12 +429,15 @@ public final class XmlPermEngine
                                              CXmlPerm.KEY_SCHEMA_VALID,
                                              CXmlPerm.KEY_SCHEMA_INVALID,
                                              CXmlPerm.KEY_SCHEMATRON_VALID,
-                                             CXmlPerm.KEY_SCHEMATRON_INVALID })
+                                             CXmlPerm.KEY_SCHEMATRON_INVALID,
+                                             CXmlPerm.KEY_SCHEMATRON_UNCHANGED })
       if (aParams.getCount (sKey) > 1)
         aCtx.error ("The key '" + sKey + "' may only be used once");
 
     // Expectation flags
-    for (final String sKey : new String [] { CXmlPerm.KEY_SCHEMA_VALID, CXmlPerm.KEY_SCHEMA_INVALID })
+    for (final String sKey : new String [] { CXmlPerm.KEY_SCHEMA_VALID,
+                                             CXmlPerm.KEY_SCHEMA_INVALID,
+                                             CXmlPerm.KEY_SCHEMATRON_UNCHANGED })
       if (aParams.getAll (sKey).isNotEmpty ())
         aCtx.error ("The key '" + sKey + "' is a flag and may not have a value");
     if (aParams.has (CXmlPerm.KEY_SCHEMA_VALID) && aParams.has (CXmlPerm.KEY_SCHEMA_INVALID))
@@ -443,6 +446,10 @@ public final class XmlPermEngine
                   "' and '" +
                   CXmlPerm.KEY_SCHEMA_INVALID +
                   "' cannot be combined");
+    if (aParams.has (CXmlPerm.KEY_SCHEMATRON_UNCHANGED))
+      for (final String sKey : new String [] { CXmlPerm.KEY_SCHEMATRON_VALID, CXmlPerm.KEY_SCHEMATRON_INVALID })
+        if (aParams.has (sKey))
+          aCtx.error ("The keys '" + CXmlPerm.KEY_SCHEMATRON_UNCHANGED + "' and '" + sKey + "' cannot be combined");
 
     // Keys with a value
     for (final String sKey : new String [] { CXmlPerm.KEY_XPATH,

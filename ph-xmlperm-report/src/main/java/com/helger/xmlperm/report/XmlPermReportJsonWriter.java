@@ -138,6 +138,8 @@ public final class XmlPermReportJsonWriter
       ret.add ("toFire", _getStringArray (aCheck.toFire ()));
     if (aCheck.notToFire ().isNotEmpty ())
       ret.add ("notToFire", _getStringArray (aCheck.notToFire ()));
+    if (aCheck.unchanged ())
+      ret.add ("unchanged", true);
     ret.add ("expectationMet", aCheck.expectationMet ()).addIfNotNull ("error", aCheck.error ());
     if (aCheck.fired ().isNotEmpty ())
     {

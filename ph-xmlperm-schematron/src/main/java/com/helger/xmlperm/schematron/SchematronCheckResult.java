@@ -28,9 +28,14 @@ import com.helger.collection.commons.ICommonsOrderedSet;
  * The Schematron validation of a document, compared with its expectations.
  *
  * @param toFire
- *        The IDs of the rules that must fire (<code>schematron-invalid</code>).
+ *        The IDs of the rules that must fire (<code>schematron-invalid</code>), or with
+ *        <code>unchanged</code> the keys ({@link SchematronFiredRule#getKey()}) of the rules that
+ *        fire for the document without mutations.
  * @param notToFire
  *        The IDs of the rules that must not fire (<code>schematron-valid</code>).
+ * @param unchanged
+ *        <code>true</code> if no rule other than those of <code>toFire</code> may fire
+ *        (<code>schematron-unchanged</code>).
  * @param fired
  *        The rules that fired, of all Schematrons, in order.
  * @param error
@@ -39,6 +44,7 @@ import com.helger.collection.commons.ICommonsOrderedSet;
  */
 public record SchematronCheckResult (@NonNull ICommonsOrderedSet <String> toFire,
                                      @NonNull ICommonsOrderedSet <String> notToFire,
+                                     boolean unchanged,
                                      @NonNull ICommonsList <SchematronFiredRule> fired,
                                      @Nullable String error)
 {
@@ -56,12 +62,21 @@ public record SchematronCheckResult (@NonNull ICommonsOrderedSet <String> toFire
     return ret;
   }
 
+  @NonNull
+  private ICommonsOrderedSet <String> _getFiredRuleKeys ()
+  {
+    final ICommonsOrderedSet <String> ret = new CommonsLinkedHashSet <> ();
+    for (final SchematronFiredRule aRule : fired)
+      ret.add (aRule.getKey ());
+    return ret;
+  }
+
   /**
    * @return <code>true</code> if the document has Schematron expectations.
    */
   public boolean hasExpectation ()
   {
-    return toFire.isNotEmpty () || notToFire.isNotEmpty ();
+    return unchanged || toFire.isNotEmpty () || notToFire.isNotEmpty ();
   }
 
   /**
@@ -71,7 +86,7 @@ public record SchematronCheckResult (@NonNull ICommonsOrderedSet <String> toFire
   @ReturnsMutableCopy
   public ICommonsOrderedSet <String> getMissingRuleIDs ()
   {
-    final ICommonsOrderedSet <String> aFired = getFiredRuleIDs ();
+    final ICommonsOrderedSet <String> aFired = _getFiredRuleKeys ();
     final ICommonsOrderedSet <String> ret = new CommonsLinkedHashSet <> ();
     for (final String sID : toFire)
       if (!aFired.contains (sID))
@@ -80,17 +95,23 @@ public record SchematronCheckResult (@NonNull ICommonsOrderedSet <String> toFire
   }
 
   /**
-   * @return The rules that fired although they must not. Never <code>null</code>.
+   * @return The rules that fired although they must not: those of <code>notToFire</code>, and with
+   *         <code>unchanged</code> all that are not in <code>toFire</code>. Never
+   *         <code>null</code>.
    */
   @NonNull
   @ReturnsMutableCopy
   public ICommonsOrderedSet <String> getUnexpectedRuleIDs ()
   {
-    final ICommonsOrderedSet <String> aFired = getFiredRuleIDs ();
+    final ICommonsOrderedSet <String> aFired = _getFiredRuleKeys ();
     final ICommonsOrderedSet <String> ret = new CommonsLinkedHashSet <> ();
     for (final String sID : notToFire)
       if (aFired.contains (sID))
         ret.add (sID);
+    if (unchanged)
+      for (final String sKey : aFired)
+        if (!toFire.contains (sKey))
+          ret.add (sKey);
     return ret;
   }
 

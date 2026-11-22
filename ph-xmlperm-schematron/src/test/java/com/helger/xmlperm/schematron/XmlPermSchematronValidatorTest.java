@@ -20,6 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.nio.charset.StandardCharsets;
 
@@ -77,5 +78,68 @@ public final class XmlPermSchematronValidatorTest
                                            // Wrongly declared: BR-02 fires
                                            "value '-2' fired=[BR-02] met=false"),
                   aResults);
+  }
+
+  @Test
+  public void testUnchanged ()
+  {
+    final ISchematronResource aSch = SchematronResourceSchXslt2.builderFromFile ("src/test/resources/external/invoice.sch").build ();
+    final XmlPermSchematronValidator aValidator = new XmlPermSchematronValidator (new CommonsArrayList <> (aSch));
+
+    final XmlPermEngine aEngine = new XmlPermEngine ();
+    // The base document fires BR-02
+    final XmlPermAnalysis aAnalysis = aEngine.analyze (("<Invoice><ID>1</ID>" +
+                                                        "<?xmute mutator=\"char-ref\" schematron-unchanged?><Amount>-1</Amount>" +
+                                                        "<?xmute mutator=\"values\" values=\"5\" xpath=\"Amount\" schematron-unchanged?>" +
+                                                        "<?xmute mutator=\"insert\" xml=\"<Note/>\" schematron-unchanged?><X/>" +
+                                                        "<?xmute mutator=\"remove\" xpath=\"ID\" schematron-unchanged?>" +
+                                                        "</Invoice>").getBytes (StandardCharsets.UTF_8),
+                                                       "invoice.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final SchematronCheckResult aBase = aValidator.checkBaseDocument (aAnalysis);
+    assertEquals ("[BR-02]", aBase.getFiredRuleIDs ().toString ());
+
+    final ICommonsList <String> aResults = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final SchematronCheckResult aCheck = aValidator.check (x, x.getAsBytes (), aBase);
+      assertNull (aCheck.error ());
+      assertTrue (aCheck.unchanged ());
+      assertTrue (aCheck.hasExpectation ());
+      aResults.add (x.getAllAppliedMutations ().getFirstOrNull ().variantName () +
+                    " missing=" +
+                    aCheck.getMissingRuleIDs () +
+                    " unexpected=" +
+                    aCheck.getUnexpectedRuleIDs () +
+                    " met=" +
+                    aCheck.isExpectationMet ());
+    });
+    // Only the character references keep the result
+    assertEquals (new CommonsArrayList <> ("decimal missing=[] unexpected=[] met=true",
+                                           "hex missing=[] unexpected=[] met=true",
+                                           "value '5' missing=[BR-02] unexpected=[] met=false",
+                                           "insert after '<Note/>' missing=[] unexpected=[INFO-01] met=false",
+                                           "remove missing=[] unexpected=[BR-01] met=false"),
+                  aResults);
+
+    // Without the check of the base document
+    aEngine.generate (aAnalysis, x -> {
+      try
+      {
+        aValidator.check (x, x.getAsBytes ());
+        fail ();
+      }
+      catch (final IllegalArgumentException ex)
+      {
+        // expected
+      }
+    });
+
+    // The base document could not be checked
+    final SchematronCheckResult aBroken = new SchematronCheckResult (aBase.toFire (),
+                                                                     aBase.notToFire (),
+                                                                     false,
+                                                                     aBase.fired (),
+                                                                     "broken");
+    aEngine.generate (aAnalysis, x -> assertFalse (aValidator.check (x, x.getAsBytes (), aBroken).isExpectationMet ()));
   }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Doc xmlns="urn:test" xmlns:t="urn:test">
+  <ID>1</ID>
+  <?xmute mutator="char-ref" schematron-unchanged description="Same content"?>
+  <?xmute mutator="values" values="0" schematron-unchanged description="Wrongly declared"?>
+  <Amount currencyID="EUR">100.00</Amount>
+</Doc>

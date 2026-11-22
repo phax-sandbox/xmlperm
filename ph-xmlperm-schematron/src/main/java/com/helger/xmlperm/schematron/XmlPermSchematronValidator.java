@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
@@ -27,6 +28,7 @@ import com.helger.base.tostring.ToStringGenerator;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.collection.commons.ICommonsOrderedSet;
 import com.helger.io.resource.inmemory.ReadableResourceByteArray;
 import com.helger.schematron.ISchematronResource;
 import com.helger.schematron.svrl.AbstractSVRLMessage;
@@ -40,7 +42,8 @@ import com.helger.xmlperm.core.XmlPermSerializer;
 /**
  * Validates generated documents with one or more Schematrons and compares the fired rules with the
  * expectations of the declarations: the rules of <code>schematron-invalid</code> must fire, the
- * rules of <code>schematron-valid</code> must not. The Schematrons are given as ready
+ * rules of <code>schematron-valid</code> must not, and with <code>schematron-unchanged</code>
+ * exactly the rules of the document without mutations must fire. The Schematrons are given as ready
  * {@link ISchematronResource}s, so the caller chooses the conversion (ISO skeleton, SchXslt,
  * SchXslt2, precompiled XSLT) and the XSLT processor (phoxtrot, Saxon) - this module only needs
  * the ph-schematron API. Validation works on the serialised bytes, so it judges exactly what is
@@ -65,21 +68,11 @@ public final class XmlPermSchematronValidator
     m_aSchematrons = new CommonsArrayList <> (aSchematrons);
   }
 
-  /**
-   * Validate a document.
-   *
-   * @param aXML
-   *        The serialised document. May not be <code>null</code>.
-   * @param aToFire
-   *        The IDs of the rules that must fire. May not be <code>null</code>.
-   * @param aNotToFire
-   *        The IDs of the rules that must not fire. May not be <code>null</code>.
-   * @return The result. Never <code>null</code>.
-   */
   @NonNull
-  public SchematronCheckResult check (final byte @NonNull [] aXML,
-                                      @NonNull final Set <String> aToFire,
-                                      @NonNull final Set <String> aNotToFire)
+  private SchematronCheckResult _check (final byte @NonNull [] aXML,
+                                        @NonNull final Set <String> aToFire,
+                                        @NonNull final Set <String> aNotToFire,
+                                        final boolean bUnchanged)
   {
     final ICommonsList <SchematronFiredRule> aFired = new CommonsArrayList <> ();
     String sError = null;
@@ -102,7 +95,49 @@ public final class XmlPermSchematronValidator
       {
         sError = "The Schematron '" + aSchematron.getID () + "' could not be applied: " + ex.getMessage ();
       }
-    return new SchematronCheckResult (new CommonsLinkedHashSet <> (aToFire), new CommonsLinkedHashSet <> (aNotToFire), aFired, sError);
+    return new SchematronCheckResult (new CommonsLinkedHashSet <> (aToFire),
+                                      new CommonsLinkedHashSet <> (aNotToFire),
+                                      bUnchanged,
+                                      aFired,
+                                      sError);
+  }
+
+  /**
+   * Validate a document.
+   *
+   * @param aXML
+   *        The serialised document. May not be <code>null</code>.
+   * @param aToFire
+   *        The IDs of the rules that must fire. May not be <code>null</code>.
+   * @param aNotToFire
+   *        The IDs of the rules that must not fire. May not be <code>null</code>.
+   * @return The result. Never <code>null</code>.
+   */
+  @NonNull
+  public SchematronCheckResult check (final byte @NonNull [] aXML,
+                                      @NonNull final Set <String> aToFire,
+                                      @NonNull final Set <String> aNotToFire)
+  {
+    return _check (aXML, aToFire, aNotToFire, false);
+  }
+
+  /**
+   * Validate a generated document against the expectations of its applied mutations. Only for
+   * documents without <code>schematron-unchanged</code> - see
+   * {@link #check(MutationResult, byte[], SchematronCheckResult)}.
+   *
+   * @param aResult
+   *        The generated document. May not be <code>null</code>.
+   * @param aBytes
+   *        The bytes as written. May not be <code>null</code>.
+   * @return The result. Never <code>null</code>.
+   * @throws IllegalArgumentException
+   *         if the document expects <code>schematron-unchanged</code>
+   */
+  @NonNull
+  public SchematronCheckResult check (@NonNull final MutationResult aResult, final byte @NonNull [] aBytes)
+  {
+    return check (aResult, aBytes, null);
   }
 
   /**
@@ -112,12 +147,36 @@ public final class XmlPermSchematronValidator
    *        The generated document. May not be <code>null</code>.
    * @param aBytes
    *        The bytes as written. May not be <code>null</code>.
-   * @return The result. Never <code>null</code>.
+   * @param aBaseCheck
+   *        The result of {@link #checkBaseDocument(XmlPermAnalysis)} for the analysis of the
+   *        document. Only needed if the document expects <code>schematron-unchanged</code> (see
+   *        {@link MutationResult#isSchematronUnchanged()}), may be <code>null</code> otherwise.
+   * @return The result. If the Schematron could not be applied to the document without mutations,
+   *         an expected <code>schematron-unchanged</code> is never met. Never <code>null</code>.
+   * @throws IllegalArgumentException
+   *         if the document expects <code>schematron-unchanged</code> and no base check is given
    */
   @NonNull
-  public SchematronCheckResult check (@NonNull final MutationResult aResult, final byte @NonNull [] aBytes)
+  public SchematronCheckResult check (@NonNull final MutationResult aResult,
+                                      final byte @NonNull [] aBytes,
+                                      @Nullable final SchematronCheckResult aBaseCheck)
   {
-    return check (aBytes, aResult.getSchematronRuleIDsToFire (), aResult.getSchematronRuleIDsNotToFire ());
+    if (!aResult.isSchematronUnchanged ())
+      return check (aBytes, aResult.getSchematronRuleIDsToFire (), aResult.getSchematronRuleIDsNotToFire ());
+
+    if (aBaseCheck == null)
+      throw new IllegalArgumentException ("The expectation 'schematron-unchanged' needs the check of the document without mutations");
+    final ICommonsOrderedSet <String> aBaseKeys = new CommonsLinkedHashSet <> ();
+    for (final SchematronFiredRule aRule : aBaseCheck.fired ())
+      aBaseKeys.add (aRule.getKey ());
+    final SchematronCheckResult ret = _check (aBytes, aBaseKeys, Set.of (), true);
+    if (aBaseCheck.error () != null && ret.error () == null)
+      return new SchematronCheckResult (ret.toFire (),
+                                        ret.notToFire (),
+                                        true,
+                                        ret.fired (),
+                                        "The expectation 'schematron-unchanged' cannot be checked: " + aBaseCheck.error ());
+    return ret;
   }
 
   /**

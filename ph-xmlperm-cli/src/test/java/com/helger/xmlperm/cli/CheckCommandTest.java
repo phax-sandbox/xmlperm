@@ -140,6 +140,21 @@ public final class CheckCommandTest
   }
 
   @Test
+  public void testCheckSchematronUnchanged ()
+  {
+    final CliResult aResult = CliRunner.run ("check",
+                                             "--sch",
+                                             "src/test/resources/external/schematron.sch",
+                                             "src/test/resources/external/schematron-unchanged.xml");
+    assertEquals (XmlPermCli.EXIT_FAILURE, aResult.exitCode ());
+    // The character references keep the result, the value 0 does not
+    assertTrue (aResult.err (),
+                aResult.err ()
+                       .contains ("'schematron-unchanged-2-1.xml' is expected to fire only the Schematron rules of the document without mutations, but [DOC-02] fired as well"));
+    assertTrue (aResult.err (), aResult.err ().contains ("1 of 3 document(s)"));
+  }
+
+  @Test
   public void testErrors ()
   {
     // Errors in the declarations

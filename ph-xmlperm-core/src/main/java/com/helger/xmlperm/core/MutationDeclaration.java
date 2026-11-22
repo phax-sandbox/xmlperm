@@ -230,6 +230,16 @@ public final class MutationDeclaration
   }
 
   /**
+   * @return <code>true</code> if a document with this mutation must fire exactly the Schematron
+   *         rules that fire for the document without mutations (flag
+   *         <code>schematron-unchanged</code>).
+   */
+  public boolean isSchematronUnchanged ()
+  {
+    return m_aParams != null && m_aParams.has (CXmlPerm.KEY_SCHEMATRON_UNCHANGED);
+  }
+
+  /**
    * @return The expected XML Schema validation result of a document with this mutation, from the
    *         flags <code>schema-valid</code> and <code>schema-invalid</code>. Never
    *         <code>null</code>.

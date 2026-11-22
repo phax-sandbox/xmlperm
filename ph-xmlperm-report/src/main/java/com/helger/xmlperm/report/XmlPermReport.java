@@ -339,9 +339,13 @@ public final class XmlPermReport
    * The Schematron validation of a document.
    *
    * @param toFire
-   *        The IDs of the rules that must fire.
+   *        The IDs of the rules that must fire. With <code>unchanged</code> the rules that fire for
+   *        the document without mutations (a rule without ID as <code>(test ...)</code>).
    * @param notToFire
    *        The IDs of the rules that must not fire.
+   * @param unchanged
+   *        <code>true</code> if no other rule than those of <code>toFire</code> may fire
+   *        (<code>schematron-unchanged</code>).
    * @param fired
    *        The rules that fired.
    * @param expectationMet
@@ -351,6 +355,7 @@ public final class XmlPermReport
    */
   public record SchematronCheck (@NonNull ICommonsList <String> toFire,
                                  @NonNull ICommonsList <String> notToFire,
+                                 boolean unchanged,
                                  @NonNull ICommonsList <SchematronRule> fired,
                                  boolean expectationMet,
                                  @Nullable String error)

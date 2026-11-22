@@ -42,4 +42,14 @@ public record SchematronFiredRule (@Nullable String id,
                                    @NonNull String location,
                                    @NonNull String test,
                                    @NonNull String text)
-{}
+{
+  /**
+   * @return The key by which fired rules are compared: the ID, or for a rule without ID its test in
+   *         parentheses. Never <code>null</code>.
+   */
+  @NonNull
+  public String getKey ()
+  {
+    return id != null ? id : "(test " + test + ")";
+  }
+}

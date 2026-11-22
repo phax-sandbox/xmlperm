@@ -82,8 +82,8 @@ Rules for writing the declarations:
 
 | ID | Mutator | Target | Schema | Must fire | Must not fire | Derived from |
 |----|---------|--------|--------|-----------|---------------|--------------|
-| `doc-encoding` | `encoding` (5 encodings) | root | valid | - | BR-01 BR-02 BR-06 BR-CL-04 BR-CO-15 | same content in UTF-16, UTF-16LE, UTF-8 with BOM, ISO-8859-1, US-ASCII |
-| `doc-xml-declaration` | `xml-declaration` | root | valid | - | same | same content |
+| `doc-encoding` | `encoding` (5 encodings) | root | valid | - | unchanged | same content in UTF-16, UTF-16LE, UTF-8 with BOM, ISO-8859-1, US-ASCII |
+| `doc-xml-declaration` | `xml-declaration` | root | valid | - | unchanged | same content |
 | `price-negative` | `values` `-1.00` via `xpath` (3 targets) | `cbc:PriceAmount` of each line | valid | BR-27 | | `(cac:Price/cbc:PriceAmount) >= 0` |
 | `spec-id-missing` | `remove` | `cbc:CustomizationID` | valid | BR-01 | | `normalize-space(cbc:CustomizationID) != ''` |
 | `invoice-number-missing` | `remove` | `cbc:ID` | invalid | BR-02 | | `1..1` in UBL; `normalize-space(cbc:ID) != ''` |
@@ -93,7 +93,7 @@ Rules for writing the declarations:
 | `type-code-valid` | `values` `326, 384, 389` | `cbc:InvoiceTypeCode` | valid | | BR-CL-01 | invoice part of the UNTDID 1001 list |
 | `type-code-invalid` | `values` `381, 999` | `cbc:InvoiceTypeCode` | valid | BR-CL-01 | | not in the invoice part of the list |
 | `note-subject` | `values` `#AAI#...`, `#QQQ#...` | `cbc:Note` | - | - | | mixed on purpose (no claim) |
-| `note-split` | `split-text` | `cbc:Note` | valid | | BR-CL-08 | same string value |
+| `note-split` | `split-text` | `cbc:Note` | valid | | unchanged | same string value |
 | `currency-other` | `values` `EUR` | `cbc:DocumentCurrencyCode` | valid | BR-CO-15 | BR-CL-04 | no `TaxAmount[@currencyID='EUR']` |
 | `currency-unknown` | `values` `DKX, dkk` | `cbc:DocumentCurrencyCode` | valid | BR-CL-04 BR-CO-15 | | not in ISO 4217; no amount in that currency |
 | `seller-scheme-unknown` | `values` `GLN` on `@schemeID` | seller `cbc:ID` | valid | BR-CL-10 | | not in the ISO 6523 ICD list |
@@ -101,7 +101,7 @@ Rules for writing the declarations:
 | `seller-country-invalid` | `values` `XX, dk` | seller country code | valid | BR-CL-14 | | not in ISO 3166-1 |
 | `seller-vat-prefix` | `values` `16356706, XX16356706` | seller VAT `cbc:CompanyID` | valid | BR-CO-09 | | first two characters not a country code |
 | `seller-name-missing` | `remove` | seller `cbc:RegistrationName` | valid | BR-06 | | |
-| `seller-name-charref` | `char-ref` | seller `cbc:RegistrationName` | valid | | BR-06 | same content |
+| `seller-name-charref` | `char-ref` | seller `cbc:RegistrationName` | valid | | unchanged | same content |
 | `buyer-country-missing` | `remove` | buyer `cac:Country` | valid | BR-11 | | |
 | `buyer-name-missing` | `remove` | buyer `cbc:RegistrationName` | valid | BR-07 | | |
 | `delivery-country-missing` | `remove` | delivery `cac:Country` | valid | BR-57 | | `exists(cac:Country/cbc:IdentificationCode)` |
@@ -125,6 +125,9 @@ Rules for writing the declarations:
 | `item-description-twice` | `duplicate` | `cbc:Description` | valid | UBL-SR-50 | | `0..n` in UBL, `count(...) <= 1` in the binding |
 | `item-name-missing` | `remove` | item `cbc:Name` | valid | BR-25 | | |
 | `line-vat-rate-zero` | `values` `0` | line 1 `cbc:Percent` | valid | BR-S-05 BR-S-08 | | `(cbc:Percent) > 0`; 25 % lines sum 500 |
+
+"unchanged" is the flag `schematron-unchanged`: exactly the rules that fire for the invoice without mutations (none)
+must fire - the claim of declarations that change only how the content is written.
 
 ## Step 4 - Run
 
@@ -291,6 +294,9 @@ document without Schematron expectations, even if `error` is set. Not verified w
 the same errors (by the XPath rules it should: `xs:decimal('1,5')` is `FORG0001`).
 
 ### F3 - No expectation for "no rule fires"
+
+Addressed (2026-11-22) by the flag `schematron-unchanged`: exactly the rules of the document without mutations
+must fire. The four declarations above use it ("unchanged" in the table). The original finding:
 
 For document-level invariants (`encoding`, `xml-declaration`, `char-ref`, `split-text`) the natural claim is
 "the Schematron result is unchanged" or "nothing fires". There is only `schematron-valid` with a list of IDs,

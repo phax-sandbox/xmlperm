@@ -84,6 +84,7 @@ public final class XmlPermReportTest
       // And a Schematron check of the second document with a fired rule
       final XmlPermReport.SchematronCheck aSch = x.getIndex () == 2 ? new XmlPermReport.SchematronCheck (new CommonsArrayList <> ("BR-01"),
                                                                                                          new CommonsArrayList <> (),
+                                                                                                         true,
                                                                                                          new CommonsArrayList <> (new XmlPermReport.SchematronRule ("BR-01",
                                                                                                                                                                     false,
                                                                                                                                                                     "fatal",
@@ -152,6 +153,7 @@ public final class XmlPermReportTest
     assertEquals ("schxslt2", aJson.getAsObject ("settings").getAsObject ("schematron").getAsString ("converter"));
     final IJsonObject aSch = aDocs.getObjectAtIndex (1).getAsObject ("schematron");
     assertEquals ("BR-01", aSch.getAsArray ("toFire").getAsString (0));
+    assertTrue (aSch.getAsBoolean ("unchanged"));
     assertEquals ("fatal", aSch.getAsArray ("fired").getObjectAtIndex (0).getAsString ("flag"));
     assertTrue (XmlPermReportJsonWriter.getAsString (_createReport (), null).endsWith ("}\n"));
   }
@@ -165,6 +167,7 @@ public final class XmlPermReportTest
     assertTrue (sXml, sXml.contains ("schemaExpectationSource=\"derived\""));
     assertTrue (sXml, sXml.contains ("Bad &lt;value&gt; &amp; more"));
     assertTrue (sXml, sXml.contains ("<toFire>BR-01</toFire>"));
+    assertTrue (sXml, sXml.contains ("unchanged=\"true\""));
     assertTrue (sXml, sXml.contains ("<recomputed>a = "));
 
     final XsdSchema aSchema = XsdSchema.compileFiles (List.of (Path.of ("src/main/resources/" + CXmlPermReport.XSD_PATH)),

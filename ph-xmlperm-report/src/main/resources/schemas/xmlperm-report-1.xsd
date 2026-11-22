@@ -108,6 +108,11 @@
       <xs:element name="fired" type="SchematronRuleType" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="expectationMet" type="xs:boolean" use="required"/>
+    <xs:attribute name="unchanged" type="xs:boolean">
+      <xs:annotation>
+        <xs:documentation>schematron-unchanged: toFire are the rules of the document without mutations, no other rule may fire. Only written if true.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
     <xs:attribute name="error" type="xs:string"/>
   </xs:complexType>
 

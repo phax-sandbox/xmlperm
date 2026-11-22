@@ -126,6 +126,8 @@ public final class XmlPermReportXmlWriter
   {
     final IMicroElement eSch = aParent.addElementNS (NS, "schematron")
                                       .setAttribute ("expectationMet", aCheck.expectationMet ());
+    if (aCheck.unchanged ())
+      eSch.setAttribute ("unchanged", true);
     _setIfNotNull (eSch, "error", aCheck.error ());
     for (final String sID : aCheck.toFire ())
       eSch.addElementNS (NS, "toFire").addText (sID);

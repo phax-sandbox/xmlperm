@@ -5,8 +5,8 @@
 
 -->
 <?xmlperm notation="xmlperm"?>
-<?xmlperm mutator="encoding" id="doc-encoding" encodings="utf-16, utf-16le, utf-8-bom, iso-8859-1, us-ascii" description="The whole invoice in other encodings - same content" schema-valid schematron-valid="BR-01 BR-02 BR-06 BR-CL-04 BR-CO-15"?>
-<?xmlperm mutator="xml-declaration" id="doc-xml-declaration" description="The XML declaration written differently" schema-valid schematron-valid="BR-01 BR-02 BR-06 BR-CL-04 BR-CO-15"?>
+<?xmlperm mutator="encoding" id="doc-encoding" encodings="utf-16, utf-16le, utf-8-bom, iso-8859-1, us-ascii" description="The whole invoice in other encodings - same content" schema-valid schematron-unchanged?>
+<?xmlperm mutator="xml-declaration" id="doc-xml-declaration" description="The XML declaration written differently" schema-valid schematron-unchanged?>
 <Invoice  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
  xmlns:qdt="urn:oasis:names:specification:ubl:schema:xsd:QualifiedDataTypes-2"
@@ -29,7 +29,7 @@
     <?xmlperm mutator="values" id="type-code-invalid" values="381, 999" description="A credit note code and an unknown code as invoice type code" schema-valid schematron-invalid="BR-CL-01"?>
     <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
     <?xmlperm mutator="values" id="note-subject" values="#AAI#Ordered through our website, #QQQ#Ordered through our website" description="Note with a valid and an invalid subject code (BT-21)"?>
-    <?xmlperm mutator="split-text" id="note-split" description="Note text split by a comment, a PI or CDATA - same content" schema-valid schematron-valid="BR-CL-08"?>
+    <?xmlperm mutator="split-text" id="note-split" description="Note text split by a comment, a PI or CDATA - same content" schema-valid schematron-unchanged?>
     <cbc:Note>Ordered through our website</cbc:Note>
     <?xmlperm mutator="values" id="currency-other" values="EUR" description="Valid currency, but the amounts stay in DKK" schema-valid schematron-valid="BR-CL-04" schematron-invalid="BR-CO-15"?>
     <?xmlperm mutator="values" id="currency-unknown" values="DKX, dkk" description="Currency codes not in ISO 4217" schema-valid schematron-invalid="BR-CL-04 BR-CO-15"?>
@@ -62,7 +62,7 @@
             </cac:PartyTaxScheme>
             <cac:PartyLegalEntity>
                 <?xmlperm mutator="remove" id="seller-name-missing" description="No seller name (BT-27)" schema-valid schematron-invalid="BR-06"?>
-                <?xmlperm mutator="char-ref" id="seller-name-charref" description="Seller name as character references - same content" schema-valid schematron-valid="BR-06"?>
+                <?xmlperm mutator="char-ref" id="seller-name-charref" description="Seller name as character references - same content" schema-valid schematron-unchanged?>
                 <cbc:RegistrationName>SellerCompany</cbc:RegistrationName>
                 <cbc:CompanyID>DK16356706</cbc:CompanyID>
             </cac:PartyLegalEntity>

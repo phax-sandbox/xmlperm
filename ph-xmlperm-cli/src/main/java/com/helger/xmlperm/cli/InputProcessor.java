@@ -213,30 +213,38 @@ final class InputProcessor
                                                     aRule.text ()));
     return new XmlPermReport.SchematronCheck (new CommonsArrayList <> (aCheck.toFire ()),
                                               new CommonsArrayList <> (aCheck.notToFire ()),
+                                              aCheck.unchanged (),
                                               aRules,
                                               aCheck.isExpectationMet (),
                                               aCheck.error ());
   }
 
-  @Nullable
+  @NonNull
   private SchematronCheckResult _checkSchematron (@NonNull final MutationResult aResult,
                                                   final byte @NonNull [] aBytes,
-                                                  @NonNull final String sFilename)
+                                                  @NonNull final String sFilename,
+                                                  @NonNull final SchematronCheckResult aBaseCheck)
   {
-    if (m_aSchValidator == null)
-      return null;
-    final SchematronCheckResult aCheck = m_aSchValidator.check (aResult, aBytes);
+    final SchematronCheckResult aCheck = m_aSchValidator.check (aResult, aBytes, aBaseCheck);
     if (aCheck.error () != null)
       m_aLog.error ("'" + sFilename + "': " + aCheck.error ());
-    if (!aCheck.isExpectationMet ())
-    {
-      if (aCheck.getMissingRuleIDs ().isNotEmpty ())
-        m_aLog.error ("'" + sFilename + "' is expected to fire the Schematron rule(s) " + aCheck.getMissingRuleIDs () + ", but they did not fire");
-      if (aCheck.getUnexpectedRuleIDs ().isNotEmpty ())
-        m_aLog.error ("'" + sFilename + "' is expected not to fire the Schematron rule(s) " + aCheck.getUnexpectedRuleIDs () + ", but they fired");
-    }
-    else
+    if (aCheck.isExpectationMet ())
       m_aLog.debug ("'" + sFilename + "' fired the Schematron rule(s) " + aCheck.getFiredRuleIDs () + " as expected");
+    else
+      if (aCheck.unchanged ())
+      {
+        if (aCheck.getMissingRuleIDs ().isNotEmpty ())
+          m_aLog.error ("'" + sFilename + "' is expected to fire the Schematron rules of the document without mutations, but " + aCheck.getMissingRuleIDs () + " did not fire");
+        if (aCheck.getUnexpectedRuleIDs ().isNotEmpty ())
+          m_aLog.error ("'" + sFilename + "' is expected to fire only the Schematron rules of the document without mutations, but " + aCheck.getUnexpectedRuleIDs () + " fired as well");
+      }
+      else
+      {
+        if (aCheck.getMissingRuleIDs ().isNotEmpty ())
+          m_aLog.error ("'" + sFilename + "' is expected to fire the Schematron rule(s) " + aCheck.getMissingRuleIDs () + ", but they did not fire");
+        if (aCheck.getUnexpectedRuleIDs ().isNotEmpty ())
+          m_aLog.error ("'" + sFilename + "' is expected not to fire the Schematron rule(s) " + aCheck.getUnexpectedRuleIDs () + ", but they fired");
+      }
     return aCheck;
   }
 
@@ -279,10 +287,10 @@ final class InputProcessor
 
     if (m_aValidator != null)
       _checkBaseDocument (aFile, aAnalysis, ret);
-    if (m_aSchValidator != null)
+    // The document without mutations has no Schematron expectation; schematron-unchanged compares with it
+    final SchematronCheckResult aBase = m_aSchValidator == null ? null : m_aSchValidator.checkBaseDocument (aAnalysis);
+    if (aBase != null)
     {
-      // For information only: the document without mutations has no Schematron expectation
-      final SchematronCheckResult aBase = m_aSchValidator.checkBaseDocument (aAnalysis);
       ret.setBaseDocumentSchematron (_getReportSchematronCheck (aBase));
       if (aBase.fired ().isNotEmpty ())
         m_aLog.warn ("The document '" + aFile.getPath () + "' without mutations fires the Schematron rule(s) " +
@@ -302,10 +310,12 @@ final class InputProcessor
           Files.write (m_aOutputDir.resolve (sFilename), aBytes);
         final XsdCheckResult aCheck = _checkDocument (aResult, aBytes, sFilename);
         // The Schematron expects schema-valid input: a document the XML Schema rejects is not checked
-        final SchematronCheckResult aSchCheck = aCheck != null && aCheck.verdict () == EXsdVerdict.INVALID ? null
+        final SchematronCheckResult aSchCheck = aBase == null || aCheck != null && aCheck.verdict () == EXsdVerdict.INVALID
+                                                                                                          ? null
                                                                                                           : _checkSchematron (aResult,
                                                                                                                               aBytes,
-                                                                                                                              sFilename);
+                                                                                                                              sFilename,
+                                                                                                                              aBase);
         // A document counts once, even if both validations fail
         if (aCheck != null && !aCheck.isExpectationMet () || aSchCheck != null && !aSchCheck.isExpectationMet ())
           m_nUnmetExpectations++;

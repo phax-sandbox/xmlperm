@@ -24,7 +24,10 @@ The project is "XMLPerm" (XML permutations). GitHub repository `phax/xmlperm`, M
 `ph-xmlperm-genericode` and `ph-xmlperm-schematron` (each on core only), `ph-xmlperm-coverage` (on xsd),
 `ph-xmlperm-schematron-coverage` (on coverage and schematron) <- `ph-xmlperm-cli`. Schematron expectations
 (`schematron-valid`/`-invalid`, rule IDs separated by whitespace; `MutationDeclaration.getSchematron*RuleIDs`,
-combined per document in `MutationResult.getSchematronRuleIDsToFire`/`NotToFire`) are evaluated by
+combined per document in `MutationResult.getSchematronRuleIDsToFire`/`NotToFire`; the flag `schematron-unchanged`
+(`isSchematronUnchanged`, not combinable with the lists, per document only if all mutations have it) compares with the
+fired rules of the base document - `XmlPermSchematronValidator.check (result, bytes, baseCheck)`, rules keyed by
+`SchematronFiredRule.getKey`) are evaluated by
 `ph-xmlperm-schematron`; a Schematron error never meets the expectation (`SchematronCheckResult.isExpectationMet`),
 and the CLI checks the Schematron only for documents whose XSD verdict is not invalid (the Schematron expects
 schema-valid input). The common key `variants` (repeatable, one exact variant name per key) selects variants of a

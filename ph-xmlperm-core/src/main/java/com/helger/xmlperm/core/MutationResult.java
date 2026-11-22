@@ -191,6 +191,22 @@ public final class MutationResult
   }
 
   /**
+   * @return <code>true</code> if this document must fire exactly the Schematron rules that fire for
+   *         the document without mutations: all applied mutations declare
+   *         <code>schematron-unchanged</code>. In combine mode a mutation with that flag next to
+   *         others without it adds no expectation.
+   */
+  public boolean isSchematronUnchanged ()
+  {
+    if (m_aAppliedMutations.isEmpty ())
+      return false;
+    for (final AppliedMutation aApplied : m_aAppliedMutations)
+      if (!aApplied.declaration ().isSchematronUnchanged ())
+        return false;
+    return true;
+  }
+
+  /**
    * @return <code>true</code> if the expectation is "invalid" only because of variants known to be
    *         invalid, without a declaration expecting invalid.
    */

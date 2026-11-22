@@ -104,6 +104,7 @@ Common keys, valid for every mutator:
 | `variants` | Only create the variant of this name - the names the mutator gives its variants, as listed in the report, e.g. `variants="count 0"`. May be repeated, one name per key (names may contain commas). A name the mutator does not create is an error |
 | `schema-valid`, `schema-invalid` | Expected XML Schema validation result (see "XML Schema validation") |
 | `schematron-valid`, `schematron-invalid` | Schematron rule IDs, separated by whitespace, that must not fire / must fire, e.g. `schematron-invalid="BR-DE-5 BR-DE-6"` (see "Schematron validation") |
+| `schematron-unchanged` | Flag: exactly the Schematron rules that fire for the document without mutations must fire - for mutations that only change how the content is written (`encoding`, `char-ref`, ...); cannot be combined with `schematron-valid`/`schematron-invalid` |
 
 ### Files referenced by declarations
 
@@ -451,6 +452,13 @@ whitespace (rule IDs are `xs:ID` values). Rules that are not listed may fire or 
 the lists of all mutations of a document are joined; an ID that one mutation expects to fire is not
 expected to stay silent.
 
+The flag `schematron-unchanged` claims that exactly the rules that fire for the document without mutations fire
+(compared by ID, a rule without ID by its test) - the natural claim of mutations that only change how the content
+is written (`encoding`, `xml-declaration`, `char-ref`, `split-text`). It works for inputs that already fire rules,
+too, and cannot be combined with `schematron-valid`/`schematron-invalid`. In combine mode a document expects it
+only if all its mutations declare it; next to other mutations it adds no expectation. The validator then needs the
+check of the document without mutations: `aValidator.check (aResult, aBytes, aValidator.checkBaseDocument (aAnalysis))`.
+
 The module `ph-xmlperm-schematron` validates each generated document - the serialised bytes - with one
 or more Schematrons and compares the IDs of the fired rules (failed assertions and successful reports of
 the SVRL) with these expectations. It only depends on the API of
@@ -603,7 +611,8 @@ a run over the test file `ph-xmlperm-cli/src/test/resources/external/simple.xml`
   An input with errors has no `documents`.
 * `baseDocument` - only with `--xsd` or `--sch`: the validations of the input without mutations.
 * `schematron` (in documents and `baseDocument`) - only with `--sch`/`--sch-xslt`: the rule IDs that
-  must fire (`toFire`) and must not fire (`notToFire`), whether the expectation is met, an `error` if
+  must fire (`toFire`) and must not fire (`notToFire`), `unchanged` for `schematron-unchanged` (then `toFire`
+  are the rules of the document without mutations and no other rule may fire), whether the expectation is met, an `error` if
   the validation failed, and every fired rule (`id`, `report` for successful reports, `flag`,
   `location`, `test`, `text`). The `settings` contain the Schematron `files` and the `converter`.
 * `documents` - every created document with its file name (relative to the output directory),

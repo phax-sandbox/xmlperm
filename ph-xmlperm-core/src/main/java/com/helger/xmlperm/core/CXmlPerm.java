@@ -112,6 +112,12 @@ public final class CXmlPerm
   public static final String KEY_SCHEMATRON_VALID = "schematron-valid";
   /** Expectation: the listed Schematron rules fire */
   public static final String KEY_SCHEMATRON_INVALID = "schematron-invalid";
+  /**
+   * Expectation flag: exactly the Schematron rules fire that fire for the document without
+   * mutations. Cannot be combined with {@link #KEY_SCHEMATRON_VALID} and
+   * {@link #KEY_SCHEMATRON_INVALID}.
+   */
+  public static final String KEY_SCHEMATRON_UNCHANGED = "schematron-unchanged";
 
   private static final ICommonsSet <String> COMMON_KEYS = new CommonsHashSet <> (KEY_MUTATOR,
                                                                                  KEY_ID,
@@ -126,7 +132,8 @@ public final class CXmlPerm
                                                                                  KEY_SCHEMA_VALID,
                                                                                  KEY_SCHEMA_INVALID,
                                                                                  KEY_SCHEMATRON_VALID,
-                                                                                 KEY_SCHEMATRON_INVALID);
+                                                                                 KEY_SCHEMATRON_INVALID,
+                                                                                 KEY_SCHEMATRON_UNCHANGED);
 
   private CXmlPerm ()
   {}
