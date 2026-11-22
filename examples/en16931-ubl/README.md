@@ -226,7 +226,13 @@ inserts the missing `cbc:CustomizationID` with a `schemeID` for UBL-CR-648 does 
 
 ## Findings
 
-### F1 - SchXslt2 output cannot be read by ph-schematron 11.0.0 (blocker for the default converter)
+### F1 - SchXslt2 output cannot be read by ph-schematron 11.0.0 (fixed in 11.1.0)
+
+Fixed in ph-schematron 11.1.0-SNAPSHOT (`deeb1f17`, "Updated SVRL structures for SchXslt output"). Checked
+2026-11-22: the hand annotated invoice (102 documents) and `covered/example1-covered.xml` (1941 documents) meet all
+expectations with `--sch-converter schxslt2`, and for each of the 1203 documents checked against the Schematron the
+fired rule IDs are identical to the ISO converter, without any error. The scripts keep `--sch-converter iso`,
+because this EN 16931 release targets the ISO skeleton. The original finding:
 
 With the default `--sch-converter schxslt2`, every document in which a rule fires fails with
 `cvc-complex-type.3.2.2: Attribut 'patternId' darf nicht in Element 'svrl:failed-assert' vorkommen` and
@@ -238,7 +244,7 @@ With the default `--sch-converter schxslt2`, every document in which a rule fire
 
 * The XMLPerm tests did not catch it, because their Schematrons have no `pattern/@id`.
 * The baseline in step 2 passed with SchXslt2 only because nothing fired.
-* Workaround used here: `--sch-converter iso`.
+* Workaround with 11.0.0: `--sch-converter iso`.
 * The fix belongs in ph-schematron, not in XMLPerm: described with a minimal reproduction in
   `../ph-schematron/docs/ISSUE-schxslt2-svrl-extensions.md` (also `ruleId`, `successful-report` and
   `schematronEdition` on `svrl:schematron-output` are affected).
@@ -321,8 +327,8 @@ The setup works, but these points have to be decided before it can run in the Ma
 * **Inputs**: all files are in this folder, so a test can read them directly (e.g. via a relative path
   from the module, or by copying them into its test resources). The EN 16931 files come from checkout
   `b17b269`, which is not a release tag - pin them to a release when updating.
-* **Converter**: with SchXslt2 it fails today (F1); the test should use SchXslt2 once ph-schematron is fixed,
-  because that is the default of the CLI.
+* **Converter**: both work since ph-schematron 11.1.0 (F1) and give the same fired rules; the scripts use the ISO
+  skeleton, which this EN 16931 release targets. A test could run both and compare them.
 * **What to assert**: exit code 0, the number of documents (102), and - to catch silent changes - the fired
   rule IDs per document from the report, compared with a checked-in expectation.
 * **More of the same**: the credit note example (`ubl-tc434-creditnote1.xml`) and a CII example with the CII

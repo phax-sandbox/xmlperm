@@ -23,7 +23,8 @@ XSD_ARGS=(
   --xsd "$HERE/xsd/imported/XAdES01903v141-201601.xsd"
 )
 
-# The ISO converter is used, because SchXslt2 output cannot be read by ph-schematron 11.0.0 (see README.md).
+# The ISO converter is used, because this EN 16931 release targets the ISO skeleton. SchXslt2 gives the same
+# results since ph-schematron 11.1.0 (see F1 in README.md).
 SCH_ARGS=(
   --sch "$HERE/schematron/EN16931-UBL-validation-preprocessed.sch"
   --sch-converter iso

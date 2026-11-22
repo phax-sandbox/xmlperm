@@ -438,8 +438,8 @@ java -jar ph-xmlperm-cli-x.y.z-shaded.jar coverage --xsd invoice.xsd --sch rules
 java -jar ph-xmlperm-cli-x.y.z-shaded.jar check --xsd invoice.xsd --sch rules.sch invoice-covered.xml
 ```
 
-With ph-schematron 11.0.0 use `--sch-converter iso`: the SVRL that SchXslt2 writes for a fired rule with an
-`id` on its rule or pattern cannot be read yet.
+With ph-schematron 11.0.0 the SVRL that SchXslt2 writes for a fired rule with an `id` on its rule or pattern could
+not be read (use `--sch-converter iso` there); XMLPerm uses 11.1.0, where this is fixed.
 
 ## Schematron validation
 

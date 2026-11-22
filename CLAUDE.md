@@ -145,8 +145,8 @@ and validates every result with phoxtrot; keep that end-to-end check when adding
 converter, processor, `-engine-factory` or `-pure-xpath` (the last two pull Saxon) to this module; the application or the
 CLI chooses them. Fired rules = SVRL failed asserts + successful reports (`SVRLHelper`), compared by ID in
 `SchematronCheckResult`. The CLI (`CliSchematronOptions`: `--sch`, `--sch-converter schxslt2|iso`, `--sch-xslt`) bundles
-`-schxslt2`, `-isosch`, `-xslt` and `-phoxtrot` only - no Saxon in the shaded JAR. ph-schematron 11.0.0 builds against
-phoxtrot 0.3.0; the parent manages `phoxtrot-xslt` at `phoxtrot.version` so all phoxtrot modules converge.
+`-schxslt2`, `-isosch`, `-xslt` and `-phoxtrot` only - no Saxon in the shaded JAR. ph-schematron 11.1.0-SNAPSHOT (SchXslt2 SVRL
+extensions `ruleId`/`patternId` readable since then) builds against phoxtrot 0.3.0; the parent manages `phoxtrot-xslt` at `phoxtrot.version` so all phoxtrot modules converge.
 
 ### ph-xmlperm-schematron-coverage
 `XmlPermSchematronCoverageGenerator` needs an XSD (no duplicate mutations of the XSD coverage, Schematron expects
