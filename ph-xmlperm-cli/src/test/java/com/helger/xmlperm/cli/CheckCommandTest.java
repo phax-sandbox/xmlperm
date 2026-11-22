@@ -21,7 +21,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
-import java.io.IOException;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -55,8 +54,11 @@ public final class CheckCommandTest
     aResult = CliRunner.run ("check", "-v", SIMPLE_XML);
     assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
     // Debug messages go to stderr
-    assertTrue (aResult.err (), aResult.err ().contains ("[debug]   Declaration 1 (line 4, mutator 'values'): 2 variants, schema valid"));
-    assertTrue (aResult.err ().contains ("[debug]   Declaration 2 (line 5, mutator 'values'): 1 variant, schema invalid"));
+    assertTrue (aResult.err (),
+                aResult.err ()
+                       .contains ("[debug]   Declaration 1 (line 4, mutator 'values'): 2 variants, schema valid"));
+    assertTrue (aResult.err ()
+                       .contains ("[debug]   Declaration 2 (line 5, mutator 'values'): 1 variant, schema invalid"));
   }
 
   @Test
@@ -66,8 +68,8 @@ public final class CheckCommandTest
     assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
     assertTrue (aResult.out ().contains ("4 declaration(s), 2 document(s)"));
 
-    assertEquals (XmlPermCli.EXIT_FAILURE, CliRunner.run ("check", "--combine", "--max-combinations", "1", SIMPLE_XML)
-                                                    .exitCode ());
+    assertEquals (XmlPermCli.EXIT_FAILURE,
+                  CliRunner.run ("check", "--combine", "--max-combinations", "1", SIMPLE_XML).exitCode ());
     assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("check", "--max-combinations", "0", SIMPLE_XML).exitCode ());
   }
 
@@ -76,7 +78,8 @@ public final class CheckCommandTest
   {
     final CliResult aResult = CliRunner.run ("check", "--xsd", SIMPLE_XSD, SIMPLE_XML);
     assertEquals (XmlPermCli.EXIT_FAILURE, aResult.exitCode ());
-    assertTrue (aResult.err (), aResult.err ().contains ("'simple-3-1.xml' is expected to be valid, but it is invalid"));
+    assertTrue (aResult.err (),
+                aResult.err ().contains ("'simple-3-1.xml' is expected to be valid, but it is invalid"));
     assertTrue (aResult.err (), aResult.err ().contains ("cvc-datatype-valid"));
     assertTrue (aResult.err (), aResult.err ().contains ("1 of 5 document(s)"));
 
@@ -86,14 +89,19 @@ public final class CheckCommandTest
   }
 
   @Test
-  public void testCheckReport () throws IOException
+  public void testCheckReport ()
   {
     final File aDir = new File (m_aTempFolder.getRoot (), "report");
     // Without --report-dir nothing is written
     assertEquals (XmlPermCli.EXIT_OK, CliRunner.run ("check", SIMPLE_XML).exitCode ());
     assertFalse (aDir.exists ());
 
-    final CliResult aResult = CliRunner.run ("check", "--report-dir", aDir.getPath (), "--report-format", "both", SIMPLE_XML);
+    final CliResult aResult = CliRunner.run ("check",
+                                             "--report-dir",
+                                             aDir.getPath (),
+                                             "--report-format",
+                                             "both",
+                                             SIMPLE_XML);
     assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
     assertTrue (new File (aDir, "xmlperm-report.json").isFile ());
     assertTrue (new File (aDir, "xmlperm-report.xml").isFile ());
@@ -101,7 +109,8 @@ public final class CheckCommandTest
     assertEquals (2, aDir.list ().length);
 
     assertEquals (XmlPermCli.EXIT_USAGE,
-                  CliRunner.run ("check", "--report-dir", aDir.getPath (), "--report-format", "csv", SIMPLE_XML).exitCode ());
+                  CliRunner.run ("check", "--report-dir", aDir.getPath (), "--report-format", "csv", SIMPLE_XML)
+                           .exitCode ());
   }
 
   @Test
@@ -117,8 +126,14 @@ public final class CheckCommandTest
                                        "src/test/resources/external/schematron-xsd-skipped.xml");
     assertEquals (aResult.out () + aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
 
-    // A Schematron that cannot be applied to a schema-valid document fails it, also without expectations
-    aResult = CliRunner.run ("check", "--xsd", SIMPLE_XSD, "--sch", sSch, "src/test/resources/external/schematron-xsd-error.xml");
+    // A Schematron that cannot be applied to a schema-valid document fails it, also without
+    // expectations
+    aResult = CliRunner.run ("check",
+                             "--xsd",
+                             SIMPLE_XSD,
+                             "--sch",
+                             sSch,
+                             "src/test/resources/external/schematron-xsd-error.xml");
     assertEquals (XmlPermCli.EXIT_FAILURE, aResult.exitCode ());
     assertTrue (aResult.err (), aResult.err ().contains ("could not be applied"));
     assertTrue (aResult.err (), aResult.err ().contains ("1 of 1 document(s)"));
@@ -140,7 +155,8 @@ public final class CheckCommandTest
 
     // Usage errors
     assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("check", "does-not-exist.xml").exitCode ());
-    assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("check", "--xsd", "does-not-exist.xsd", SIMPLE_XML).exitCode ());
+    assertEquals (XmlPermCli.EXIT_USAGE,
+                  CliRunner.run ("check", "--xsd", "does-not-exist.xsd", SIMPLE_XML).exitCode ());
     assertEquals (XmlPermCli.EXIT_USAGE,
                   CliRunner.run ("check", "--xsd", SIMPLE_XSD, "--xsd-version", "2.0", SIMPLE_XML).exitCode ());
     assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("check").exitCode ());
