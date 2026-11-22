@@ -207,7 +207,8 @@ example invoice and validates the documents with the UBL 2.1 XSD and the EN 1693
 Schematrons, invoices) are copied into the folder; `run.sh` (hand annotated invoice) and `annotate.sh` (schema and
 Schematron coverage of `xml/*.xml` into `covered/`, including the bad example `example2-bad.xml`) share `common.sh`,
 only need the CLI JAR and both write the documents and the JSON report to the git-ignored `target/<name>` (reports
-contain absolute paths, so they are not checked in). Its `README.md` documents the derivation of every expectation,
+contain absolute paths, so they are not checked in); `check.sh [FILE...]` runs `check` with both on covered instances
+(default `covered/*.xml`) without writing anything. Its `README.md` documents the derivation of every expectation,
 the comparison of the hand and the generated claims, and the findings. Expectations there are derived from the rule tests, like in the
 mutator tests.
 

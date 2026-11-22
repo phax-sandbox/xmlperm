@@ -26,6 +26,9 @@ Files of the use case itself:
   `xmlperm-report.json` to `target/ubl-tc434-example4-annotated`
 * `annotate.sh` - annotates the source invoices automatically (step 5): writes `covered/<name>-covered.xml` for
   every `xml/*.xml`, then runs it - the documents and the JSON report go to `target/<name>-covered`
+* `check.sh [FILE...]` - checks covered instances (default: all `covered/*.xml`) against the XSD and the
+  Schematron: creates their documents in memory, compares the results with the declarations and writes nothing;
+  exit code 1 if a document does not meet its expectations
 * `covered/` - the results of `annotate.sh`
 * `target/` - the documents and reports of the runs (not under version control: the reports name the files with
   absolute paths)
@@ -150,6 +153,7 @@ Instead of writing the declarations by hand, `annotate.sh` creates them with the
 
 ```bash
 examples/en16931-ubl/annotate.sh   # covered/<name>-covered.xml, documents and JSON reports in target/<name>-covered
+examples/en16931-ubl/check.sh      # check covered/*.xml again against XSD and Schematron, without writing anything
 ```
 
 ### `example1.xml`
