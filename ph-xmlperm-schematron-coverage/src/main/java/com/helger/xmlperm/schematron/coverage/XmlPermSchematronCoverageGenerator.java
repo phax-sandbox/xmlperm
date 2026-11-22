@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.NonNull;
@@ -31,6 +32,7 @@ import org.w3c.dom.Attr;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 import org.w3c.dom.ProcessingInstruction;
 import org.w3c.dom.Text;
 
@@ -193,6 +195,18 @@ public final class XmlPermSchematronCoverageGenerator
 
   private static final String TEMP_ID_PREFIX = "sch-candidate-";
   private static final int MAX_CODES = 10;
+  /** The maximum number of elements tried as input of an equation */
+  private static final int MAX_EQUATION_INPUTS = 2000;
+  private static final Pattern XPATH_VERSION_KEY = Pattern.compile ("(^|\\s)" + CXmlPerm.KEY_XPATH_VERSION + "\\s*=\\s*(\"[^\"]*\"|'[^']*')");
+  private static final Pattern NUMBER = Pattern.compile ("-?\\d+(\\.\\d+)?");
+  /** A prefixed name outside of string literals - not an axis (<code>child::</code>) */
+  private static final Pattern PREFIXED_NAME = Pattern.compile ("(?<![\\w.\\-])([A-Za-z_][\\w.\\-]*):(?!:)([A-Za-z_][\\w.\\-]*)");
+  private static final Map <String, String> BUILTIN_PREFIXES = Map.of ("xs",
+                                                                       "http://www.w3.org/2001/XMLSchema",
+                                                                       "fn",
+                                                                       "http://www.w3.org/2005/xpath-functions",
+                                                                       "math",
+                                                                       "http://www.w3.org/2005/xpath-functions/math");
   /** The largest limit of a count test - one more element than that is created */
   private static final int MAX_COUNT_LIMIT = 1000;
   /** The largest limit of a decimals test - one more decimal than that is created */
@@ -205,6 +219,7 @@ public final class XmlPermSchematronCoverageGenerator
   private final XmlPermCoverageGenerator m_aXsdGenerator;
   private final ICommonsList <PSSchema> m_aRules;
   private final XmlPermSchematronValidator m_aSchValidator;
+  private final XmlPermXPath31Evaluator m_aXPath31 = new XmlPermXPath31Evaluator ();
 
   /**
    * Constructor
@@ -605,6 +620,237 @@ public final class XmlPermSchematronCoverageGenerator
     return ret;
   }
 
+  @Nullable
+  private static Element _getElementByPath (@NonNull final Document aDoc, @NonNull final List <Integer> aPath)
+  {
+    Node aCurrent = aDoc;
+    for (final Integer aIndex : aPath)
+    {
+      final ICommonsList <Element> aChildren = XmlPermDomHelper.getChildElements (aCurrent);
+      if (aIndex.intValue () >= aChildren.size ())
+        return null;
+      aCurrent = aChildren.get (aIndex.intValue ());
+    }
+    return (Element) aCurrent;
+  }
+
+  @Nullable
+  private static BigDecimal _getNumber (@Nullable final String sValue)
+  {
+    if (sValue == null || !NUMBER.matcher (sValue.trim ()).matches ())
+      return null;
+    return new BigDecimal (sValue.trim ());
+  }
+
+  /**
+   * @return The name of an element as an XPath step at the place of a declaration: unprefixed in the
+   *         default namespace in scope, else with the prefix in scope, else as EQName - with a
+   *         position if same-named siblings exist.
+   */
+  @NonNull
+  private static String _getStep (@NonNull final Element aElement, @NonNull final Element aScope)
+  {
+    final String sNamespace = aElement.getNamespaceURI () == null ? "" : aElement.getNamespaceURI ();
+    final String sLocal = aElement.getLocalName ();
+    final String sDefault = aScope.lookupNamespaceURI (null);
+    final String sName;
+    if (sNamespace.isEmpty ())
+      sName = sDefault == null || sDefault.isEmpty () ? sLocal : "Q{}" + sLocal;
+    else
+      if (sNamespace.equals (sDefault))
+        sName = sLocal;
+      else
+        if (aScope.lookupPrefix (sNamespace) != null)
+          sName = aScope.lookupPrefix (sNamespace) + ':' + sLocal;
+        else
+          sName = "Q{" + sNamespace + "}" + sLocal;
+    int nPos = 0;
+    int nCount = 0;
+    if (aElement.getParentNode () != null)
+      for (final Element aSibling : XmlPermDomHelper.getChildElements (aElement.getParentNode ()))
+        if (sLocal.equals (aSibling.getLocalName ()) && sNamespace.equals (aSibling.getNamespaceURI () == null ? "" : aSibling.getNamespaceURI ()))
+        {
+          nCount++;
+          if (aSibling == aElement)
+            nPos = nCount;
+        }
+    return nCount > 1 ? sName + "[" + nPos + "]" : sName;
+  }
+
+  /**
+   * @return The absolute path of a node (an element or the document) as written at the place of a
+   *         declaration.
+   */
+  @NonNull
+  private static String _getAbsolutePath (@NonNull final Node aNode, @NonNull final Element aScope)
+  {
+    if (!(aNode instanceof final Element aElement))
+      return "/";
+    final StringBuilder aSB = new StringBuilder ();
+    for (Node aCur = aElement; aCur instanceof final Element aCurElement; aCur = aCur.getParentNode ())
+      aSB.insert (0, "/" + _getStep (aCurElement, aScope));
+    return aSB.toString ();
+  }
+
+  /**
+   * Rewrite the prefixes of a Schematron expression for the place of a declaration: a prefix that is
+   * bound to the same namespace there (or a built-in one like <code>xs</code> that is not bound
+   * there) stays, the others become EQNames.
+   *
+   * @return The expression, or <code>null</code> if a prefix is not bound in the Schematron.
+   */
+  @Nullable
+  private static String _getExpressionForScope (@NonNull final String sExpression,
+                                                @NonNull final Map <String, String> aNamespaces,
+                                                @NonNull final Element aScope)
+  {
+    final StringBuilder aSB = new StringBuilder ();
+    char cQuote = 0;
+    int nLiteralStart = 0;
+    // Only the parts outside of string literals are rewritten
+    final ICommonsList <String []> aParts = new CommonsArrayList <> ();
+    for (int i = 0; i < sExpression.length (); ++i)
+    {
+      final char c = sExpression.charAt (i);
+      if (cQuote != 0)
+      {
+        if (c == cQuote)
+        {
+          aParts.add (new String [] { sExpression.substring (nLiteralStart, i + 1), "literal" });
+          nLiteralStart = i + 1;
+          cQuote = 0;
+        }
+      }
+      else
+        if (c == '\'' || c == '"')
+        {
+          aParts.add (new String [] { sExpression.substring (nLiteralStart, i), "code" });
+          nLiteralStart = i;
+          cQuote = c;
+        }
+    }
+    aParts.add (new String [] { sExpression.substring (nLiteralStart), cQuote != 0 ? "literal" : "code" });
+    for (final String [] aPart : aParts)
+    {
+      if ("literal".equals (aPart[1]))
+      {
+        aSB.append (aPart[0]);
+        continue;
+      }
+      final Matcher aMatcher = PREFIXED_NAME.matcher (aPart[0]);
+      int nLast = 0;
+      while (aMatcher.find ())
+      {
+        final String sPrefix = aMatcher.group (1);
+        String sUri = aNamespaces.get (sPrefix);
+        if (sUri == null)
+          sUri = BUILTIN_PREFIXES.get (sPrefix);
+        if (sUri == null)
+          return null;
+        final String sInScope = aScope.lookupNamespaceURI (sPrefix);
+        final boolean bKeep = sUri.equals (sInScope) || (sInScope == null && sUri.equals (BUILTIN_PREFIXES.get (sPrefix)));
+        aSB.append (aPart[0], nLast, aMatcher.start ());
+        aSB.append (bKeep ? aMatcher.group () : "Q{" + sUri + "}" + aMatcher.group (2));
+        nLast = aMatcher.end ();
+      }
+      aSB.append (aPart[0].substring (nLast));
+    }
+    return aSB.toString ();
+  }
+
+  /**
+   * Derive the candidates of an arithmetic rule with an equation <code>p = expression</code>: the
+   * branch whose equation holds for the instance, the first numeric value whose change changes the
+   * expression (found by trying), and two documents with that value increased by one - as it is (the
+   * rule must fire), and with <code>p</code> recomputed from the expression (it must not fire).
+   *
+   * @return <code>null</code> if candidates were added, else the reason why not.
+   */
+  @Nullable
+  private String _addEquationCandidates (@NonNull final ICommonsList <Candidate> aCandidates,
+                                         final int nAssertIndex,
+                                         @NonNull final String sID,
+                                         @NonNull final ICommonsList <SchematronEquation> aEquations,
+                                         @NonNull final Node aContext,
+                                         @NonNull final Document aBase,
+                                         @NonNull final IXPathDocumentEvaluator aEvaluator,
+                                         @NonNull final ProcessingInstruction aDummyPi,
+                                         @NonNull final Map <String, String> aNamespaces)
+  {
+    final ICommonsList <String> aIgnored = new CommonsArrayList <> ();
+    for (final SchematronEquation aEquation : aEquations)
+    {
+      // The branch whose equation holds: the computed value exists once and equals the expression
+      final List <Node> aResults = aEvaluator.selectNodes (aEquation.path (), aContext, aDummyPi, aNamespaces, aIgnored::add);
+      if (aResults == null || aResults.size () != 1 || !(aResults.get (0) instanceof final Element aResult))
+        continue;
+      final BigDecimal aValue = _getNumber (aResult.getTextContent ());
+      final BigDecimal aComputed = _getNumber (aEvaluator.evaluateString (aEquation.expression (),
+                                                                          aContext,
+                                                                          aDummyPi,
+                                                                          aNamespaces,
+                                                                          aIgnored::add));
+      if (aValue == null || aComputed == null || aValue.compareTo (aComputed) != 0)
+        continue;
+
+      // The first numeric value whose change changes the expression
+      final List <Integer> aContextPath = aContext instanceof final Element aContextElement ? XmlPermDomHelper.getElementPath (aContextElement)
+                                                                                         : null;
+      final NodeList aAll = aBase.getElementsByTagNameNS ("*", "*");
+      for (int i = 0; i < aAll.getLength () && i < MAX_EQUATION_INPUTS; ++i)
+      {
+        final Element aInput = (Element) aAll.item (i);
+        final BigDecimal aOld = XmlPermDomHelper.getChildElements (aInput).isEmpty () && aInput != aResult ? _getNumber (aInput.getTextContent ())
+                                                                                                          : null;
+        if (aOld == null)
+          continue;
+        final String sNewValue = aOld.add (BigDecimal.ONE).toPlainString ();
+        final Document aCopy = (Document) aBase.cloneNode (true);
+        final Element aCopyInput = _getElementByPath (aCopy, XmlPermDomHelper.getElementPath (aInput));
+        final Node aCopyContext = aContextPath == null ? aCopy : _getElementByPath (aCopy, aContextPath);
+        if (aCopyInput == null || aCopyContext == null)
+          continue;
+        aCopyInput.setTextContent (sNewValue);
+        final BigDecimal aChanged = _getNumber (m_aXPath31.createForDocument (aCopy)
+                                                          .evaluateString (aEquation.expression (),
+                                                                           aCopyContext,
+                                                                           null,
+                                                                           aNamespaces,
+                                                                           aIgnored::add));
+        if (aChanged == null || aChanged.compareTo (aComputed) == 0)
+          continue;
+
+        // The declaration is inserted before the input, so its parent is the scope of the expressions
+        final Element aScope = (Element) aInput.getParentNode ();
+        final String sExpression = _getExpressionForScope (aEquation.expression (), aNamespaces, aScope);
+        if (sExpression == null)
+          return "A prefix of the expression '" + aEquation.expression () + "' is not bound";
+        final String sRecomputeValue = (aContext instanceof Element ? _getAbsolutePath (aContext, aScope) : "(/)") +
+                                       " ! (" +
+                                       sExpression +
+                                       ")";
+        final int nBefore = aCandidates.size ();
+        _addCandidate (aCandidates,
+                       nAssertIndex,
+                       new Claim (sID, true),
+                       aInput,
+                       ValuesMutator.NAME,
+                       new CommonsArrayList <> (new Param (ValuesMutator.PARAM_VALUES, sNewValue)));
+        _addCandidate (aCandidates,
+                       nAssertIndex,
+                       new Claim (sID, false),
+                       aInput,
+                       ValuesMutator.NAME,
+                       new CommonsArrayList <> (new Param (ValuesMutator.PARAM_VALUES, sNewValue),
+                                                new Param (CXmlPerm.KEY_RECOMPUTE_XPATH, _getAbsolutePath (aResult, aScope)),
+                                                new Param (CXmlPerm.KEY_RECOMPUTE_VALUE, sRecomputeValue)));
+        return aCandidates.size () > nBefore ? null : "The declarations cannot be written";
+      }
+      return "No value was found whose change changes the expression '" + aEquation.expression () + "'";
+    }
+    return "No equation of the test holds for the instance";
+  }
+
   /**
    * @return The governing XML Schema types of the elements of the instance by element position path,
    *         <code>null</code> if they are unknown.
@@ -903,8 +1149,25 @@ public final class XmlPermSchematronCoverageGenerator
                       final SchematronTestShape aShape = sTest.indexOf ('$') >= 0 ? null : SchematronTestShape.of (sTest);
                       if (aShape == null)
                       {
-                        aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
-                        aState.m_sDetail = sTest.indexOf ('$') >= 0 ? "The test uses variables" : "The form of the test is not supported";
+                        // Arithmetic rules: an equation p = expression
+                        final ICommonsList <SchematronEquation> aEquations = SchematronEquation.getAll (sTest);
+                        final String sReason = aEquations.isEmpty () ? null
+                                                                     : _addEquationCandidates (aCandidates,
+                                                                                               nAssertIndex,
+                                                                                               sID,
+                                                                                               aEquations,
+                                                                                               aContextNodes.getFirstOrNull (),
+                                                                                               aBase,
+                                                                                               aEvaluator,
+                                                                                               aDummyPi,
+                                                                                               aNamespaces);
+                        if (aEquations.isEmpty () || sReason != null)
+                        {
+                          aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+                          aState.m_sDetail = sReason != null ? sReason
+                                                             : sTest.indexOf ('$') >= 0 ? "The test uses variables"
+                                                                                        : "The form of the test is not supported";
+                        }
                       }
                       else
                         if (_isLimitTooLarge (aShape))
@@ -1129,18 +1392,25 @@ public final class XmlPermSchematronCoverageGenerator
     return null;
   }
 
-  @Nullable
-  private static Element _getElementByPath (@NonNull final Document aDoc, @NonNull final List <Integer> aPath)
+  /**
+   * Set <code>xpath-version="3.1"</code> in the document declaration: in the existing one, else in a
+   * new one before the root element.
+   */
+  private static void _setXPath31 (@NonNull final Document aDoc, @NonNull final String sPiTarget)
   {
-    Node aCurrent = aDoc;
-    for (final Integer aIndex : aPath)
-    {
-      final ICommonsList <Element> aChildren = XmlPermDomHelper.getChildElements (aCurrent);
-      if (aIndex.intValue () >= aChildren.size ())
-        return null;
-      aCurrent = aChildren.get (aIndex.intValue ());
-    }
-    return (Element) aCurrent;
+    final String sKey = CXmlPerm.KEY_XPATH_VERSION + "=\"3.1\"";
+    final Element aRoot = aDoc.getDocumentElement ();
+    for (Node aNode = aDoc.getFirstChild (); aNode != null && aNode != aRoot; aNode = aNode.getNextSibling ())
+      if (XmlPermDomHelper.isDeclarationPi (aNode) && aNode instanceof final ProcessingInstruction aPi)
+      {
+        final MutationParameters aParams = DeclarationParser.parse (aPi.getData (), x -> {});
+        if (aParams != null && aParams.getAllKeys ().containsAny (CXmlPerm::isDocumentKey))
+        {
+          aPi.setData (XPATH_VERSION_KEY.matcher (aPi.getData ()).replaceAll ("").trim () + " " + sKey);
+          return;
+        }
+      }
+    aDoc.insertBefore (aDoc.createProcessingInstruction (sPiTarget, sKey), aRoot);
   }
 
   /**
@@ -1253,6 +1523,11 @@ public final class XmlPermSchematronCoverageGenerator
       _insertBefore (aCandidate.anchor (),
                      CXmlPerm.PI_TARGET_XMLPERM,
                      aCandidate.data () + " " + CXmlPerm.KEY_ID + "=\"" + TEMP_ID_PREFIX + aCandidate.index () + "\"");
+    // Recomputed values are XPath 3.1 expressions
+    final boolean bRecompute = aCandidates.containsAny (x -> x.data ().contains (CXmlPerm.KEY_RECOMPUTE_XPATH + "="));
+    if (bRecompute)
+      aBase.insertBefore (aBase.createProcessingInstruction (CXmlPerm.PI_TARGET_XMLPERM, CXmlPerm.KEY_XPATH_VERSION + "=\"3.1\""),
+                          aBase.getDocumentElement ());
     final ICommonsOrderedMap <String, ICommonsList <Outcome>> aCandidateOutcomes = aCandidates.isEmpty () ? new CommonsLinkedHashMap <> ()
                                                                                                          : _runDocument (aEngine,
                                                                                                                          XmlPermSerializer.getAsBytes (aBase),
@@ -1304,6 +1579,7 @@ public final class XmlPermSchematronCoverageGenerator
 
     // New declarations for the candidates with own documents
     int nIndex = 0;
+    boolean bRecomputeWritten = false;
     final String sPiTarget = _getPiTarget (aCovered);
     for (final Candidate aCandidate : aCandidates)
     {
@@ -1351,8 +1627,13 @@ public final class XmlPermSchematronCoverageGenerator
           _appendKey (aSB, CXmlPerm.KEY_DESCRIPTION, sDescription);
         _appendKey (aSB, CXmlPerm.KEY_ID, ID_PREFIX + nIndex);
         _insertBefore (aAnchor, sPiTarget, aSB.toString ());
+        if (aCandidate.data ().contains (CXmlPerm.KEY_RECOMPUTE_XPATH + "="))
+          bRecomputeWritten = true;
       }
     }
+
+    if (bRecomputeWritten)
+      _setXPath31 (aCovered, sPiTarget);
 
     // The status of the assertions with candidates
     final ICommonsList <SchematronAssertCoverage> aResult = new CommonsArrayList <> ();

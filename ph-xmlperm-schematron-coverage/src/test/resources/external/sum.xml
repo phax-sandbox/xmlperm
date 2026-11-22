@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Doc xmlns="urn:s">
+  <ID>1</ID>
+  <Line>
+    <Amount>10.00</Amount>
+  </Line>
+  <Line>
+    <Amount>20.00</Amount>
+  </Line>
+  <Total>30.00</Total>
+  <Grand>30.00</Grand>
+</Doc>

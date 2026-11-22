@@ -162,7 +162,11 @@ result has a status per assertion (`ESchematronCoverageStatus`). Tests: exact ex
 EN 16931 example (`../examples/en16931-ubl`), both run every claim end to end - keep that. Absence rules `not(p)`
 (`SchematronTestShape.EKind.ABSENT`, `_addAbsenceCandidates`): the deepest existing element of the path (governing
 types from `XsdSchema.assessText` of the base) gets the missing rest built by `XmlPermXsdInstanceBuilder`, inserted
-with `insert` in content model order (or the missing attribute). Backlog: arithmetic rules ("observed" claims).
+with `insert` in content model order (or the missing attribute). Equations (`SchematronEquation`: `p = expression`, one per
+`or` branch with `and` guards, no variables; `_addEquationCandidates`): the branch that holds, the first numeric leaf whose
++1 changes the expression (evaluated on copies), `values` +1 plain (fires) and with `recompute-xpath`/`-value` (absolute
+paths, Schematron prefixes rewritten to EQNames where the instance binds them differently; must not fire); the documents get
+`xpath-version="3.1"`. Backlog: rules with variables or tolerances.
 
 ### ph-xmlperm-genericode
 `GenericodeCodeListLoader` implements the api `ICodeListLoaderSpi` (ServiceLoader, format `genericode` = key of the

@@ -158,13 +158,13 @@ A few seconds. Of the 982 assertions:
 
 | Status | Count | Examples |
 |--------|-------|----------|
-| covered | 703 | 661 of the 678 `UBL-CR-*` warnings (`not(p)`, see below), and BR-01, BR-02, BR-05 to BR-14, BR-21, BR-25 to BR-27, BR-45, BR-47, BR-50, BR-57, BR-CO-04, BR-DEC-09 ... BR-DEC-23, BR-CL-03/04/14/16/17/18/23, UBL-SR-24/26/42/48/50, UBL-DT-01, BR-S-05 |
+| covered | 707 | 661 of the 678 `UBL-CR-*` warnings (`not(p)`, see below), the sums BR-CO-10, BR-CO-13, BR-CO-14 and BR-CO-16 (equations, see below), and BR-01, BR-02, BR-05 to BR-14, BR-21, BR-25 to BR-27, BR-45, BR-47, BR-50, BR-57, BR-CO-04, BR-DEC-09 ... BR-DEC-23, BR-CL-03/04/14/16/17/18/23, UBL-SR-24/26/42/48/50, UBL-DT-01, BR-S-05 |
 | only schema-invalid documents | 11 | BR-03, BR-15, BR-24, BR-46, BR-49 (UBL requires the element, and empty is no valid date or amount), UBL-SR-09/11/12/15/16/27 (UBL allows the element once) |
 | not reachable | 119 | the rules of the VAT categories other than `S`, allowances and charges, payee, ... - not in this invoice |
-| not supported | 149 | arithmetic (BR-CO-10, BR-CO-13 to BR-CO-17, BR-S-08/09), compound tests (BR-CL-01 with `self::`), counts and decimals without a mutation at the first context node, and 17 `UBL-CR-*` warnings: 6 of another form (`not(p) or ...`, `not(//@a)`), 7 with `//` where no element of the path is in the invoice, 4 that name an element that is not allowed there (see F7) |
+| not supported | 145 | arithmetic with variables or tolerances (BR-CO-15, BR-S-08, BR-CO-17, BR-S-09), sums whose equation does not hold here (BR-CO-11/12: no allowances and charges), compound tests (BR-CL-01 with `self::`), counts and decimals without a mutation at the first context node, and 17 `UBL-CR-*` warnings: 6 of another form (`not(p) or ...`, `not(//@a)`), 7 with `//` where no element of the path is in the invoice, 4 that name an element that is not allowed there (see F7) |
 | not confirmed | 0 | |
 
-The result has 973 declarations and 1941 documents; `check` with the XSD and the Schematron meets all
+The result has 981 declarations and 1945 documents; `check` with the XSD and the Schematron meets all
 expectations. Claims on mutations of the schema coverage are written by splitting the declaration, e.g.
 
 ```xml
@@ -187,26 +187,40 @@ element of the namespace `urn:xmlperm:wildcard`:
 
 Every such document is validated against the XSD before its claim is written, like all other candidates.
 
+The sums are equations `p = expression`, often one per branch of an `or` with guards (BR-CO-13 has four,
+depending on allowance and charge totals). The branch whose equation holds for the invoice is taken; the first
+number whose change changes the expression is found by trying, and is increased by one twice: as it is (the rule
+must fire) and with `p` recomputed from the expression of the rule (it must not fire):
+
+```xml
+<?xmlperm mutator="values" values="1001.00" recompute-xpath="/Invoice/cac:LegalMonetaryTotal/cbc:LineExtensionAmount" recompute-value="/Invoice/cac:LegalMonetaryTotal ! (xs:decimal(round(sum(//(cac:InvoiceLine|cac:CreditNoteLine)/xs:decimal(cbc:LineExtensionAmount)) * 10 * 10) div 100))" schematron-valid="BR-CO-10" description="[BR-CO-10]-Sum of Invoice line net amount (BT-106) = Σ Invoice line net amount (BT-131)." id="sch-coverage-2"?>
+```
+
+The expression is the right side of the rule's test, evaluated at the rule context; the document declaration gets
+`xpath-version="3.1"`.
+
 ### Compared with the hand annotation
 
 The rules that must fire, by rule ID (the hand annotation of step 3 against the generated `example1-covered.xml`):
 
 | | Rules | Why |
 |-|-------|-----|
-| Both | BR-01, BR-02, BR-06, BR-07, BR-09, BR-11, BR-21, BR-25, BR-27, BR-57, BR-CL-04, BR-CL-14, BR-CL-16, BR-CL-23, BR-DEC-14, BR-DEC-23, BR-S-05, UBL-DT-01, UBL-SR-50 (19) | The simple forms: presence, code lists, decimals, comparisons, counts |
+| Both | BR-01, BR-02, BR-06, BR-07, BR-09, BR-11, BR-21, BR-25, BR-27, BR-57, BR-CL-04, BR-CL-14, BR-CL-16, BR-CL-23, BR-CO-10, BR-CO-13, BR-CO-14, BR-CO-16, BR-DEC-14, BR-DEC-23, BR-S-05, UBL-DT-01, UBL-SR-50 (23) | Presence, code lists, decimals, comparisons, counts, and the sums with an equation |
 | Only by hand | BR-49 | The claim is on a schema-invalid document (`PaymentMeansCode` is required by UBL) - the generator claims nothing for those, the Schematron is not checked for them |
 | | BR-CL-01, BR-CL-10 | Compound tests: code lists for invoice and credit note (`self::`), two code lists combined with `or` and an `ancestor::` condition |
 | | BR-CO-09 | A code list over `substring(cbc:CompanyID, 1, 2)`, not over the value |
-| | BR-CO-10, BR-CO-13 to BR-CO-17, BR-S-08, BR-S-09 | Sums and rounding - only the hand annotation derives them (e.g. that the negated VAT subtotal passes BR-S-09) |
+| | BR-CO-15, BR-S-08 | Sums with variables (`every $Currency in ...`, `every $rate in ...`) |
+| | BR-CO-17, BR-S-09 | Tolerances (`abs(...) - 1 < ... and abs(...) + 1 > ...`), no equation |
 | Only generated | BR-05, BR-08, BR-10, BR-12, BR-13, BR-14, BR-26, BR-45, BR-47, BR-50, BR-CL-03, BR-CL-17, BR-CL-18, BR-CO-04, BR-DEC-09, BR-DEC-12, BR-DEC-18, BR-DEC-19, BR-DEC-20, UBL-SR-24, UBL-SR-26, UBL-SR-42, UBL-SR-48 (23) | Simple rules the hand annotation left out |
 | | 661 `UBL-CR-*` | The hand annotation covers none of the absence warnings |
 
-The rules that must not fire overlap less: both state valid codes (BR-CL-04), but the hand annotation mainly
-states value-preserving changes (`char-ref`, `split-text`, other encodings, the lexical forms of a total, the
-rounding of BR-CO-10), the generator the valid codes of every code list and the values at the limits of
-comparisons. So the two complement each other: the generator covers the
-simple rules completely, the hand annotation the business logic of the sums and the rules the analysis does not
-understand.
+The rules that must not fire: both state valid codes (BR-CL-03, BR-CL-04) and consistent sums (BR-CO-10, BR-CO-13,
+BR-CO-16 - by hand with `recompute-xpath`, generated from the rule's equation; the generator also BR-CO-14). Beyond
+that the hand annotation states value-preserving changes (`char-ref`, `split-text`, other encodings, the lexical
+forms of a total, the rounding of BR-CO-10), the generator the valid codes of every code list and the values at the
+limits of comparisons. So the two complement each other: the generator covers the simple rules, the absence
+warnings and the plain sums completely, the hand annotation the rules with variables and tolerances and the rules the
+analysis does not understand.
 
 ### `example2-bad.xml` - a bad example
 
@@ -214,13 +228,13 @@ The input itself breaks EN 16931: no `cbc:CustomizationID` and the currency `EUR
 
 ```
 [warn] ... The input fires the Schematron rule(s) [BR-01, BR-CO-15, BR-CL-04] - they cannot be covered
-Schematron coverage of 982 rule(s): covered 701, no id 0, fires on base 3, not reachable 119, unsupported 148, schema invalid 11, not confirmed 0
+Schematron coverage of 982 rule(s): covered 705, no id 0, fires on base 3, not reachable 119, unsupported 144, schema invalid 11, not confirmed 0
 ```
 
 These three rules get the status "fires on base" and no claim - a claim that a rule fires proves nothing if it
-fires anyway. All other rules are covered as for `example1.xml` (701 instead of 703: BR-01 and BR-CL-04 are among
-the three). The run meets all 1918 expectations. The report shows the three rules under `baseDocument` -
-`schematron` - `fired`, and in the 1103 schema-valid documents too - except where a mutation removes the cause: the document without
+fires anyway. All other rules are covered as for `example1.xml` (705 instead of 707: BR-01 and BR-CL-04 are among
+the three). The run meets all 1922 expectations. The report shows the three rules under `baseDocument` -
+`schematron` - `fired`, and in the 1107 schema-valid documents too - except where a mutation removes the cause: the document without
 `cbc:DocumentCurrencyCode` (`occurrence`, count 0) fires neither BR-CL-04 nor BR-CO-15, and the document that
 inserts the missing `cbc:CustomizationID` with a `schemeID` for UBL-CR-648 does not fire BR-01.
 

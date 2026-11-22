@@ -43,6 +43,7 @@ import com.helger.xmlperm.core.XmlPermSettings;
 import com.helger.xmlperm.schematron.SchematronCheckResult;
 import com.helger.xmlperm.schematron.XmlPermSchematronValidator;
 import com.helger.xmlperm.xsd.EXsdVerdict;
+import com.helger.xmlperm.xsd.XmlPermXPath31Evaluator;
 import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
 import com.helger.xmlperm.xsd.XmlPermXsdValidator;
 import com.helger.xmlperm.xsd.XsdCheckResult;
@@ -87,7 +88,8 @@ public final class XmlPermSchematronCoverageGeneratorEN16931Test
     assertTrue (aResult.getCount (ESchematronCoverageStatus.COVERED) >= 700);
 
     // Every expectation of the result is met
-    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ())));
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ()))
+                                                                           .setXPath31Evaluator (new XmlPermXPath31Evaluator ()));
     final XmlPermAnalysis aAnalysis = aEngine.analyze (XmlPermSerializer.getAsBytes (aResult.document ()), "covered.xml");
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
     final ICommonsList <String> aNotMet = new CommonsArrayList <> ();

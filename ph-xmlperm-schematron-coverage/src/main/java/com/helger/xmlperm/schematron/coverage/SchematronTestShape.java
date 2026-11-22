@@ -98,7 +98,7 @@ record SchematronTestShape (@NonNull EKind kind,
                                                             PATH +
                                                             ")\\), ?' '\\)\\)");
 
-  private static boolean _isBalanced (@NonNull final String sText)
+  static boolean isBalanced (@NonNull final String sText)
   {
     int nDepth = 0;
     boolean bInString = false;
@@ -168,14 +168,14 @@ record SchematronTestShape (@NonNull EKind kind,
   }
 
   @NonNull
-  private static String _getNormalized (@NonNull final String sTest)
+  static String getNormalized (@NonNull final String sTest)
   {
     String ret = _getWithoutOptionalSpaces (sTest);
     // Remove enclosing parentheses that belong together
     while (ret.length () > 1 &&
            ret.charAt (0) == '(' &&
            ret.charAt (ret.length () - 1) == ')' &&
-           _isBalanced (ret.substring (1, ret.length () - 1)))
+           isBalanced (ret.substring (1, ret.length () - 1)))
       ret = ret.substring (1, ret.length () - 1).trim ();
     return ret;
   }
@@ -231,7 +231,7 @@ record SchematronTestShape (@NonNull EKind kind,
   @Nullable
   static SchematronTestShape of (@NonNull final String sTest)
   {
-    final String sNormalized = _getNormalized (sTest);
+    final String sNormalized = getNormalized (sTest);
     Matcher aMatcher = NOT_EMPTY.matcher (sNormalized);
     if (aMatcher.matches ())
       return new SchematronTestShape (EKind.NOT_EMPTY, aMatcher.group (1), null, null, new CommonsArrayList <> ());
@@ -263,7 +263,7 @@ record SchematronTestShape (@NonNull EKind kind,
     if (aCodeList != null)
       return aCodeList;
     aMatcher = EXISTS.matcher (sNormalized);
-    if (aMatcher.matches () && _isBalanced (sNormalized))
+    if (aMatcher.matches () && isBalanced (sNormalized))
       return new SchematronTestShape (EKind.EXISTS, aMatcher.group (1), null, null, new CommonsArrayList <> ());
     return null;
   }

@@ -406,6 +406,7 @@ fires for it is reported and not covered.
    | `string-length(substring-after(p, '.')) <= n` | the value with one decimal too many (trailing zeros) | fires |
    | `p >= n` (`>`, `<=`, `<`) | the value beyond the limit / at the limit | fires / must not fire |
    | `not(p)` (child element steps, unions `(a\|b)`, a leading `//`, a final `@a`) | `insert` of the missing rest of the path at its deepest existing element, built from the XML Schema, or of the missing attribute | fires |
+   | `xs:decimal(p) = expression` or `p = expression` - alone or as the equation of a branch `(guard and p = expression) or ...`, without variables | for the branch whose equation holds: `values` + 1 on the first number whose change changes the expression (found by trying) - as it is, and with `recompute-xpath`=`p`/`recompute-value`=the expression at the rule context (XPath 3.1) | fires / must not fire |
 
    The forms are recognised in the test text; other tests, reports and tests with variables are
    reported as not supported, and so are count limits above 1000 and decimal limits above 100.

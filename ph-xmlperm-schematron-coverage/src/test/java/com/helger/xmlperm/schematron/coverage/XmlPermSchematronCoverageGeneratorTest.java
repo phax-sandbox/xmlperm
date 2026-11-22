@@ -44,6 +44,7 @@ import com.helger.xmlperm.core.XmlPermSettings;
 import com.helger.xmlperm.schematron.SchematronCheckResult;
 import com.helger.xmlperm.schematron.XmlPermSchematronValidator;
 import com.helger.xmlperm.xsd.EXsdVerdict;
+import com.helger.xmlperm.xsd.XmlPermXPath31Evaluator;
 import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
 import com.helger.xmlperm.xsd.XmlPermXsdValidator;
 import com.helger.xmlperm.xsd.XsdCheckResult;
@@ -93,7 +94,8 @@ public final class XmlPermSchematronCoverageGeneratorTest
     final XmlPermSchematronValidator aSchValidator = new XmlPermSchematronValidator (List.of (SchematronResourceSCH.builderFromFile (BASE.resolve (sSchFile)
                                                                                                                                          .toFile ())
                                                                                                                        .build ()));
-    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ())));
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ()))
+                                                                           .setXPath31Evaluator (new XmlPermXPath31Evaluator ()));
     final XmlPermAnalysis aAnalysis = aEngine.analyze (sGenerated.getBytes (StandardCharsets.UTF_8), "generated.xml");
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
     final ICommonsList <String> aNotMet = new CommonsArrayList <> ();
@@ -109,6 +111,37 @@ public final class XmlPermSchematronCoverageGeneratorTest
       }
     });
     assertTrue (aNotMet.toString (), aNotMet.isEmpty ());
+  }
+
+  @Test
+  public void testEquations () throws Exception
+  {
+    final XmlPermSchematronCoverageResult aResult = _generate ("sum.sch", "sum.xsd", "sum.xml");
+    final ICommonsList <String> aStatus = new CommonsArrayList <> ();
+    for (final SchematronAssertCoverage aAssert : aResult.asserts ())
+      aStatus.add (aAssert.id () + " " + aAssert.status () + (aAssert.detail () == null ? "" : " - " + aAssert.detail ()));
+    assertEquals (List.of ("S-01 COVERED",
+                           // The second branch holds: there is no charge
+                           "S-02 COVERED",
+                           "S-03 UNSUPPORTED - The test uses variables",
+                           "S-04 UNSUPPORTED - No equation of the test holds for the instance",
+                           "S-05 UNSUPPORTED - No value was found whose change changes the expression '30'"),
+                  aStatus);
+
+    final String sGenerated = XmlPermSerializer.getAsString (aResult.document ());
+    for (final String s : new String [] {
+                                          // The first amount is the first value that changes the sum; the
+                                          // Schematron prefix is not bound in the instance, so it becomes an
+                                          // EQName
+                                          "<?xmlperm mutator=\"values\" values=\"11.00\" recompute-xpath=\"/Doc/Total\" recompute-value=\"/Doc ! (sum(Q{urn:s}Line/xs:decimal(Q{urn:s}Amount)))\" schematron-valid=\"S-01\"",
+                                          // The total is the input of the active branch
+                                          "<?xmlperm mutator=\"values\" values=\"31.00\" recompute-xpath=\"/Doc/Grand\" recompute-value=\"/Doc ! (xs:decimal(Q{urn:s}Total))\" schematron-valid=\"S-02\"",
+                                          // Recomputed values need XPath 3.1
+                                          "xpath-version=\"3.1\"?>" })
+      assertTrue (s + " in " + sGenerated, sGenerated.contains (s));
+    // The plain change must fire - as an own declaration or as a claim on a variant of the schema coverage
+    assertTrue (sGenerated, sGenerated.contains ("schematron-invalid=\"S-01") || sGenerated.contains ("S-01 S-02") || sGenerated.contains ("S-02 S-01"));
+    _assertAllExpectationsMet (sGenerated, "sum.sch", "sum.xsd");
   }
 
   @Test
@@ -228,7 +261,8 @@ public final class XmlPermSchematronCoverageGeneratorTest
 
     // Every expectation of the generated document is met; the Schematron is only checked for
     // schema-valid documents
-    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ())));
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ()))
+                                                                           .setXPath31Evaluator (new XmlPermXPath31Evaluator ()));
     final XmlPermAnalysis aAnalysis = aEngine.analyze (sGenerated.getBytes (StandardCharsets.UTF_8), "generated.xml");
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
     final ICommonsList <String> aNotMet = new CommonsArrayList <> ();
