@@ -218,6 +218,19 @@ public final class EnumerationMutator extends AbstractCharacterDataMutator
       return null;
     }
 
+    // Stated codes are compared as strings - unless the schema type of the target compares by value
+    if (aCtx.getParameters ().has (PARAM_CODES) || aCtx.getParameters ().has (PARAM_GENERICODE))
+    {
+      final SchemaTypeInfo aSchema = aCtx.getSchemaTypeInfo (aTarget);
+      if (aSchema != null && !STRING_TYPES.contains (aSchema.builtinType ()))
+      {
+        aCtx.warn ("The schema type '" + aSchema.typeName () + "' of " + aTarget.getDisplayName () +
+                   " is not string based (it is based on 'xs:" + aSchema.builtinType () +
+                   "'), so the values outside the code list are not known to be invalid");
+        bExact = false;
+      }
+    }
+
     final ICommonsList <NewValue> aAll = new CommonsArrayList <> ();
     if (aModes.contains (MODE_VALID))
     {

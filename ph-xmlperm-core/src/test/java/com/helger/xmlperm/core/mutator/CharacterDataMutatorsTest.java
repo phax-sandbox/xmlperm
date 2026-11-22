@@ -22,9 +22,15 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Locale;
+
+import org.jspecify.annotations.NonNull;
 import org.junit.Test;
 
+import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.xmlperm.api.IMutationVariant;
+import com.helger.xmlperm.api.SchemaTypeInfo;
 import com.helger.xmlperm.core.XmlPermSettings;
 import com.helger.xmlperm.core.XmlPermTestHelper;
 
@@ -35,6 +41,19 @@ import com.helger.xmlperm.core.XmlPermTestHelper;
  */
 public final class CharacterDataMutatorsTest
 {
+  @NonNull
+  private static ICommonsList <Boolean> _getKnownInvalid (@NonNull final String sXml, @NonNull final XmlPermSettings aSettings)
+  {
+    return XmlPermTestHelper.analyze (sXml, aSettings)
+                            .getAllDeclarations ()
+                            .getFirstOrNull ()
+                            .getAllTargets ()
+                            .getFirstOrNull ()
+                            .getAllVariants ()
+                            .getAllMapped (IMutationVariant::isKnownInvalid)
+                            .getAllMapped (Boolean::valueOf);
+  }
+
   @Test
   public void testValues ()
   {
@@ -188,6 +207,33 @@ public final class CharacterDataMutatorsTest
     assertEquals (3, aResults.size ());
     assertEquals ("<r><a>A</a></r>", aResults.get (0));
     assertEquals ("<r><a>F</a></r>", aResults.get (1));
+
+    // Stated codes are compared as strings: the values outside the list are known to be invalid ...
+    final String sDecimal = "<r><?xmute mutator=\"enumeration\" codes=\"1.0, 2.5\" mode=\"invalid\"?><a>1.0</a></r>";
+    assertTrue (_getKnownInvalid (sDecimal, new XmlPermSettings ()).containsOnly (Boolean.TRUE::equals));
+    // ... unless the schema type compares by value ("1." equals "1.0" for xs:decimal), which is a warning
+    final XmlPermSettings aDecimalSettings = new XmlPermSettings ().setSchemaTypeSource ( (sDoc,
+                                                                                           aWarn) -> (aPath,
+                                                                                                      aAttr) -> new SchemaTypeInfo ("decimal",
+                                                                                                                                    "anonymous",
+                                                                                                                                    null,
+                                                                                                                                    null,
+                                                                                                                                    null,
+                                                                                                                                    null,
+                                                                                                                                    null,
+                                                                                                                                    null,
+                                                                                                                                    new CommonsArrayList <> ("1.0",
+                                                                                                                                                             "2.5"),
+                                                                                                                                    null,
+                                                                                                                                    new CommonsArrayList <> (),
+                                                                                                                                    SchemaTypeInfo.VARIETY_ATOMIC,
+                                                                                                                                    null,
+                                                                                                                                    null,
+                                                                                                                                    null));
+    assertTrue (_getKnownInvalid (sDecimal, aDecimalSettings).containsOnly (Boolean.FALSE::equals));
+    assertTrue (XmlPermTestHelper.analyze (sDecimal, aDecimalSettings)
+                                 .getErrorList ()
+                                 .containsAny (x -> x.getErrorText (Locale.ROOT).contains ("is not string based")));
 
     assertSingleError ("<r><?xmute mutator=\"enumeration\"?><a>x</a></r>", "or a schema type with an enumeration, is required");
     // Core alone has no genericode loader

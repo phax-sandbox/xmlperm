@@ -163,7 +163,7 @@ schema.
 |---------|----------------------|
 | [`xsi-type`](Mutators-Namespaces-and-Attributes#xsi-type) | Its main purpose: the types of the hierarchy (derived, base and abstract types) and every derived expectation. Without a schema only given `types` and an unknown type are set, none known to be invalid |
 | [`pattern`](Mutators-Values#pattern) | Patterns of more than one restriction step |
-| [`enumeration`](Mutators-Values#enumeration) | Code lists of types that are not string based (numbers, dates, ...): stated codes are treated as strings |
+| [`enumeration`](Mutators-Values#enumeration) | Code lists of types that are not string based (numbers, dates, ...): without a schema, stated codes are treated as strings, so their invalid values are claimed to be invalid |
 | [`nil`](Mutators-Namespaces-and-Attributes#nil) | The fixed value of a nillable element, which makes the nilled empty element invalid |
 
 Fully stated by parameters: [`occurrence`](Mutators-Structure#occurrence) (`min`, `max`),

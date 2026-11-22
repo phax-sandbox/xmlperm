@@ -87,10 +87,10 @@ are not in the list.""",
 * `invalid` creates values derived from the current code that are not in the list: other case, one character
   changed, truncated, extended, empty and a placeholder. They are known to be invalid for string based types,
   whose enumerations compare the characters exactly.
-* Stated codes (`codes`, `genericode`) are always treated as codes of a string based type. Use them only for
-  string based types; for an enumeration of numbers, dates or other types that compare by value (where e.g. `1.`
-  equals `1.0`), take the codes from the schema - only then the mutator knows that it cannot prove the invalid
-  values.
+* Stated codes (`codes`, `genericode`) are compared as strings. If the schema type of the target is not string
+  based - numbers, dates and other types compare by value, e.g. `1.` equals `1.0` - the invalid values are not
+  known to be invalid, and a warning is reported. Without a schema the mutator cannot know the type, so it treats
+  stated codes as strings: use them without a schema only for string based types.
 * The genericode file is resolved like every file referenced by a declaration: relative to the folder of the
   input or to a configured resource folder, never outside of them (see
   [Declaration Notation](Declaration-Notation#files-referenced-by-declarations)). The column is selected by its
