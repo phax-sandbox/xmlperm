@@ -17,26 +17,32 @@
 package com.helger.xmlperm.schematron;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.w3c.dom.Document;
+import org.xml.sax.InputSource;
 
 import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.io.nonblocking.NonBlockingByteArrayInputStream;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsOrderedSet;
-import com.helger.io.resource.inmemory.ReadableResourceByteArray;
 import com.helger.schematron.ISchematronResource;
 import com.helger.schematron.svrl.AbstractSVRLMessage;
 import com.helger.schematron.svrl.SVRLHelper;
 import com.helger.schematron.svrl.SVRLSuccessfulReport;
 import com.helger.schematron.svrl.jaxb.SchematronOutputType;
+import com.helger.xml.sax.CollectingSAXErrorHandler;
+import com.helger.xml.serialize.read.DOMReaderSettings;
 import com.helger.xmlperm.core.MutationResult;
 import com.helger.xmlperm.core.XmlPermAnalysis;
+import com.helger.xmlperm.core.XmlPermDocumentBuilderCache;
 import com.helger.xmlperm.core.XmlPermSerializer;
 
 /**
@@ -47,13 +53,20 @@ import com.helger.xmlperm.core.XmlPermSerializer;
  * {@link ISchematronResource}s, so the caller chooses the conversion (ISO skeleton, SchXslt,
  * SchXslt2, precompiled XSLT) and the XSLT processor (phoxtrot, Saxon) - this module only needs
  * the ph-schematron API. Validation works on the serialised bytes, so it judges exactly what is
- * written.
+ * written: they are parsed once per document, with the settings ph-schematron uses for streams, and
+ * the DOM is passed to all Schematrons - an entity resolver set on a Schematron resource is not used.
  *
  * @author Philip Helger
  */
 @ThreadSafe
 public final class XmlPermSchematronValidator
 {
+  /**
+   * The settings of ph-schematron for documents read from a stream (comments are part of the
+   * validated XML), without its entity resolver
+   */
+  private static final XmlPermDocumentBuilderCache BUILDERS = new XmlPermDocumentBuilderCache (new DOMReaderSettings ().setIgnoringComments (false));
+
   private final ICommonsList <ISchematronResource> m_aSchematrons;
 
   /**
@@ -76,10 +89,27 @@ public final class XmlPermSchematronValidator
   {
     final ICommonsList <SchematronFiredRule> aFired = new CommonsArrayList <> ();
     String sError = null;
-    for (final ISchematronResource aSchematron : m_aSchematrons)
+    // Parsed once for all Schematrons
+    Document aDoc = null;
+    final CollectingSAXErrorHandler aErrorHdl = new CollectingSAXErrorHandler ();
+    try
+    {
+      aDoc = BUILDERS.parse (new InputSource (new NonBlockingByteArrayInputStream (aXML)), aErrorHdl);
+      if (aErrorHdl.containsAtLeastOneError ())
+      {
+        sError = "The document could not be read for the Schematron validation: " + aErrorHdl.getErrorList ().getFirstOrNull ().getErrorText (Locale.ROOT);
+        aDoc = null;
+      }
+    }
+    catch (final Exception ex)
+    {
+      sError = "The document could not be read for the Schematron validation: " + ex.getMessage ();
+    }
+    if (aDoc != null)
+      for (final ISchematronResource aSchematron : m_aSchematrons)
       try
       {
-        final SchematronOutputType aSVRL = aSchematron.applySchematronValidationToSVRL (new ReadableResourceByteArray (aXML));
+        final SchematronOutputType aSVRL = aSchematron.applySchematronValidationToSVRL (aDoc, null);
         if (aSVRL == null)
           sError = "The Schematron '" + aSchematron.getID () + "' could not be applied";
         else
