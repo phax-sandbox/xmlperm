@@ -100,6 +100,7 @@ Common keys, valid for every mutator:
 | `xpath` | XPath expression selecting the targets, XPath 1.0 or 3.1 depending on `xpath-version` of the document declaration (see below) |
 | `node` | Kind of the next sibling to select: `element` (default), `text`, `cdata` or `comment` |
 | `attribute` | Attribute name(s) on the selected element(s). May be repeated |
+| `recompute-xpath`, `recompute-value` | After the mutation, write the string value of `recompute-value` to the elements or attributes `recompute-xpath` selects - e.g. a total recomputed from changed amounts. Both are evaluated on the mutated document with the parent of the declaration as context node, in the XPath version of the document (`$pi` is not available). May be repeated: the n-th `recompute-xpath` pairs with the n-th `recompute-value`, and the pairs are applied in order, so a later pair sees the earlier values. Errors (no node selected, an element with child elements, not exactly one value) are found during the analysis |
 | `variants` | Only create the variant of this name - the names the mutator gives its variants, as listed in the report, e.g. `variants="count 0"`. May be repeated, one name per key (names may contain commas). A name the mutator does not create is an error |
 | `schema-valid`, `schema-invalid` | Expected XML Schema validation result (see "XML Schema validation") |
 | `schematron-valid`, `schematron-invalid` | Schematron rule IDs, separated by whitespace, that must not fire / must fire, e.g. `schematron-invalid="BR-DE-5 BR-DE-6"` (see "Schematron validation") |
@@ -140,6 +141,22 @@ together with the whitespace directly before them. In single mode (default) each
 exactly one mutation and the suggested file name is `<base>-<declaration>-<variant>.xml` with
 1-based numbers. In combine mode the cartesian product of the variants of all declarations is
 created (with a configurable limit) and the file name is `<base>-c<index>.xml`.
+
+A declaration with `recompute-xpath`/`recompute-value` keeps the values that depend on its target
+consistent: an amount changed and its total recomputed is the document where an arithmetic rule must
+*not* fire, next to the plain change where it must:
+
+```xml
+<?xmlperm mutator="values" values="1500.00"
+  recompute-xpath="../cac:LegalMonetaryTotal/cbc:LineExtensionAmount"
+  recompute-value="sum(../cac:InvoiceLine/cbc:LineExtensionAmount)"
+  schematron-valid="BR-CO-10" schematron-invalid="BR-CO-13"?>
+<cbc:LineExtensionAmount currencyID="DKK">1000.00</cbc:LineExtensionAmount>
+```
+
+In combine mode the values are recomputed after all variants were applied, in the order of the
+declarations; a recompute error there stops the generation. The variant name stays the same; the
+report lists the recomputed values.
 
 Random values (mutators `length` and `reorder`) are created with a seeded random generator, so
 repeated runs create the same documents. The seed is the one set by the caller, else the `seed` of
@@ -555,7 +572,7 @@ a run over the test file `ph-xmlperm-cli/src/test/resources/external/simple.xml`
   `location`, `test`, `text`). The `settings` contain the Schematron `files` and the `converter`.
 * `documents` - every created document with its file name (relative to the output directory),
   the applied mutation(s) (several in combine mode; `knownInvalid` marks a variant the mutator
-  knows to be invalid), the expectation with its source (`declared` or `derived`, only if there is
+  knows to be invalid, `recomputed` lists the recomputed values as `xpath = 'value'`), the expectation with its source (`declared` or `derived`, only if there is
   an expectation) and, with `--xsd`, the validation result. `verdict` is `valid`, `invalid` or `no-verdict`; `line` and `column` of an
   error refer to the generated document.
 

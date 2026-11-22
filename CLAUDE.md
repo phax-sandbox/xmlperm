@@ -53,6 +53,12 @@ Model and SPI: `IMutatorSpi` (ServiceLoader), `IMutationTarget`, `IMutationVaria
   (StAX reports the PI end; the start line is derived by counting newlines in the PI data).
 - After a successful analysis the declaration PIs (plus preceding whitespace-only text) are removed from the
   analysed DOM, and each target's position is stored as a `TargetLocator` (child index path).
+- `recompute-xpath`/`recompute-value` (common keys, repeatable, paired by position; `XmlPermRecompute`): after the
+  variant is applied, the value (string of one item) is written to the selected elements/attributes, pair by pair,
+  context = the declaration's parent (child index path resolved in the copy before the variant), no `$pi`. XPath 3.1
+  re-creates the XDM snapshot per pair (`IXPathDocumentEvaluator.evaluateString`, declaration nullable). The analysis
+  dry-runs every variant so errors are declaration errors; combine mode recomputes after all variants and throws on
+  error. The variant name is unchanged; `AppliedMutation.recomputed` and the report field `recomputed` list the values.
 - `XmlPermEngine.generate` deep-clones the base DOM per result, resolves the locator in the clone and applies
   the variant. Combine mode resolves all targets before applying any variant. Results stream to an
   `IThrowingConsumer`.

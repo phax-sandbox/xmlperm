@@ -54,7 +54,10 @@ public final class TargetLocator
     m_sAttrQName = sAttrQName;
   }
 
-  private static int @NonNull [] _getPath (@NonNull final Node aNode)
+  /**
+   * @return The child index path of a node from the document node.
+   */
+  static int @NonNull [] getPath (@NonNull final Node aNode)
   {
     int nDepth = 0;
     for (Node aCur = aNode; aCur.getParentNode () != null; aCur = aCur.getParentNode ())
@@ -74,6 +77,24 @@ public final class TargetLocator
   }
 
   /**
+   * @return The node of a child index path in a document.
+   * @throws IllegalStateException
+   *         if the path does not exist
+   */
+  @NonNull
+  static Node resolvePath (@NonNull final Document aDoc, final int @NonNull [] aPath)
+  {
+    Node aCur = aDoc;
+    for (final int nIndex : aPath)
+    {
+      aCur = aCur.getChildNodes ().item (nIndex);
+      if (aCur == null)
+        throw new IllegalStateException ("Failed to resolve target in the document copy");
+    }
+    return aCur;
+  }
+
+  /**
    * Resolve the target in the passed document.
    *
    * @param aDoc
@@ -85,13 +106,7 @@ public final class TargetLocator
   @NonNull
   public MutationTarget resolve (@NonNull final Document aDoc)
   {
-    Node aCur = aDoc;
-    for (final int nIndex : m_aPath)
-    {
-      aCur = aCur.getChildNodes ().item (nIndex);
-      if (aCur == null)
-        throw new IllegalStateException ("Failed to resolve target in the document copy");
-    }
+    final Node aCur = resolvePath (aDoc, m_aPath);
     if (m_eType == EMutationTargetType.ATTRIBUTE)
       return MutationTarget.createForAttribute ((Element) aCur, m_sAttrNamespaceUri, m_sAttrQName);
     return MutationTarget.createForNode (aCur);
@@ -119,9 +134,9 @@ public final class TargetLocator
   {
     if (aTarget.getType () == EMutationTargetType.ATTRIBUTE)
       return new TargetLocator (EMutationTargetType.ATTRIBUTE,
-                                _getPath (aTarget.getOwnerElement ()),
+                                getPath (aTarget.getOwnerElement ()),
                                 aTarget.getAttributeNamespaceUri (),
                                 aTarget.getAttributeQName ());
-    return new TargetLocator (aTarget.getType (), _getPath (aTarget.getNode ()), null, null);
+    return new TargetLocator (aTarget.getType (), getPath (aTarget.getNode ()), null, null);
   }
 }

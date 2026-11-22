@@ -193,6 +193,13 @@
   </xs:complexType>
 
   <xs:complexType name="MutationType">
+    <xs:sequence>
+      <xs:element name="recomputed" type="xs:string" minOccurs="0" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation>A value recomputed after the variant was applied: xpath = 'value', one per recompute-xpath/recompute-value pair.</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
     <xs:attribute name="declaration" type="xs:positiveInteger" use="required"/>
     <xs:attribute name="variant" type="xs:positiveInteger" use="required"/>
     <xs:attribute name="name" type="xs:string" use="required"/>

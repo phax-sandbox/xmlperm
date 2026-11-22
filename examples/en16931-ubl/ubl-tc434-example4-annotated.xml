@@ -165,6 +165,8 @@
         <cbc:ID>1</cbc:ID>
         <?xmlperm mutator="values" id="unit-code-invalid" attribute="unitCode" values="EACH, ea" description="Unit codes not in UN/ECE Rec 20/21" schema-valid schematron-invalid="BR-CL-23"?>
         <cbc:InvoicedQuantity unitCode="EA">1000</cbc:InvoicedQuantity>
+        <?xmlperm mutator="values" id="line-amount-recomputed" values="1500.00" recompute-xpath="../cac:LegalMonetaryTotal/cbc:LineExtensionAmount" recompute-value="sum(../cac:InvoiceLine/cbc:LineExtensionAmount)" description="Line net amount (BT-131) changed and the sum of the line net amounts (BT-106) recomputed: BR-CO-10 holds, the totals based on it do not" schema-valid schematron-valid="BR-CO-10" schematron-invalid="BR-CO-13"?>
+        <?xmlperm mutator="values" id="line-amount-recomputed-chain" values="1500.00" recompute-xpath="../cac:LegalMonetaryTotal/cbc:LineExtensionAmount" recompute-value="sum(../cac:InvoiceLine/cbc:LineExtensionAmount)" recompute-xpath="../cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount" recompute-value="../cac:LegalMonetaryTotal/cbc:LineExtensionAmount" description="As before, and the total without VAT (BT-109) recomputed from it: BR-CO-13 holds too, the total with VAT does not" schema-valid schematron-valid="BR-CO-10 BR-CO-13" schematron-invalid="BR-CO-15"?>
         <?xmlperm mutator="values" id="line-amount-decimals" values="1000.001" description="Line net amount (BT-131) with three decimals: BR-CO-10 rounds the sum, so it still holds" schema-valid schematron-invalid="BR-DEC-23 UBL-DT-01" schematron-valid="BR-CO-10"?>
         <cbc:LineExtensionAmount currencyID="DKK">1000.00</cbc:LineExtensionAmount>
         <cac:Item>

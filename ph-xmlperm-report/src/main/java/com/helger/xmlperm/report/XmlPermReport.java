@@ -367,11 +367,15 @@ public final class XmlPermReport
    *        The variant name.
    * @param knownInvalid
    *        <code>true</code> if the mutator knows the variant to be invalid.
+   * @param recomputed
+   *        The values recomputed after the variant was applied, one <code>xpath = 'value'</code>
+   *        per <code>recompute-xpath</code>/<code>recompute-value</code> pair. May be empty.
    */
   public record Mutation (@Nonnegative int declaration,
                           @Nonnegative int variant,
                           @NonNull @Nonempty String name,
-                          boolean knownInvalid)
+                          boolean knownInvalid,
+                          @NonNull ICommonsList <String> recomputed)
   {}
 
   /**
@@ -432,7 +436,8 @@ public final class XmlPermReport
         aMutations.add (new Mutation (aApplied.declaration ().getIndex (),
                                       aApplied.variantIndex (),
                                       aApplied.variantName (),
-                                      aApplied.knownInvalid ()));
+                                      aApplied.knownInvalid (),
+                                      aApplied.recomputed ()));
       return new Document (sFile,
                            aMutations,
                            aResult.getSchemaExpectation (),

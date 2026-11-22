@@ -93,6 +93,17 @@ public final class CXmlPerm
    * variants, as listed in the report, e.g. <code>count 0</code>.
    */
   public static final String KEY_VARIANTS = "variants";
+  /**
+   * Optional XPath expression selecting the elements or attributes whose value is recomputed after
+   * the mutation was applied. May be repeated; the n-th key pairs with the n-th
+   * {@link #KEY_RECOMPUTE_VALUE}, and the pairs are applied in order.
+   */
+  public static final String KEY_RECOMPUTE_XPATH = "recompute-xpath";
+  /**
+   * XPath expression whose string value is written to the nodes of the {@link #KEY_RECOMPUTE_XPATH}
+   * with the same position, evaluated on the mutated document.
+   */
+  public static final String KEY_RECOMPUTE_VALUE = "recompute-value";
   /** Expectation flag: the result is valid according to the XML Schema */
   public static final String KEY_SCHEMA_VALID = "schema-valid";
   /** Expectation flag: the result is invalid according to the XML Schema */
@@ -110,6 +121,8 @@ public final class CXmlPerm
                                                                                  KEY_ATTRIBUTE,
                                                                                  KEY_NODE,
                                                                                  KEY_VARIANTS,
+                                                                                 KEY_RECOMPUTE_XPATH,
+                                                                                 KEY_RECOMPUTE_VALUE,
                                                                                  KEY_SCHEMA_VALID,
                                                                                  KEY_SCHEMA_INVALID,
                                                                                  KEY_SCHEMATRON_VALID,

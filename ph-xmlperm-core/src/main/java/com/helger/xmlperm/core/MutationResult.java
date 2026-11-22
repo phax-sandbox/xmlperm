@@ -56,12 +56,17 @@ public final class MutationResult
    * @param knownInvalid
    *        <code>true</code> if the mutator knows the variant to be invalid (see
    *        {@link com.helger.xmlperm.api.IMutationVariant#isKnownInvalid()}).
+   * @param recomputed
+   *        The values recomputed after the variant was applied (<code>recompute-xpath</code> and
+   *        <code>recompute-value</code>), one <code>xpath = 'value'</code> per pair. Empty if the
+   *        declaration recomputes nothing.
    * @author Philip Helger
    */
   public record AppliedMutation (@NonNull MutationDeclaration declaration,
                                  @Nonnegative int variantIndex,
                                  @NonNull @Nonempty String variantName,
-                                 boolean knownInvalid)
+                                 boolean knownInvalid,
+                                 @NonNull ICommonsList <String> recomputed)
   {
     /**
      * @return The expectation of the declaration if it has one, else "invalid" for a variant known

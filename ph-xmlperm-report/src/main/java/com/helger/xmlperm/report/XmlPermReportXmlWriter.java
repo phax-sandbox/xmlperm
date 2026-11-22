@@ -157,6 +157,8 @@ public final class XmlPermReportXmlWriter
                                           .setAttribute ("name", aMutation.name ());
       if (aMutation.knownInvalid ())
         eMutation.setAttribute ("knownInvalid", true);
+      for (final String sRecomputed : aMutation.recomputed ())
+        eMutation.addElementNS (NS, "recomputed").addText (sRecomputed);
     }
     if (aDoc.xsd () != null)
       _appendXsdCheck (eDoc, aDoc.xsd ());

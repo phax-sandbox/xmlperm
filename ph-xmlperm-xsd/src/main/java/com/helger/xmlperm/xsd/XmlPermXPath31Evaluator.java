@@ -47,6 +47,7 @@ import com.helger.phoxtrot.xpath.XPathCompiler;
 import com.helger.phoxtrot.xpath.XPathException;
 import com.helger.phoxtrot.xpath.context.DynamicContext;
 import com.helger.phoxtrot.xpath.context.StaticContext;
+import com.helger.phoxtrot.xpath.ops.Atomizer;
 import com.helger.phoxtrot.xpath.value.XdmSequence;
 import com.helger.xmlperm.api.IXPathDocumentEvaluator;
 import com.helger.xmlperm.api.IXPathEvaluator;
@@ -93,14 +94,16 @@ public final class XmlPermXPath31Evaluator implements IXPathEvaluator
     return ret;
   }
 
+  /**
+   * @return The result of the expression, or <code>null</code> if an error was reported.
+   */
   @Nullable
-  private static List <Node> _selectNodes (@NonNull final DomNodeMapping aMapping,
-                                           @NonNull final Map <Node, IXdmNode> aReverse,
-                                           @NonNull final String sExpression,
-                                           @NonNull final Node aContextNode,
-                                           @NonNull final ProcessingInstruction aDeclaration,
-                                           @NonNull final Map <String, String> aNamespaces,
-                                           @NonNull final Consumer <String> aErrorHandler)
+  private static XdmSequence _evaluate (@NonNull final Map <Node, IXdmNode> aReverse,
+                                        @NonNull final String sExpression,
+                                        @NonNull final Node aContextNode,
+                                        @Nullable final ProcessingInstruction aDeclaration,
+                                        @NonNull final Map <String, String> aNamespaces,
+                                        @NonNull final Consumer <String> aErrorHandler)
   {
     final StaticContext aStaticCtx = new StaticContext ();
     for (final Map.Entry <String, String> aEntry : aNamespaces.entrySet ())
@@ -108,25 +111,41 @@ public final class XmlPermXPath31Evaluator implements IXPathEvaluator
         aStaticCtx.setDefaultElementNamespace (aEntry.getValue ());
       else
         aStaticCtx.declareNamespace (aEntry.getKey (), aEntry.getValue ());
-    aStaticCtx.declareVariable (VAR_PI);
+    if (aDeclaration != null)
+      aStaticCtx.declareVariable (VAR_PI);
 
     final IXdmNode aXdmContext = aReverse.get (aContextNode);
-    final IXdmNode aXdmDeclaration = aReverse.get (aDeclaration);
-    if (aXdmContext == null || aXdmDeclaration == null)
-      throw new IllegalStateException ("The declaration is not part of the prepared document");
+    final IXdmNode aXdmDeclaration = aDeclaration == null ? null : aReverse.get (aDeclaration);
+    if (aXdmContext == null || (aDeclaration != null && aXdmDeclaration == null))
+      throw new IllegalStateException ("The context node or the declaration is not part of the prepared document");
 
-    final XdmSequence aResult;
     try
     {
       final CompiledXPath aXPath = XPathCompiler.compile (sExpression, aStaticCtx);
-      aResult = aXPath.evaluate (new DynamicContext (aStaticCtx).withFocus (aXdmContext, 1, 1)
-                                                                .withVariable (VAR_PI, XdmSequence.of (aXdmDeclaration)));
+      DynamicContext aDynCtx = new DynamicContext (aStaticCtx).withFocus (aXdmContext, 1, 1);
+      if (aXdmDeclaration != null)
+        aDynCtx = aDynCtx.withVariable (VAR_PI, XdmSequence.of (aXdmDeclaration));
+      return aXPath.evaluate (aDynCtx);
     }
     catch (final XPathException ex)
     {
       aErrorHandler.accept ("Failed to evaluate the XPath 3.1 expression '" + sExpression + "': " + ex.getMessage ());
       return null;
     }
+  }
+
+  @Nullable
+  private static List <Node> _selectNodes (@NonNull final DomNodeMapping aMapping,
+                                           @NonNull final Map <Node, IXdmNode> aReverse,
+                                           @NonNull final String sExpression,
+                                           @NonNull final Node aContextNode,
+                                           @Nullable final ProcessingInstruction aDeclaration,
+                                           @NonNull final Map <String, String> aNamespaces,
+                                           @NonNull final Consumer <String> aErrorHandler)
+  {
+    final XdmSequence aResult = _evaluate (aReverse, sExpression, aContextNode, aDeclaration, aNamespaces, aErrorHandler);
+    if (aResult == null)
+      return null;
 
     final ICommonsList <Node> ret = new CommonsArrayList <> ();
     final Set <Node> aSeen = Collections.newSetFromMap (new IdentityHashMap <> ());
@@ -149,18 +168,60 @@ public final class XmlPermXPath31Evaluator implements IXPathEvaluator
     return ret;
   }
 
+  @Nullable
+  private static String _evaluateString (@NonNull final Map <Node, IXdmNode> aReverse,
+                                         @NonNull final String sExpression,
+                                         @NonNull final Node aContextNode,
+                                         @Nullable final ProcessingInstruction aDeclaration,
+                                         @NonNull final Map <String, String> aNamespaces,
+                                         @NonNull final Consumer <String> aErrorHandler)
+  {
+    final XdmSequence aResult = _evaluate (aReverse, sExpression, aContextNode, aDeclaration, aNamespaces, aErrorHandler);
+    if (aResult == null)
+      return null;
+    if (aResult.size () != 1)
+    {
+      aErrorHandler.accept ("The XPath 3.1 expression '" + sExpression + "' returns " + aResult.size () + " items instead of one");
+      return null;
+    }
+    try
+    {
+      return Atomizer.getStringValue (aResult.getFirst ());
+    }
+    catch (final XPathException ex)
+    {
+      aErrorHandler.accept ("The result of the XPath 3.1 expression '" + sExpression + "' has no string value: " + ex.getMessage ());
+      return null;
+    }
+  }
+
   @NonNull
   public IXPathDocumentEvaluator createForDocument (@NonNull final Document aDoc)
   {
     final DomNodeMapping aMapping = DomToXdm.convertWithMapping (aDoc, null);
     final Map <Node, IXdmNode> aReverse = _createReverseMapping (aMapping);
-    return (sExpression, aContextNode, aDeclaration, aNamespaces, aErrorHandler) -> _selectNodes (aMapping,
-                                                                                                  aReverse,
-                                                                                                  sExpression,
-                                                                                                  aContextNode,
-                                                                                                  aDeclaration,
-                                                                                                  aNamespaces,
-                                                                                                  aErrorHandler);
+    return new IXPathDocumentEvaluator ()
+    {
+      @Nullable
+      public List <Node> selectNodes (@NonNull final String sExpression,
+                                      @NonNull final Node aContextNode,
+                                      @Nullable final ProcessingInstruction aDeclaration,
+                                      @NonNull final Map <String, String> aNamespaces,
+                                      @NonNull final Consumer <String> aErrorHandler)
+      {
+        return _selectNodes (aMapping, aReverse, sExpression, aContextNode, aDeclaration, aNamespaces, aErrorHandler);
+      }
+
+      @Nullable
+      public String evaluateString (@NonNull final String sExpression,
+                                    @NonNull final Node aContextNode,
+                                    @Nullable final ProcessingInstruction aDeclaration,
+                                    @NonNull final Map <String, String> aNamespaces,
+                                    @NonNull final Consumer <String> aErrorHandler)
+      {
+        return _evaluateString (aReverse, sExpression, aContextNode, aDeclaration, aNamespaces, aErrorHandler);
+      }
+    };
   }
 
   @Override

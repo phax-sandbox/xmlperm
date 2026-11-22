@@ -395,9 +395,23 @@ public final class XmlPermEngine
                   "' cannot be combined");
 
     // Keys with a value
-    for (final String sKey : new String [] { CXmlPerm.KEY_XPATH, CXmlPerm.KEY_NODE, CXmlPerm.KEY_ATTRIBUTE, CXmlPerm.KEY_VARIANTS })
+    for (final String sKey : new String [] { CXmlPerm.KEY_XPATH,
+                                             CXmlPerm.KEY_NODE,
+                                             CXmlPerm.KEY_ATTRIBUTE,
+                                             CXmlPerm.KEY_VARIANTS,
+                                             CXmlPerm.KEY_RECOMPUTE_XPATH,
+                                             CXmlPerm.KEY_RECOMPUTE_VALUE })
       if (aParams.has (sKey) && aParams.getAll (sKey).size () != aParams.getCount (sKey))
         aCtx.error ("The key '" + sKey + "' requires a value");
+    if (aParams.getCount (CXmlPerm.KEY_RECOMPUTE_XPATH) != aParams.getCount (CXmlPerm.KEY_RECOMPUTE_VALUE))
+      aCtx.error ("The keys '" +
+                  CXmlPerm.KEY_RECOMPUTE_XPATH +
+                  "' and '" +
+                  CXmlPerm.KEY_RECOMPUTE_VALUE +
+                  "' must be used in pairs, but there are " +
+                  aParams.getCount (CXmlPerm.KEY_RECOMPUTE_XPATH) +
+                  " and " +
+                  aParams.getCount (CXmlPerm.KEY_RECOMPUTE_VALUE));
 
     // Mutator specific keys
     final ICommonsList <MutatorParam> aMutatorParams = aMutator.getAllParams ();
@@ -471,6 +485,28 @@ public final class XmlPermEngine
         aCtx.warn ("The mutator '" + aMutator.getName () + "' created no variant for " + aTarget.getDisplayName ());
       aDecl.addTarget (new MutationDeclaration.Target (aTarget, aVariants));
     }
+
+    // The values to recompute after the mutation: the n-th xpath with the n-th value
+    if (aParams.has (CXmlPerm.KEY_RECOMPUTE_XPATH))
+    {
+      final ICommonsList <String> aXPaths = aParams.getAll (CXmlPerm.KEY_RECOMPUTE_XPATH);
+      final ICommonsList <String> aValues = aParams.getAll (CXmlPerm.KEY_RECOMPUTE_VALUE);
+      final ICommonsList <XmlPermRecompute.Pair> aPairs = new CommonsArrayList <> ();
+      for (int i = 0; i < aXPaths.size (); ++i)
+        aPairs.add (new XmlPermRecompute.Pair (aXPaths.get (i), aValues.get (i)));
+      aDecl.setRecompute (new XmlPermRecompute (aPairs, aCtx.getNamespaceContext (), aPi.getParentNode ()));
+    }
+  }
+
+  @NonNull
+  private static ICommonsList <DeclarationVariant> _getAllVariants (@NonNull final MutationDeclaration aDecl)
+  {
+    final ICommonsList <DeclarationVariant> ret = new CommonsArrayList <> ();
+    int nVariantIndex = 0;
+    for (final MutationDeclaration.Target aTarget : aDecl.targets ())
+      for (int i = 0; i < aTarget.getVariantCount (); ++i)
+        ret.add (new DeclarationVariant (aTarget, ++nVariantIndex, aTarget.getVariantAt (i)));
+    return ret;
   }
 
   /**
@@ -785,6 +821,39 @@ public final class XmlPermEngine
       for (final MutationDeclaration aDecl : aDecls)
         for (final MutationDeclaration.Target aTarget : aDecl.targets ())
           aTarget.setLocator (TargetLocator.create (aTarget.getTarget ()));
+
+      // Recompute once per variant now, so that errors are errors of the declaration and not of the
+      // generation
+      final IXPathEvaluator aRecomputeXPath = eXPathVersion == EXPathVersion.XPATH_31 ? m_aSettings.getXPath31Evaluator () : null;
+      for (final MutationDeclaration aDecl : aDecls)
+        if (aDecl.hasRecompute ())
+        {
+          final XmlPermRecompute aRecompute = aDecl.getRecompute ();
+          aRecompute.fixContextPath ();
+          final SimpleLocation aLocation = new SimpleLocation (sResourceID, aDecl.getLineNumber (), -1);
+          for (final DeclarationVariant aDV : _getAllVariants (aDecl))
+          {
+            final Document aCopy = (Document) aDoc.cloneNode (true);
+            final Node aContext = aRecompute.resolveContext (aCopy);
+            aDV.variant ().apply (aDV.target ().getLocator ().resolve (aCopy));
+            final ICommonsList <String> aErrors = new CommonsArrayList <> ();
+            if (aRecompute.apply (aContext, aRecomputeXPath, aErrors::add) == null)
+            {
+              aErrorList.add (SingleError.builderError ()
+                                         .errorLocation (aLocation)
+                                         .errorText ("Declaration " +
+                                                     aDecl.getIndex () +
+                                                     ": variant " +
+                                                     aDV.variantIndex () +
+                                                     " '" +
+                                                     aDV.variant ().getName () +
+                                                     "': " +
+                                                     aErrors.getFirstOrNull ())
+                                         .build ());
+              break;
+            }
+          }
+        }
     }
     return new XmlPermAnalysis (sResourceID, aDoc, aDecls, aErrorList, nSeed, eSeedSource, sNotation, eXPathVersion);
   }
@@ -806,18 +875,30 @@ public final class XmlPermEngine
     return analyze (Files.readAllBytes (aPath), aPath.toString (), aPath.toAbsolutePath ().getParent ());
   }
 
+  /**
+   * Recompute the values of a declaration in a document copy.
+   *
+   * @throws IllegalStateException
+   *         if the recompute fails - only possible in combine mode, because each variant on its own
+   *         was recomputed during the analysis
+   */
   @NonNull
-  private static ICommonsList <DeclarationVariant> _getAllVariants (@NonNull final MutationDeclaration aDecl)
+  private static ICommonsList <String> _recompute (@NonNull final MutationDeclaration aDecl,
+                                                   @Nullable final Node aContext,
+                                                   @Nullable final IXPathEvaluator aXPath31)
   {
-    final ICommonsList <DeclarationVariant> ret = new CommonsArrayList <> ();
-    int nVariantIndex = 0;
-    for (final MutationDeclaration.Target aTarget : aDecl.targets ())
-      for (int i = 0; i < aTarget.getVariantCount (); ++i)
-        ret.add (new DeclarationVariant (aTarget, ++nVariantIndex, aTarget.getVariantAt (i)));
+    final XmlPermRecompute aRecompute = aDecl.getRecompute ();
+    if (aRecompute == null || aContext == null)
+      return new CommonsArrayList <> ();
+    final ICommonsList <String> aErrors = new CommonsArrayList <> ();
+    final ICommonsList <String> ret = aRecompute.apply (aContext, aXPath31, aErrors::add);
+    if (ret == null)
+      throw new IllegalStateException ("Declaration " + aDecl.getIndex () + ": " + aErrors.getFirstOrNull ());
     return ret;
   }
 
   private static <EX extends Exception> long _generateSingle (@NonNull final XmlPermAnalysis aAnalysis,
+                                                              @Nullable final IXPathEvaluator aXPath31,
                                                               @NonNull final IThrowingConsumer <? super MutationResult, EX> aConsumer) throws EX
   {
     final Document aBaseDoc = aAnalysis.getDocument ();
@@ -826,7 +907,10 @@ public final class XmlPermEngine
       for (final DeclarationVariant aDV : _getAllVariants (aDecl))
       {
         final Document aCopy = (Document) aBaseDoc.cloneNode (true);
+        // The context of the recompute is resolved before the variant changes the structure
+        final Node aContext = aDecl.hasRecompute () ? aDecl.getRecompute ().resolveContext (aCopy) : null;
         aDV.variant ().apply (aDV.target ().getLocator ().resolve (aCopy));
+        final ICommonsList <String> aRecomputed = _recompute (aDecl, aContext, aXPath31);
         aConsumer.accept (new MutationResult (++nIndex,
                                               false,
                                               new CommonsArrayList <> (new MutationResult.AppliedMutation (aDecl,
@@ -834,13 +918,15 @@ public final class XmlPermEngine
                                                                                                            aDV.variant ()
                                                                                                               .getName (),
                                                                                                            aDV.variant ()
-                                                                                                              .isKnownInvalid ())),
+                                                                                                              .isKnownInvalid (),
+                                                                                                           aRecomputed)),
                                               aCopy));
       }
     return nIndex;
   }
 
   private static <EX extends Exception> long _generateCombined (@NonNull final XmlPermAnalysis aAnalysis,
+                                                                @Nullable final IXPathEvaluator aXPath31,
                                                                 @NonNull final IThrowingConsumer <? super MutationResult, EX> aConsumer) throws EX
   {
     final Document aBaseDoc = aAnalysis.getDocument ();
@@ -869,18 +955,25 @@ public final class XmlPermEngine
 
       // Resolve all targets before the first mutation changes the structure
       final ICommonsList <MutationTarget> aTargets = new CommonsArrayList <> (nDecls);
+      final ICommonsList <Node> aContexts = new CommonsArrayList <> (nDecls);
       for (int i = 0; i < nDecls; ++i)
+      {
         aTargets.add (aAllVariants.get (i).get (aPos[i]).target ().getLocator ().resolve (aCopy));
+        aContexts.add (aDecls.get (i).hasRecompute () ? aDecls.get (i).getRecompute ().resolveContext (aCopy) : null);
+      }
 
+      for (int i = 0; i < nDecls; ++i)
+        aAllVariants.get (i).get (aPos[i]).variant ().apply (aTargets.get (i));
+      // Recompute after all variants were applied, in the order of the declarations
       final ICommonsList <MutationResult.AppliedMutation> aApplied = new CommonsArrayList <> (nDecls);
       for (int i = 0; i < nDecls; ++i)
       {
         final DeclarationVariant aDV = aAllVariants.get (i).get (aPos[i]);
-        aDV.variant ().apply (aTargets.get (i));
         aApplied.add (new MutationResult.AppliedMutation (aDecls.get (i),
                                                           aDV.variantIndex (),
                                                           aDV.variant ().getName (),
-                                                          aDV.variant ().isKnownInvalid ()));
+                                                          aDV.variant ().isKnownInvalid (),
+                                                          _recompute (aDecls.get (i), aContexts.get (i), aXPath31)));
       }
       aConsumer.accept (new MutationResult (++nIndex, true, aApplied, aCopy));
 
@@ -925,7 +1018,9 @@ public final class XmlPermEngine
     ValueEnforcer.notNull (aConsumer, "Consumer");
     ValueEnforcer.isFalse (aAnalysis.hasErrors (), "The analysis contains errors");
 
-    return m_aSettings.isCombine () ? _generateCombined (aAnalysis, aConsumer) : _generateSingle (aAnalysis, aConsumer);
+    final IXPathEvaluator aXPath31 = aAnalysis.getXPathVersion () == EXPathVersion.XPATH_31 ? m_aSettings.getXPath31Evaluator () : null;
+    return m_aSettings.isCombine () ? _generateCombined (aAnalysis, aXPath31, aConsumer)
+                                    : _generateSingle (aAnalysis, aXPath31, aConsumer);
   }
 
   /**

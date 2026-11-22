@@ -169,6 +169,8 @@ public final class XmlPermReportJsonWriter
                                                          .add ("name", aMutation.name ());
       if (aMutation.knownInvalid ())
         aMutationJson.add ("knownInvalid", true);
+      if (aMutation.recomputed ().isNotEmpty ())
+        aMutationJson.add ("recomputed", _getStringArray (aMutation.recomputed ()));
       aMutations.add (aMutationJson);
     }
     final IJsonObject ret = new JsonObject ().add ("file", aDoc.file ())

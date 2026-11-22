@@ -28,12 +28,17 @@ import static org.junit.Assert.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.junit.Test;
+import org.w3c.dom.Node;
+import org.w3c.dom.ProcessingInstruction;
 
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.xmlperm.api.IXPathDocumentEvaluator;
 import com.helger.xmlperm.core.mutator.EmptyMutator;
 import com.helger.xmlperm.core.mutator.RemoveMutator;
 
@@ -261,6 +266,39 @@ public final class XmlPermEngineTest
   }
 
   @Test
+  public void testRecompute ()
+  {
+    // Pairs in order: the second value sees the first recomputed value
+    final String sChain = "<r>\n" +
+                          "  <?xmlperm mutator=\"values\" values=\"5, 7\" recompute-xpath=\"sum\" recompute-value=\"l[1] + l[2]\" recompute-xpath=\"total\" recompute-value=\"sum * 2\"?>\n" +
+                          "  <l>1</l>\n  <l>2</l>\n  <sum>3</sum>\n  <total>6</total>\n</r>";
+    XmlPermTestHelper.assertResults (sChain,
+                                     "<r>\n  <l>5</l>\n  <l>2</l>\n  <sum>7</sum>\n  <total>14</total>\n</r>",
+                                     "<r>\n  <l>7</l>\n  <l>2</l>\n  <sum>9</sum>\n  <total>18</total>\n</r>");
+    final ICommonsList <MutationResult> aResults = new XmlPermEngine ().generateAll (sChain.getBytes (StandardCharsets.UTF_8), null);
+    assertEquals (new CommonsArrayList <> ("sum = '7'", "total = '14'"), aResults.get (0).getAllAppliedMutations ().get (0).recomputed ());
+    // The variant name is not changed, so that 'variants' can select it
+    assertEquals ("value '5'", aResults.get (0).getAllAppliedMutations ().get (0).variantName ());
+
+    // An attribute, with the parent of the declaration as context
+    XmlPermTestHelper.assertResults ("<r n=\"0\"><?xmlperm mutator=\"values\" values=\"3\" recompute-xpath=\"@n\" recompute-value=\"count(*) + a\"?><a>1</a></r>",
+                                     "<r n=\"4\"><a>3</a></r>");
+    // After a structural change
+    XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"remove\" recompute-xpath=\"sum\" recompute-value=\"sum(l)\"?>\n  <l>1</l>\n  <l>2</l>\n  <sum>3</sum>\n</r>",
+                                     "<r>\n  <l>2</l>\n  <sum>2</sum>\n</r>");
+
+    // Errors are found during the analysis
+    assertSingleError ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\"sum\"?><l>1</l><sum>1</sum></r>",
+                       "The keys 'recompute-xpath' and 'recompute-value' must be used in pairs, but there are 1 and 0");
+    assertSingleError ("<r><?xmlperm mutator=\"values\" values=\"5\" recompute-xpath=\"nope\" recompute-value=\"1\"?><l>1</l></r>",
+                       "Declaration 1: variant 1 'value '5'': The expression 'nope' of 'recompute-xpath' selects no node");
+    assertSingleError ("<r><?xmlperm mutator=\"values\" values=\"5\" recompute-xpath=\".\" recompute-value=\"1\"?><l>1</l></r>",
+                       "The element 'r' selected by '.' has child elements, so its value cannot be recomputed");
+    assertSingleError ("<r><?xmlperm mutator=\"values\" values=\"5\" recompute-xpath=\"l\" recompute-value=\"(\"?><l>1</l></r>",
+                       "Failed to evaluate the XPath expression '('");
+  }
+
+  @Test
   public void testNotation ()
   {
     final String sBody = "<r>\n  <?xmute mutator=\"remove\"?>\n  <a/>\n  <?xmlperm mutator=\"remove\"?>\n  <b/>\n</r>";
@@ -345,7 +383,26 @@ public final class XmlPermEngineTest
     final AtomicInteger aCalls = new AtomicInteger ();
     final XmlPermSettings aSettings = new XmlPermSettings ().setXPath31Evaluator (aDoc -> {
       aCalls.incrementAndGet ();
-      return (sExpr, aCtxNode, aDecl, aNS, aErr) -> List.of (aCtxNode.getLastChild ());
+      return new IXPathDocumentEvaluator ()
+      {
+        public List <Node> selectNodes (final String sExpr,
+                                        final Node aCtxNode,
+                                        final ProcessingInstruction aDecl,
+                                        final Map <String, String> aNS,
+                                        final Consumer <String> aErr)
+        {
+          return List.of (aCtxNode.getLastChild ());
+        }
+
+        public String evaluateString (final String sExpr,
+                                      final Node aCtxNode,
+                                      final ProcessingInstruction aDecl,
+                                      final Map <String, String> aNS,
+                                      final Consumer <String> aErr)
+        {
+          return null;
+        }
+      };
     });
     final XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze ("<?xmlperm xpath-version=\"3.1\"?><r>" +
                                                                  "<?xmute mutator=\"remove\" xpath=\"x\"?>" +

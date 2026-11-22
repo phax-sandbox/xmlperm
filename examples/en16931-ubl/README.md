@@ -21,7 +21,7 @@ be built (`mvn install` in the project root, or `CLI_JAR=... run.sh`).
 
 Files of the use case itself:
 
-* `ubl-tc434-example4-annotated.xml` - the invoice with 41 declarations (plus the document declaration)
+* `ubl-tc434-example4-annotated.xml` - the invoice with 43 declarations (plus the document declaration)
 * `run.sh` - runs the hand annotated invoice (step 4): writes its documents and the JSON report
   `xmlperm-report.json` to `target/ubl-tc434-example4-annotated`
 * `annotate.sh` - annotates the source invoices automatically (step 5): writes `covered/<name>-covered.xml` for
@@ -115,6 +115,8 @@ Rules for writing the declarations:
 | `line-remove` | `remove` | first `cac:InvoiceLine` | valid | BR-CO-10 BR-S-08 | | lines sum 3000; 25 % lines sum 500 |
 | `line-id-missing` | `remove` | line `cbc:ID` | invalid | BR-21 | | `1..1` in UBL |
 | `unit-code-invalid` | `values` `EACH, ea` on `@unitCode` | `cbc:InvoicedQuantity` | valid | BR-CL-23 | | not in UN/ECE Rec 20/21 |
+| `line-amount-recomputed` | `values` `1500.00`, line total recomputed | line `cbc:LineExtensionAmount` | valid | BR-CO-13 | BR-CO-10 | `recompute-xpath`/`-value`: the sum of the lines becomes 4500, so BR-CO-10 holds; `TaxExclusiveAmount` stays 4000 |
+| `line-amount-recomputed-chain` | as before, and `TaxExclusiveAmount` recomputed from the line total | line `cbc:LineExtensionAmount` | valid | BR-CO-15 | BR-CO-10 BR-CO-13 | two pairs in order; now the total with VAT (4675) no longer matches |
 | `line-amount-decimals` | `values` `1000.001` | line `cbc:LineExtensionAmount` | valid | BR-DEC-23 UBL-DT-01 | BR-CO-10 | BR-CO-10 rounds the sum to two decimals |
 | `item-description-twice` | `duplicate` | `cbc:Description` | valid | UBL-SR-50 | | `0..n` in UBL, `count(...) <= 1` in the binding |
 | `item-name-missing` | `remove` | item `cbc:Name` | valid | BR-25 | | |
@@ -123,19 +125,19 @@ Rules for writing the declarations:
 ## Step 4 - Run
 
 ```bash
-examples/en16931-ubl/run.sh   # write the 100 documents and xmlperm-report.json to target/ubl-tc434-example4-annotated
+examples/en16931-ubl/run.sh   # write the 102 documents and xmlperm-report.json to target/ubl-tc434-example4-annotated
 ```
 
 The JSON report (see the wiki page "Report") lists per document the mutation, the XSD verdict with its errors and
 the fired Schematron rules - e.g. for `spec-id-missing` the fired rule `BR-01` with its location and text.
 
-Result: 41 declarations, 100 documents, **all 100 meet their expectations** (XSD and Schematron), in about
+Result: 43 declarations, 102 documents, **all 102 meet their expectations** (XSD and Schematron), in about
 1.5 seconds including the Schematron conversion.
 
 Checks that the result is real:
 
 * The fired rule IDs in the report match the derived ones document by document, including the cases where a
-  rule must *not* fire (`line-amount-decimals`, `vat-total-currency`, `currency-other`).
+  rule must *not* fire (`line-amount-decimals`, `line-amount-recomputed`, `vat-total-currency`, `currency-other`).
 * Negative control: a copy with two deliberately wrong claims (`spec-id-missing` claiming BR-02,
   `line-remove` claiming `schema-invalid`) reports exactly those two documents as failures.
 * The encoded variants were written in their encoding (UTF-16 starts with `FE FF`) and both validators read
@@ -321,7 +323,7 @@ The setup works, but these points have to be decided before it can run in the Ma
   `b17b269`, which is not a release tag - pin them to a release when updating.
 * **Converter**: with SchXslt2 it fails today (F1); the test should use SchXslt2 once ph-schematron is fixed,
   because that is the default of the CLI.
-* **What to assert**: exit code 0, the number of documents (100), and - to catch silent changes - the fired
+* **What to assert**: exit code 0, the number of documents (102), and - to catch silent changes - the fired
   rule IDs per document from the report, compared with a checked-in expectation.
 * **More of the same**: the credit note example (`ubl-tc434-creditnote1.xml`) and a CII example with the CII
   Schematron would cover the other syntax and `cn:CreditNote` contexts.

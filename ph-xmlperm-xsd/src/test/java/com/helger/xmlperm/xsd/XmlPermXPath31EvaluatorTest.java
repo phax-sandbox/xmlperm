@@ -77,6 +77,25 @@ public final class XmlPermXPath31EvaluatorTest
   }
 
   @Test
+  public void testRecompute ()
+  {
+    // Decimal arithmetic and rounding of XPath 3.1, the default namespace for unprefixed names; the
+    // second pair sees the value of the first
+    final String sXML = DECL +
+                        "<inv xmlns=\"urn:i\">" +
+                        "<?xmlperm mutator=\"values\" values=\"10.005\" xpath=\"line[1]/amt\"" +
+                        " recompute-xpath=\"total\" recompute-value=\"round-half-to-even(sum(line/amt ! xs:decimal(.)), 2)\"" +
+                        " recompute-xpath=\"due\" recompute-value=\"xs:decimal(total) - 1\"?>" +
+                        "<line><amt>1.50</amt></line><line><amt>2.25</amt></line><total>3.75</total><due>2.75</due></inv>";
+    assertEquals (new CommonsArrayList <> ("<inv xmlns=\"urn:i\"><line><amt>10.005</amt></line><line><amt>2.25</amt></line><total>12.26</total><due>11.26</due></inv>"),
+                  _generate (sXML));
+    // The copy contains no declarations, so $pi is not available
+    assertTrue (_singleError (DECL + "<r><?xmlperm mutator=\"remove\" recompute-xpath=\"n\" recompute-value=\"$pi\"?><a/><n/></r>").contains ("Failed to evaluate the XPath 3.1 expression '$pi'"));
+    // The value must be one item
+    assertTrue (_singleError (DECL + "<r><?xmlperm mutator=\"remove\" recompute-xpath=\"n\" recompute-value=\"(1, 2)\"?><a/><n/></r>").contains ("returns 2 items instead of one"));
+  }
+
+  @Test
   public void testDefaultNamespace ()
   {
     // Unprefixed element names use the default namespace in scope - not possible with XPath 1.0

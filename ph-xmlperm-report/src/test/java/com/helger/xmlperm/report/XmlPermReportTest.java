@@ -50,9 +50,9 @@ public final class XmlPermReportTest
 {
   private static final String XML = "<?xmlperm seed=\"7\"?>\n" +
                                     "<r>\n" +
-                                    "  <?xmute mutator=\"number\" mode=\"boundary\" max-inclusive=\"10\" id=\"n1\" description=\"Amount\"?>\n" +
+                                    "  <?xmlperm mutator=\"number\" mode=\"boundary\" max-inclusive=\"10\" id=\"n1\" description=\"Amount\"?>\n" +
                                     "  <a>5</a>\n" +
-                                    "  <?xmute mutator=\"remove\" schema-valid?>\n" +
+                                    "  <?xmlperm mutator=\"remove\" schema-valid recompute-xpath=\"a\" recompute-value=\"count(*)\"?>\n" +
                                     "  <b/>\n" +
                                     "</r>";
 
@@ -142,6 +142,9 @@ public final class XmlPermReportTest
     assertEquals ("derived", aDocs.getObjectAtIndex (1).getAsString ("schemaExpectationSource"));
     assertTrue (aDocs.getObjectAtIndex (1).getAsArray ("mutations").getObjectAtIndex (0).getAsBoolean ("knownInvalid"));
     assertEquals ("declared", aDocs.getObjectAtIndex (2).getAsString ("schemaExpectationSource"));
+    // The value recomputed after the removal of b
+    assertEquals ("a = '1'", aDocs.getObjectAtIndex (2).getAsArray ("mutations").getObjectAtIndex (0).getAsArray ("recomputed").getAsString (0));
+    assertFalse (aDocs.getObjectAtIndex (0).getAsArray ("mutations").getObjectAtIndex (0).containsKey ("recomputed"));
     assertEquals ("cvc-x",
                   aDocs.getObjectAtIndex (0).getAsObject ("xsd").getAsArray ("errors").getObjectAtIndex (0).getAsString ("code"));
 
@@ -162,6 +165,7 @@ public final class XmlPermReportTest
     assertTrue (sXml, sXml.contains ("schemaExpectationSource=\"derived\""));
     assertTrue (sXml, sXml.contains ("Bad &lt;value&gt; &amp; more"));
     assertTrue (sXml, sXml.contains ("<toFire>BR-01</toFire>"));
+    assertTrue (sXml, sXml.contains ("<recomputed>a = "));
 
     final XsdSchema aSchema = XsdSchema.compileFiles (List.of (Path.of ("src/main/resources/" + CXmlPermReport.XSD_PATH)),
                                                       EXsdVersion.V10,

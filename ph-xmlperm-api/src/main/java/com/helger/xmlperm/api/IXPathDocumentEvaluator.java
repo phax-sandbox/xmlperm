@@ -26,12 +26,12 @@ import org.w3c.dom.Node;
 import org.w3c.dom.ProcessingInstruction;
 
 /**
- * Evaluates <code>xpath</code> expressions on one document, created by
- * {@link IXPathEvaluator#createForDocument(org.w3c.dom.Document)}. Not thread-safe.
+ * Evaluates <code>xpath</code> and <code>recompute-*</code> expressions on one document, created by
+ * {@link IXPathEvaluator#createForDocument(org.w3c.dom.Document)}. The document must not change
+ * while the evaluator is used. Not thread-safe.
  *
  * @author Philip Helger
  */
-@FunctionalInterface
 public interface IXPathDocumentEvaluator
 {
   /**
@@ -42,8 +42,8 @@ public interface IXPathDocumentEvaluator
    * @param aContextNode
    *        The context node: the parent of the declaration. May not be <code>null</code>.
    * @param aDeclaration
-   *        The declaration, the value of the variable <code>$pi</code>. May not be
-   *        <code>null</code>.
+   *        The declaration, the value of the variable <code>$pi</code>. May be <code>null</code> if
+   *        the declaration is not part of the document - then <code>$pi</code> is not declared.
    * @param aNamespaces
    *        The namespace bindings in scope at the declaration, prefix to URI; the empty prefix is
    *        the default namespace. May not be <code>null</code>.
@@ -54,7 +54,32 @@ public interface IXPathDocumentEvaluator
   @Nullable
   List <Node> selectNodes (@NonNull String sExpression,
                            @NonNull Node aContextNode,
-                           @NonNull ProcessingInstruction aDeclaration,
+                           @Nullable ProcessingInstruction aDeclaration,
                            @NonNull Map <String, String> aNamespaces,
                            @NonNull Consumer <String> aErrorHandler);
+
+  /**
+   * Evaluate an expression to the string value of its single item, like <code>fn:string</code>.
+   *
+   * @param sExpression
+   *        The expression. May not be <code>null</code>.
+   * @param aContextNode
+   *        The context node. May not be <code>null</code>.
+   * @param aDeclaration
+   *        The value of the variable <code>$pi</code>. May be <code>null</code> - then
+   *        <code>$pi</code> is not declared.
+   * @param aNamespaces
+   *        The namespace bindings, prefix to URI; the empty prefix is the default namespace. May not
+   *        be <code>null</code>.
+   * @param aErrorHandler
+   *        Receives errors of the expression, and an error if the result is not exactly one item.
+   *        May not be <code>null</code>.
+   * @return The string value, or <code>null</code> if an error was reported.
+   */
+  @Nullable
+  String evaluateString (@NonNull String sExpression,
+                         @NonNull Node aContextNode,
+                         @Nullable ProcessingInstruction aDeclaration,
+                         @NonNull Map <String, String> aNamespaces,
+                         @NonNull Consumer <String> aErrorHandler);
 }

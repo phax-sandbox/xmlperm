@@ -111,6 +111,7 @@ public final class MutationDeclaration
   private IMutatorSpi m_aMutator;
   private final ICommonsList <Target> m_aTargets = new CommonsArrayList <> ();
   private boolean m_bHasErrors = false;
+  private XmlPermRecompute m_aRecompute;
 
   MutationDeclaration (@Nonnegative final int nIndex,
                        @NonNull final String sPiTarget,
@@ -253,6 +254,28 @@ public final class MutationDeclaration
   public IMutatorSpi getMutator ()
   {
     return m_aMutator;
+  }
+
+  /**
+   * @return The <code>recompute-*</code> pairs, <code>null</code> if the declaration has none.
+   */
+  @Nullable
+  XmlPermRecompute getRecompute ()
+  {
+    return m_aRecompute;
+  }
+
+  /**
+   * @return <code>true</code> if the declaration recomputes values after its mutation.
+   */
+  public boolean hasRecompute ()
+  {
+    return m_aRecompute != null;
+  }
+
+  void setRecompute (@NonNull final XmlPermRecompute aRecompute)
+  {
+    m_aRecompute = aRecompute;
   }
 
   void setMutator (@NonNull final IMutatorSpi aMutator)
