@@ -95,8 +95,8 @@ public final class CXmlPerm
   public static final String KEY_VARIANTS = "variants";
   /**
    * Optional XPath expression selecting the elements or attributes whose value is recomputed after
-   * the mutation was applied. May be repeated; the n-th key pairs with the n-th
-   * {@link #KEY_RECOMPUTE_VALUE}, and the pairs are applied in order.
+   * the mutation was applied. Must be followed directly by its {@link #KEY_RECOMPUTE_VALUE}. May be
+   * repeated as pairs, which are applied in order.
    */
   public static final String KEY_RECOMPUTE_XPATH = "recompute-xpath";
   /**

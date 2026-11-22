@@ -53,7 +53,7 @@ Model and SPI: `IMutatorSpi` (ServiceLoader), `IMutationTarget`, `IMutationVaria
   (StAX reports the PI end; the start line is derived by counting newlines in the PI data).
 - After a successful analysis the declaration PIs (plus preceding whitespace-only text) are removed from the
   analysed DOM, and each target's position is stored as a `TargetLocator` (child index path).
-- `recompute-xpath`/`recompute-value` (common keys, repeatable, paired by position; `XmlPermRecompute`): after the
+- `recompute-xpath`/`recompute-value` (common keys, always an adjacent pair - `_validateRecomputePairs` checks the key order, not just the counts; pairs repeatable; `XmlPermRecompute`): after the
   variant is applied, the value (string of one item) is written to the selected elements/attributes, pair by pair,
   context = the declaration's parent (child index path resolved in the copy before the variant), no `$pi`. XPath 3.1
   re-creates the XDM snapshot per pair (`IXPathDocumentEvaluator.evaluateString`, declaration nullable). The analysis

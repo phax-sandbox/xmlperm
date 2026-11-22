@@ -288,8 +288,24 @@ public final class XmlPermEngineTest
                                      "<r>\n  <l>2</l>\n  <sum>2</sum>\n</r>");
 
     // Errors are found during the analysis
+    // The keys always come as pairs: recompute-value directly after its recompute-xpath
     assertSingleError ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\"sum\"?><l>1</l><sum>1</sum></r>",
-                       "The keys 'recompute-xpath' and 'recompute-value' must be used in pairs, but there are 1 and 0");
+                       "The key 'recompute-xpath' of pair 1 has no 'recompute-value'");
+    assertSingleError ("<r><?xmlperm mutator=\"remove\" recompute-value=\"1\"?><l>1</l><sum>1</sum></r>",
+                       "The key 'recompute-value' must follow directly after a 'recompute-xpath'");
+    // Another key in between: the xpath has no value, and the value has no xpath
+    assertEquals (new CommonsArrayList <> ("Declaration 1: The key 'recompute-xpath' of pair 1 must be followed directly by 'recompute-value', not by 'id'",
+                                           "Declaration 1: The key 'recompute-value' must follow directly after a 'recompute-xpath'"),
+                  XmlPermTestHelper.getErrors ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\"sum\" id=\"x\" recompute-value=\"1\"?><l>1</l><sum>1</sum></r>"));
+    // Equal counts are not enough: the second xpath comes before the first value
+    final ICommonsList <String> aSwapped = XmlPermTestHelper.getErrors ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\"sum\" recompute-xpath=\"sum\" recompute-value=\"1\" recompute-value=\"2\"?><l>1</l><sum>1</sum></r>");
+    assertEquals (aSwapped.toString (), 2, aSwapped.size ());
+    assertTrue (aSwapped.get (0), aSwapped.get (0).contains ("The key 'recompute-xpath' of pair 1 must be followed directly by 'recompute-value', not by 'recompute-xpath'"));
+    assertTrue (aSwapped.get (1), aSwapped.get (1).contains ("The key 'recompute-value' must follow directly after a 'recompute-xpath'"));
+    assertSingleError ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\"sum\" recompute-value?><l>1</l><sum>1</sum></r>",
+                       "The key 'recompute-value' requires a value");
+    assertSingleError ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\" \" recompute-value=\"1\"?><l>1</l><sum>1</sum></r>",
+                       "The key 'recompute-xpath' requires a value");
     assertSingleError ("<r><?xmlperm mutator=\"values\" values=\"5\" recompute-xpath=\"nope\" recompute-value=\"1\"?><l>1</l></r>",
                        "Declaration 1: variant 1 'value '5'': The expression 'nope' of 'recompute-xpath' selects no node");
     assertSingleError ("<r><?xmlperm mutator=\"values\" values=\"5\" recompute-xpath=\".\" recompute-value=\"1\"?><l>1</l></r>",

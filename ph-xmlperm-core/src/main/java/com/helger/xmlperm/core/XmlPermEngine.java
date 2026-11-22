@@ -365,6 +365,56 @@ public final class XmlPermEngine
                     StringImplode.imploder ().source (aVariants, x -> "'" + x.getName () + "'").separator (", ").build ());
     return aVariants.getAll (x -> aNames.contains (x.getName ()));
   }
+  /**
+   * Check that every <code>recompute-xpath</code> is directly followed by its
+   * <code>recompute-value</code>, and that both have a value that is not blank.
+   */
+  private static void _validateRecomputePairs (@NonNull final MutationParameters aParams, @NonNull final MutationContext aCtx)
+  {
+    int nPair = 0;
+    boolean bOpen = false;
+    for (final MutationParameters.Entry aEntry : aParams.getAllEntries ())
+    {
+      final String sKey = aEntry.key ();
+      final boolean bXPath = CXmlPerm.KEY_RECOMPUTE_XPATH.equals (sKey);
+      final boolean bValue = CXmlPerm.KEY_RECOMPUTE_VALUE.equals (sKey);
+      if (bOpen && !bValue)
+      {
+        aCtx.error ("The key '" +
+                    CXmlPerm.KEY_RECOMPUTE_XPATH +
+                    "' of pair " +
+                    nPair +
+                    " must be followed directly by '" +
+                    CXmlPerm.KEY_RECOMPUTE_VALUE +
+                    "', not by '" +
+                    sKey +
+                    "'");
+        bOpen = false;
+      }
+      if (bXPath)
+      {
+        nPair++;
+        bOpen = true;
+      }
+      else
+        if (bValue)
+        {
+          if (bOpen)
+            bOpen = false;
+          else
+            aCtx.error ("The key '" +
+                        CXmlPerm.KEY_RECOMPUTE_VALUE +
+                        "' must follow directly after a '" +
+                        CXmlPerm.KEY_RECOMPUTE_XPATH +
+                        "'");
+        }
+      if ((bXPath || bValue) && aEntry.value () != null && aEntry.value ().isBlank ())
+        aCtx.error ("The key '" + sKey + "' requires a value");
+    }
+    if (bOpen)
+      aCtx.error ("The key '" + CXmlPerm.KEY_RECOMPUTE_XPATH + "' of pair " + nPair + " has no '" + CXmlPerm.KEY_RECOMPUTE_VALUE + "'");
+  }
+
   private static void _validateKeys (@NonNull final MutationParameters aParams,
                                      @NonNull final IMutatorSpi aMutator,
                                      @NonNull final MutationContext aCtx)
@@ -403,15 +453,7 @@ public final class XmlPermEngine
                                              CXmlPerm.KEY_RECOMPUTE_VALUE })
       if (aParams.has (sKey) && aParams.getAll (sKey).size () != aParams.getCount (sKey))
         aCtx.error ("The key '" + sKey + "' requires a value");
-    if (aParams.getCount (CXmlPerm.KEY_RECOMPUTE_XPATH) != aParams.getCount (CXmlPerm.KEY_RECOMPUTE_VALUE))
-      aCtx.error ("The keys '" +
-                  CXmlPerm.KEY_RECOMPUTE_XPATH +
-                  "' and '" +
-                  CXmlPerm.KEY_RECOMPUTE_VALUE +
-                  "' must be used in pairs, but there are " +
-                  aParams.getCount (CXmlPerm.KEY_RECOMPUTE_XPATH) +
-                  " and " +
-                  aParams.getCount (CXmlPerm.KEY_RECOMPUTE_VALUE));
+    _validateRecomputePairs (aParams, aCtx);
 
     // Mutator specific keys
     final ICommonsList <MutatorParam> aMutatorParams = aMutator.getAllParams ();
