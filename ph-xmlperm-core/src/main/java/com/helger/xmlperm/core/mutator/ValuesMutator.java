@@ -43,8 +43,10 @@ public final class ValuesMutator extends AbstractCharacterDataMutator
   /** The default separator of the values */
   public static final String DEFAULT_SEPARATOR = ",";
 
-  private static final String PARAM_VALUES = "values";
-  private static final String PARAM_SEPARATOR = "separator";
+  /** The key <code>values</code> */
+  public static final String PARAM_VALUES = "values";
+  /** The key <code>separator</code> */
+  public static final String PARAM_SEPARATOR = "separator";
   private static final String PARAM_TRIM = "trim";
 
   /**

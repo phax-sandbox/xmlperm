@@ -125,6 +125,11 @@
         <artifactId>ph-xmlperm-coverage</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>com.helger.xmlperm</groupId>
+        <artifactId>ph-xmlperm-schematron-coverage</artifactId>
+        <version>${project.version}</version>
+      </dependency>
 
       <dependency>
         <groupId>com.helger.schematron</groupId>
@@ -192,6 +197,7 @@
     <module>ph-xmlperm-genericode</module>
     <module>ph-xmlperm-schematron</module>
     <module>ph-xmlperm-coverage</module>
+    <module>ph-xmlperm-schematron-coverage</module>
     <module>ph-xmlperm-cli</module>
   </modules>
 </project>

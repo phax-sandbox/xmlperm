@@ -21,10 +21,14 @@ The project is "XMLPerm" (XML permutations). GitHub repository `phax/xmlperm`, M
 ## Architecture
 
 **Dependency flow:** `ph-xmlperm-api` <- `ph-xmlperm-core` <- `ph-xmlperm-xsd`, `ph-xmlperm-report`,
-`ph-xmlperm-genericode` and `ph-xmlperm-schematron` (each on core only), `ph-xmlperm-coverage` (on xsd) <- `ph-xmlperm-cli`. Schematron expectations
+`ph-xmlperm-genericode` and `ph-xmlperm-schematron` (each on core only), `ph-xmlperm-coverage` (on xsd),
+`ph-xmlperm-schematron-coverage` (on coverage and schematron) <- `ph-xmlperm-cli`. Schematron expectations
 (`schematron-valid`/`-invalid`, rule IDs separated by whitespace; `MutationDeclaration.getSchematron*RuleIDs`,
 combined per document in `MutationResult.getSchematronRuleIDsToFire`/`NotToFire`) are evaluated by
-`ph-xmlperm-schematron`.
+`ph-xmlperm-schematron`; a Schematron error never meets the expectation (`SchematronCheckResult.isExpectationMet`),
+and the CLI checks the Schematron only for documents whose XSD verdict is not invalid (the Schematron expects
+schema-valid input). The common key `variants` (repeatable, one exact variant name per key) selects variants of a
+declaration (`XmlPermEngine._selectVariants`); the Schematron coverage splits declarations with it.
 
 ### ph-xmlperm-bom
 BOM of all library modules. Add new library modules here; a CLI module is deliberately not part of it.
@@ -134,6 +138,20 @@ CLI chooses them. Fired rules = SVRL failed asserts + successful reports (`SVRLH
 `-schxslt2`, `-isosch`, `-xslt` and `-phoxtrot` only - no Saxon in the shaded JAR. ph-schematron 11.0.0 builds against
 phoxtrot 0.3.0; the parent manages `phoxtrot-xslt` at `phoxtrot.version` so all phoxtrot modules converge.
 
+### ph-xmlperm-schematron-coverage
+`XmlPermSchematronCoverageGenerator` needs an XSD (no duplicate mutations of the XSD coverage, Schematron expects
+schema-valid input) and a Schematron-clean input. It runs `XmlPermCoverageGenerator`, reads the Schematrons with
+ph-schematron-model (`XmlPermSchematronRules`, `PSPreprocessor` with the own `XPathQueryBindingTransform` - no Saxon),
+evaluates rule contexts as `//(context)` with `XmlPermXPath31Evaluator` (first matching rule per pattern), recognises
+the test forms in the text (`SchematronTestShape`: exists, not empty, count, code list, decimals, comparison) and
+derives candidate declarations at the first context node. Candidates are run in one document; a claim is kept only for
+schema-valid documents that the Schematron confirms. Documents byte-identical (SHA-256) to an XSD coverage variant
+become claims of that declaration (split with `variants`, ids `coverage-Na`, `-Nb`), the others new `sch-coverage-N`
+declarations. Code lists use `values` (not `enumeration`, whose stated codes would claim XSD invalidity). The
+result has a status per assertion (`ESchematronCoverageStatus`). Tests: exact expectations on own resources and the
+EN 16931 example (`../examples/en16931-ubl`), both run every claim end to end - keep that. Backlog: arithmetic
+rules ("observed" claims), absence rules `not(path)`.
+
 ### ph-xmlperm-genericode
 `GenericodeCodeListLoader` implements the api `ICodeListLoaderSpi` (ServiceLoader, format `genericode` = key of the
 `enumeration` mutator) with ph-genericode (genericode 1.0, `Genericode10CodeListMarshaller`; column by ID, default
@@ -170,9 +188,11 @@ declaration and final newline stripped). Expectations are derived from the rules
 
 `examples/` holds real world use cases, not part of the Maven build. `examples/en16931-ubl` annotates an EN 16931
 example invoice and validates the documents with the UBL 2.1 XSD and the EN 16931 Schematron; all inputs (XSDs,
-Schematrons, invoice) are copied into the folder; `run.sh` (hand annotated invoice) and `annotate.sh` (schema coverage
-of `xml/*.xml` into `covered/`) share `common.sh` and only need the CLI JAR, and its `README.md` documents the
-derivation of every expectation and the findings. Expectations there are derived from the rule tests, like in the
+Schematrons, invoices) are copied into the folder; `run.sh` (hand annotated invoice) and `annotate.sh` (schema and
+Schematron coverage of `xml/*.xml` into `covered/`, including the bad example `example2-bad.xml`) share `common.sh`,
+only need the CLI JAR and both write the documents and the JSON report to the git-ignored `target/<name>` (reports
+contain absolute paths, so they are not checked in). Its `README.md` documents the derivation of every expectation,
+the comparison of the hand and the generated claims, and the findings. Expectations there are derived from the rule tests, like in the
 mutator tests.
 
 ## Documentation

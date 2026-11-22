@@ -63,6 +63,10 @@
       <groupId>com.helger.xmlperm</groupId>
       <artifactId>ph-xmlperm-coverage</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.helger.xmlperm</groupId>
+      <artifactId>ph-xmlperm-schematron-coverage</artifactId>
+    </dependency>
     <!-- Schematron in the client: conversion with SchXslt2, the ISO skeleton or precompiled XSLT, run with phoxtrot -->
     <dependency>
       <groupId>com.helger.schematron</groupId>

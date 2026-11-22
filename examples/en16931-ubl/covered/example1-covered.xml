@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?xmlperm generated-from="UBL-Invoice-2.1.xsd, CCTS_CCT_SchemaModule.xsd, xmldsig-core-schema.xsd, XAdES01903v132-201601.xsd, XAdES01903v141-201601.xsd"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
-  <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-1"?>
+  <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-01" id="coverage-1a"?>
+  <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-1b"?>
   <?xmlperm mutator="xsi-type" description="xsi:type candidates of type CustomizationIDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-2"?>
+  <?xmlperm mutator="empty" schematron-invalid="BR-01" description="[BR-01]-An Invoice shall have a Specification identifier (BT-24)." id="sch-coverage-6"?>
   <cbc:CustomizationID>urn:cen.eu:en16931:2017</cbc:CustomizationID>
   <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-3"?>
   <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-4"?>
+  <?xmlperm mutator="empty" schematron-invalid="BR-02" description="[BR-02]-An Invoice shall have an Invoice number (BT-1)." id="sch-coverage-7"?>
   <cbc:ID>xmlperm1</cbc:ID>
   <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-5"?>
   <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IssueDateType: 0 derived, 2 base or abstract; needs the schema" id="coverage-6"?>
@@ -21,8 +24,12 @@
   <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-13"?>
   <?xmlperm mutator="xsi-type" description="xsi:type candidates of type NoteType: 0 derived, 3 base or abstract; needs the schema" id="coverage-14"?>
   <cbc:Note>Ordered through our website</cbc:Note>
-  <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-15"?>
+  <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-05" id="coverage-15a"?>
+  <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-15b"?>
   <?xmlperm mutator="xsi-type" description="xsi:type candidates of type DocumentCurrencyCodeType: 0 derived, 3 base or abstract; needs the schema" id="coverage-16"?>
+  <?xmlperm mutator="empty" schematron-invalid="BR-05 BR-CL-04" description="BR-05, BR-CL-04" id="sch-coverage-8"?>
+  <?xmlperm mutator="values" values="AED, BRL, CUP, GNF, KHR, MNT, PEN, SLE, UGX, XBD, ZWG" schematron-valid="BR-CL-04" description="[BR-CL-04]-Invoice currency code MUST be coded using ISO code list 4217 alpha-3" id="sch-coverage-30"?>
+  <?xmlperm mutator="values" values="eur, EUX, EU, EURX, XXX-INVALID" schematron-invalid="BR-CL-04" description="[BR-CL-04]-Invoice currency code MUST be coded using ISO code list 4217 alpha-3" id="sch-coverage-31"?>
   <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
   <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-17"?>
   <cac:OrderReference>
@@ -32,7 +39,8 @@
   </cac:OrderReference>
   <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-20"?>
   <cac:AccountingSupplierParty>
-    <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-21"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-06 BR-08" id="coverage-21a"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-21b"?>
     <cac:Party>
       <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-22"?>
       <cac:PartyIdentification>
@@ -40,7 +48,8 @@
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-24"?>
         <cbc:ID schemeID="0088">5790000436101</cbc:ID>
       </cac:PartyIdentification>
-      <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-25"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-08" id="coverage-25a"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-25b"?>
       <cac:PostalAddress>
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-26"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type StreetNameType: 0 derived, 3 base or abstract; needs the schema" id="coverage-27"?>
@@ -51,14 +60,20 @@
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-30"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PostalZoneType: 0 derived, 3 base or abstract; needs the schema" id="coverage-31"?>
         <cbc:PostalZone>54321</cbc:PostalZone>
-        <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-32"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-09" id="coverage-32a"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-32b"?>
         <cac:Country>
-          <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-33"?>
+          <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-09" id="coverage-33a"?>
+          <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-33b"?>
           <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IdentificationCodeType: 0 derived, 3 base or abstract; needs the schema" id="coverage-34"?>
+          <?xmlperm mutator="empty" schematron-invalid="BR-09 BR-CL-14" description="BR-09, BR-CL-14" id="sch-coverage-17"?>
+          <?xmlperm mutator="values" values="1A, BL, CV, GD, IM, LK, MW, PR, SS, UY, ZW" schematron-valid="BR-CL-14" description="[BR-CL-14]-Country codes in an invoice MUST be coded using ISO code list 3166-1" id="sch-coverage-32"?>
+          <?xmlperm mutator="values" values="dk, DX, D, DKX, XXX-INVALID" schematron-invalid="BR-CL-14" description="[BR-CL-14]-Country codes in an invoice MUST be coded using ISO code list 3166-1" id="sch-coverage-33"?>
           <cbc:IdentificationCode>DK</cbc:IdentificationCode>
         </cac:Country>
       </cac:PostalAddress>
       <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-35"?>
+      <?xmlperm mutator="duplicate" count="2" schematron-invalid="UBL-SR-42" description="[UBL-SR-42]-Party tax scheme shall occur maximum twice in accounting supplier party" id="sch-coverage-21"?>
       <cac:PartyTaxScheme>
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-36"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type CompanyIDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-37"?>
@@ -70,10 +85,12 @@
           <cbc:ID>VAT</cbc:ID>
         </cac:TaxScheme>
       </cac:PartyTaxScheme>
-      <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-41"?>
+      <?xmlperm mutator="occurrence" min="0" max="unbounded" schematron-invalid="BR-06" id="coverage-41"?>
       <cac:PartyLegalEntity>
-        <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-42"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-06" id="coverage-42a"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-42b"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type RegistrationNameType: 0 derived, 3 base or abstract; needs the schema" id="coverage-43"?>
+        <?xmlperm mutator="empty" schematron-invalid="BR-06" description="[BR-06]-An Invoice shall contain the Seller name (BT-27)." id="sch-coverage-9"?>
         <cbc:RegistrationName>SellerCompany</cbc:RegistrationName>
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-44"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type CompanyIDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-45"?>
@@ -95,7 +112,8 @@
   </cac:AccountingSupplierParty>
   <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-53"?>
   <cac:AccountingCustomerParty>
-    <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-54"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-07 BR-10" id="coverage-54a"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-54b"?>
     <cac:Party>
       <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-55"?>
       <cac:PartyIdentification>
@@ -103,7 +121,8 @@
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-57"?>
         <cbc:ID schemeID="0088">5790000436057</cbc:ID>
       </cac:PartyIdentification>
-      <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-58"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-10" id="coverage-58a"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-58b"?>
       <cac:PostalAddress>
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-59"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type StreetNameType: 0 derived, 3 base or abstract; needs the schema" id="coverage-60"?>
@@ -114,17 +133,22 @@
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-63"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PostalZoneType: 0 derived, 3 base or abstract; needs the schema" id="coverage-64"?>
         <cbc:PostalZone>101</cbc:PostalZone>
-        <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-65"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-11" id="coverage-65a"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-65b"?>
         <cac:Country>
-          <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-66"?>
+          <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-11" id="coverage-66a"?>
+          <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-66b"?>
           <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IdentificationCodeType: 0 derived, 3 base or abstract; needs the schema" id="coverage-67"?>
+          <?xmlperm mutator="empty" schematron-invalid="BR-11" description="[BR-11]-The Buyer postal address shall contain a Buyer country code (BT-55)." id="sch-coverage-1"?>
           <cbc:IdentificationCode>DK</cbc:IdentificationCode>
         </cac:Country>
       </cac:PostalAddress>
-      <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-68"?>
+      <?xmlperm mutator="occurrence" min="0" max="unbounded" schematron-invalid="BR-07" id="coverage-68"?>
       <cac:PartyLegalEntity>
-        <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-69"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-07" id="coverage-69a"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-69b"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type RegistrationNameType: 0 derived, 3 base or abstract; needs the schema" id="coverage-70"?>
+        <?xmlperm mutator="empty" schematron-invalid="BR-07" description="[BR-07]-An Invoice shall contain the Buyer name (BT-44)." id="sch-coverage-10"?>
         <cbc:RegistrationName>Buyercompany ltd</cbc:RegistrationName>
       </cac:PartyLegalEntity>
       <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-71"?>
@@ -136,6 +160,7 @@
     </cac:Party>
   </cac:AccountingCustomerParty>
   <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-74"?>
+  <?xmlperm mutator="duplicate" count="1" schematron-invalid="UBL-SR-24" description="[UBL-SR-24]-Deliver to information shall occur maximum once" id="sch-coverage-23"?>
   <cac:Delivery>
     <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-75"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type ActualDeliveryDateType: 0 derived, 2 base or abstract; needs the schema" id="coverage-76"?>
@@ -154,9 +179,11 @@
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-84"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PostalZoneType: 0 derived, 3 base or abstract; needs the schema" id="coverage-85"?>
         <cbc:PostalZone>9000</cbc:PostalZone>
-        <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-86"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-57" id="coverage-86a"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-86b"?>
         <cac:Country>
-          <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-87"?>
+          <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-57" id="coverage-87a"?>
+          <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-87b"?>
           <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IdentificationCodeType: 0 derived, 3 base or abstract; needs the schema" id="coverage-88"?>
           <cbc:IdentificationCode>DK</cbc:IdentificationCode>
         </cac:Country>
@@ -167,14 +194,20 @@
   <cac:PaymentMeans>
     <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-90"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PaymentMeansCodeType: 0 derived, 3 base or abstract; needs the schema" id="coverage-91"?>
+    <?xmlperm mutator="values" values="1, 10, 19, 28, 37, 46, 55, 64, 76, 97, ZZZ" schematron-valid="BR-CL-16" description="[BR-CL-16]-Payment means in an invoice MUST be coded using UNCL4461 code list" id="sch-coverage-34"?>
+    <?xmlperm mutator="values" values="3X, 30X, XXX-INVALID" schematron-invalid="BR-CL-16" description="[BR-CL-16]-Payment means in an invoice MUST be coded using UNCL4461 code list" id="sch-coverage-35"?>
+    <?xmlperm mutator="empty" schematron-invalid="BR-CL-16" description="[BR-CL-16]-Payment means in an invoice MUST be coded using UNCL4461 code list" id="sch-coverage-36"?>
     <cbc:PaymentMeansCode>30</cbc:PaymentMeansCode>
     <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-92"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PaymentIDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-93"?>
+    <?xmlperm mutator="duplicate" count="1" schematron-invalid="UBL-SR-26" description="[UBL-SR-26]-Payment reference shall occur maximum once" id="sch-coverage-26"?>
     <cbc:PaymentID>Payref1</cbc:PaymentID>
     <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-94"?>
     <cac:PayeeFinancialAccount>
-      <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-95"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-50" id="coverage-95a"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-95b"?>
       <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-96"?>
+      <?xmlperm mutator="empty" schematron-invalid="BR-50" description="[BR-50]-A Payment account identifier (BT-84) shall be present if Credit transfer (BG-17) information is provided in the Invoice." id="sch-coverage-16"?>
       <cbc:ID>DK1212341234123412</cbc:ID>
     </cac:PayeeFinancialAccount>
   </cac:PaymentMeans>
@@ -184,23 +217,34 @@
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type TaxAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-99"?>
     <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-100"?>
     <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-101"?>
+    <?xmlperm mutator="values" values="675.000" schematron-invalid="UBL-DT-01" description="[UBL-DT-01]-Amounts shall be decimal up to two fraction digits" id="sch-coverage-22"?>
+    <?xmlperm mutator="values" attribute="currencyID" values="AED, BRL, CUP, GNF, KHR, MNT, PEN, SLE, UGX, XBD, ZWG" schematron-valid="BR-CL-03" description="[BR-CL-03]-currencyID MUST be coded using ISO code list 4217 alpha-3" id="sch-coverage-27"?>
+    <?xmlperm mutator="values" attribute="currencyID" values="eur, EUX, EU, EURX, XXX-INVALID" schematron-invalid="BR-CL-03" description="[BR-CL-03]-currencyID MUST be coded using ISO code list 4217 alpha-3" id="sch-coverage-28"?>
+    <?xmlperm mutator="empty" attribute="currencyID" schematron-invalid="BR-CL-03" description="[BR-CL-03]-currencyID MUST be coded using ISO code list 4217 alpha-3" id="sch-coverage-29"?>
     <cbc:TaxAmount currencyID="EUR">675.00</cbc:TaxAmount>
     <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-102"?>
     <cac:TaxSubtotal>
-      <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-103"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-45" id="coverage-103a"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-103b"?>
       <?xmlperm mutator="xsi-type" description="xsi:type candidates of type TaxableAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-104"?>
       <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-105"?>
       <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-106"?>
+      <?xmlperm mutator="values" values="1500.000" schematron-invalid="BR-DEC-19" description="[BR-DEC-19]-The allowed maximum number of decimals for the VAT category taxable amount (BT-116) is 2." id="sch-coverage-18"?>
       <cbc:TaxableAmount currencyID="EUR">1500.00</cbc:TaxableAmount>
       <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-107"?>
       <?xmlperm mutator="xsi-type" description="xsi:type candidates of type TaxAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-108"?>
       <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-109"?>
       <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-110"?>
+      <?xmlperm mutator="values" values="375.000" schematron-invalid="BR-DEC-20" description="[BR-DEC-20]-The allowed maximum number of decimals for the VAT category tax amount (BT-117) is 2." id="sch-coverage-19"?>
       <cbc:TaxAmount currencyID="EUR">375.00</cbc:TaxAmount>
       <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-111"?>
       <cac:TaxCategory>
-        <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-112"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-47" id="coverage-112a"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-112b"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-113"?>
+        <?xmlperm mutator="values" values="AE, L, M, E, Z, G, O, K, B" schematron-valid="BR-CL-17" description="[BR-CL-17]-Invoice tax categories MUST be coded using UNCL5305 code list" id="sch-coverage-37"?>
+        <?xmlperm mutator="values" values="s, X, SX, XXX-INVALID" schematron-invalid="BR-CL-17" description="[BR-CL-17]-Invoice tax categories MUST be coded using UNCL5305 code list" id="sch-coverage-38"?>
+        <?xmlperm mutator="empty" schematron-invalid="BR-CL-17" description="[BR-CL-17]-Invoice tax categories MUST be coded using UNCL5305 code list" id="sch-coverage-39"?>
         <cbc:ID>S</cbc:ID>
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-114"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PercentType: 0 derived, 3 base or abstract; needs the schema" id="coverage-115"?>
@@ -245,48 +289,63 @@
   </cac:TaxTotal>
   <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-137"?>
   <cac:LegalMonetaryTotal>
-    <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-138"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-12" id="coverage-138a"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-138b"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type LineExtensionAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-139"?>
     <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-140"?>
     <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-141"?>
+    <?xmlperm mutator="values" values="4000.000" schematron-invalid="BR-DEC-09" description="[BR-DEC-09]-The allowed maximum number of decimals for the Sum of Invoice line net amount (BT-106) is 2." id="sch-coverage-2"?>
     <cbc:LineExtensionAmount currencyID="EUR">4000.00</cbc:LineExtensionAmount>
-    <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-142"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-13" id="coverage-142a"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-142b"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type TaxExclusiveAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-143"?>
     <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-144"?>
     <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-145"?>
+    <?xmlperm mutator="values" values="4000.000" schematron-invalid="BR-DEC-12" description="[BR-DEC-12]-The allowed maximum number of decimals for the Invoice total amount without VAT (BT-109) is 2." id="sch-coverage-3"?>
     <cbc:TaxExclusiveAmount currencyID="EUR">4000.00</cbc:TaxExclusiveAmount>
-    <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-146"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-14" id="coverage-146a"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-146b"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type TaxInclusiveAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-147"?>
     <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-148"?>
     <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-149"?>
+    <?xmlperm mutator="values" values="4675.000" schematron-invalid="BR-DEC-14" description="[BR-DEC-14]-The allowed maximum number of decimals for the Invoice total amount with VAT (BT-112) is 2." id="sch-coverage-4"?>
     <cbc:TaxInclusiveAmount currencyID="EUR">4675.00</cbc:TaxInclusiveAmount>
     <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-150"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PayableAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-151"?>
     <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-152"?>
     <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-153"?>
+    <?xmlperm mutator="values" values="4675.000" schematron-invalid="BR-DEC-18" description="[BR-DEC-18]-The allowed maximum number of decimals for the Amount due for payment (BT-115) is 2." id="sch-coverage-5"?>
     <cbc:PayableAmount currencyID="EUR">4675.00</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
   <?xmlperm mutator="occurrence" min="1" max="unbounded" id="coverage-154"?>
   <cac:InvoiceLine>
     <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-155"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-156"?>
+    <?xmlperm mutator="empty" schematron-invalid="BR-21" description="[BR-21]-Each Invoice line (BG-25) shall have an Invoice line identifier (BT-126)." id="sch-coverage-11"?>
     <cbc:ID>1</cbc:ID>
     <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-157"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type InvoicedQuantityType: 0 derived, 3 base or abstract; needs the schema" id="coverage-158"?>
     <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-159"?>
+    <?xmlperm mutator="values" attribute="unitCode" values="10, B60, D60, F74, H58, K71, M4, OA, W2, XO6, XZZ" schematron-valid="BR-CL-23" description="[BR-CL-23]-Unit code MUST be coded according to the UN/ECE Recommendation 20 with Rec 21 extension" id="sch-coverage-43"?>
+    <?xmlperm mutator="values" attribute="unitCode" values="ea, EX, E, EAX, XXX-INVALID" schematron-invalid="BR-CL-23" description="[BR-CL-23]-Unit code MUST be coded according to the UN/ECE Recommendation 20 with Rec 21 extension" id="sch-coverage-44"?>
+    <?xmlperm mutator="empty" attribute="unitCode" schematron-invalid="BR-CL-23" description="[BR-CL-23]-Unit code MUST be coded according to the UN/ECE Recommendation 20 with Rec 21 extension" id="sch-coverage-45"?>
     <cbc:InvoicedQuantity unitCode="EA">1000</cbc:InvoicedQuantity>
     <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-160"?>
     <?xmlperm mutator="xsi-type" description="xsi:type candidates of type LineExtensionAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-161"?>
     <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-162"?>
     <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-163"?>
+    <?xmlperm mutator="values" values="1000.000" schematron-invalid="BR-DEC-23" description="[BR-DEC-23]-The allowed maximum number of decimals for the Invoice line net amount (BT-131) is 2." id="sch-coverage-15"?>
     <cbc:LineExtensionAmount currencyID="EUR">1000.00</cbc:LineExtensionAmount>
     <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-164"?>
     <cac:Item>
       <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-165"?>
       <?xmlperm mutator="xsi-type" description="xsi:type candidates of type DescriptionType: 0 derived, 3 base or abstract; needs the schema" id="coverage-166"?>
+      <?xmlperm mutator="duplicate" count="1" schematron-invalid="UBL-SR-50" description="[UBL-SR-50]-Item description shall occur maximum once" id="sch-coverage-25"?>
       <cbc:Description>Printing paper, 2mm</cbc:Description>
-      <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-167"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-25" id="coverage-167a"?>
+      <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-167b"?>
       <?xmlperm mutator="xsi-type" description="xsi:type candidates of type NameType: 0 derived, 3 base or abstract; needs the schema" id="coverage-168"?>
+      <?xmlperm mutator="empty" schematron-invalid="BR-25" description="[BR-25]-Each Invoice line (BG-25) shall contain the Item name (BT-153)." id="sch-coverage-12"?>
       <cbc:Name>Printing paper</cbc:Name>
       <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-169"?>
       <cac:SellersItemIdentification>
@@ -294,14 +353,21 @@
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-171"?>
         <cbc:ID>JB007</cbc:ID>
       </cac:SellersItemIdentification>
-      <?xmlperm mutator="occurrence" min="0" max="unbounded" id="coverage-172"?>
+      <?xmlperm mutator="occurrence" min="0" max="unbounded" schematron-invalid="BR-CO-04 UBL-SR-48" id="coverage-172"?>
+      <?xmlperm mutator="duplicate" count="1" schematron-invalid="UBL-SR-48" description="[UBL-SR-48]-Invoice lines shall have one and only one classified tax category." id="sch-coverage-24"?>
       <cac:ClassifiedTaxCategory>
-        <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-173"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-CO-04" id="coverage-173a"?>
+        <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-173b"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type IDType: 0 derived, 3 base or abstract; needs the schema" id="coverage-174"?>
+        <?xmlperm mutator="values" values="AE, L, M, E, Z, G, O, K, B" schematron-valid="BR-CL-18" description="[BR-CL-18]-Invoice tax categories MUST be coded using UNCL5305 code list" id="sch-coverage-40"?>
+        <?xmlperm mutator="values" values="s, X, SX, XXX-INVALID" schematron-invalid="BR-CL-18" description="[BR-CL-18]-Invoice tax categories MUST be coded using UNCL5305 code list" id="sch-coverage-41"?>
+        <?xmlperm mutator="empty" schematron-invalid="BR-CL-18" description="[BR-CL-18]-Invoice tax categories MUST be coded using UNCL5305 code list" id="sch-coverage-42"?>
         <cbc:ID>S</cbc:ID>
         <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-175"?>
         <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PercentType: 0 derived, 3 base or abstract; needs the schema" id="coverage-176"?>
-        <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-177"?>
+        <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" variants="leading zeros" variants="plus sign" variants="trailing zeros" variants="no fraction digits" variants="decimal comma" variants="thousands separator" variants="space separator" variants="double sign" variants="trailing sign" variants="letter" variants="hexadecimal" variants="arabic-indic digits" variants="fullwidth digits" variants="empty" variants="exponent" variants="infinity" variants="not a number" variants="plus one" variants="minus one" variants="times ten" variants="negated" id="coverage-177a"?>
+        <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" variants="zero" schematron-invalid="BR-S-05" id="coverage-177b"?>
+        <?xmlperm mutator="values" values="1" schematron-valid="BR-S-05" description='[BR-S-05]-In an Invoice line (BG-25) where the Invoiced item VAT category code (BT-151) is "Standard rated" the Invoiced item VAT rate (BT-152) shall be greater than zero.' id="sch-coverage-20"?>
         <cbc:Percent>25</cbc:Percent>
         <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-178"?>
         <cac:TaxScheme>
@@ -311,12 +377,15 @@
         </cac:TaxScheme>
       </cac:ClassifiedTaxCategory>
     </cac:Item>
-    <?xmlperm mutator="occurrence" min="0" max="1" id="coverage-181"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-26" id="coverage-181a"?>
+    <?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-181b"?>
     <cac:Price>
       <?xmlperm mutator="occurrence" min="1" max="1" id="coverage-182"?>
       <?xmlperm mutator="xsi-type" description="xsi:type candidates of type PriceAmountType: 0 derived, 3 base or abstract; needs the schema" id="coverage-183"?>
       <?xmlperm mutator="number" type="decimal" description="schema type decimal (xs:decimal)" id="coverage-184"?>
       <?xmlperm mutator="remove" attribute="currencyID" schema-invalid description="Required attribute" id="coverage-185"?>
+      <?xmlperm mutator="values" values="-1" schematron-invalid="BR-27" description="[BR-27]-The Item net price (BT-146) shall NOT be negative." id="sch-coverage-13"?>
+      <?xmlperm mutator="values" values="0" schematron-valid="BR-27" description="[BR-27]-The Item net price (BT-146) shall NOT be negative." id="sch-coverage-14"?>
       <cbc:PriceAmount currencyID="EUR">1.00</cbc:PriceAmount>
     </cac:Price>
   </cac:InvoiceLine>

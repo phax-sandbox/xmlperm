@@ -14,7 +14,7 @@ be built (`mvn install` in the project root, or `CLI_JAR=... run.sh`).
 
 | Folder | Content | Copied from |
 |--------|---------|-------------|
-| `xml/` | `example1.xml` - the source invoice for `annotate.sh`: `ubl-tc434-example4.xml` (licence EUPL 1.2), reformatted, with the invoice number `xmlperm1` and the currency `EUR` | `eInvoicing-EN16931/ubl/examples`, checkout `b17b269` (2026-10-26) |
+| `xml/` | The source invoices for `annotate.sh`: `example1.xml` - `ubl-tc434-example4.xml` (licence EUPL 1.2), reformatted, with the invoice number `xmlperm1` and the currency `EUR`; `example2-bad.xml` - a bad example: `example1.xml` without `cbc:CustomizationID` and with the currency `EURO` | `eInvoicing-EN16931/ubl/examples`, checkout `b17b269` (2026-10-26) |
 | `schematron/` | `EN16931-UBL-validation-preprocessed.sch` - the EN 16931 UBL Schematron with abstract patterns and includes resolved (`queryBinding="xslt2"`) | `eInvoicing-EN16931/ubl/schematron/preprocessed`, same checkout |
 | `xsd/ubl21/` | `maindoc/UBL-Invoice-2.1.xsd` and all of `common/` | `../ph-ubl/ph-ubl21/src/main/resources/external/schemas/ubl21` |
 | `xsd/imported/` | `CCTS_CCT_SchemaModule.xsd`, `xmldsig-core-schema.xsd`, `XAdES01903v132-201601.xsd`, `XAdES01903v141-201601.xsd` | `../ph-xsds` (modules `ph-xsds-ccts-cct-schemamodule`, `-xmldsig`, `-xades132`, `-xades141`) |
@@ -22,10 +22,13 @@ be built (`mvn install` in the project root, or `CLI_JAR=... run.sh`).
 Files of the use case itself:
 
 * `ubl-tc434-example4-annotated.xml` - the invoice with 41 declarations (plus the document declaration)
-* `run.sh` - runs the use case (`run.sh` = `check`, `run.sh generate` writes to the folder `target` of the
-  current directory)
-* `annotate.sh` - annotates the source invoices automatically (schema coverage, see F6): writes
-  `covered/<name>-covered.xml` for every `xml/*.xml` and checks it against the XML Schema
+* `run.sh` - runs the hand annotated invoice (step 4): writes its documents and the JSON report
+  `xmlperm-report.json` to `target/ubl-tc434-example4-annotated`
+* `annotate.sh` - annotates the source invoices automatically (step 5): writes `covered/<name>-covered.xml` for
+  every `xml/*.xml`, then runs it - the documents and the JSON report go to `target/<name>-covered`
+* `covered/` - the results of `annotate.sh`
+* `target/` - the documents and reports of the runs (not under version control: the reports name the files with
+  absolute paths)
 * `common.sh` - the settings shared by both scripts (CLI JAR, XSD and Schematron options); `CLI_JAR` can be set
   to use another JAR
 
@@ -120,9 +123,11 @@ Rules for writing the declarations:
 ## Step 4 - Run
 
 ```bash
-examples/en16931-ubl/run.sh            # check: validate in memory
-examples/en16931-ubl/run.sh generate   # write the 100 documents and xmlperm-report.json to ./target
+examples/en16931-ubl/run.sh   # write the 100 documents and xmlperm-report.json to target/ubl-tc434-example4-annotated
 ```
+
+The JSON report (see the wiki page "Report") lists per document the mutation, the XSD verdict with its errors and
+the fired Schematron rules - e.g. for `spec-id-missing` the fired rule `BR-01` with its location and text.
 
 Result: 41 declarations, 100 documents, **all 100 meet their expectations** (XSD and Schematron), in about
 1.5 seconds including the Schematron conversion.
@@ -135,6 +140,73 @@ Checks that the result is real:
   `line-remove` claiming `schema-invalid`) reports exactly those two documents as failures.
 * The encoded variants were written in their encoding (UTF-16 starts with `FE FF`) and both validators read
   them correctly.
+
+## Step 5 - Annotate automatically
+
+Instead of writing the declarations by hand, `annotate.sh` creates them with the schema and Schematron coverage
+(`coverage` with the XSDs and the EN 16931 Schematron) for every source invoice in `xml/`, and runs the result:
+
+```bash
+examples/en16931-ubl/annotate.sh   # covered/<name>-covered.xml, documents and JSON reports in target/<name>-covered
+```
+
+### `example1.xml`
+
+About 2 seconds. Of the 982 assertions:
+
+| Status | Count | Examples |
+|--------|-------|----------|
+| covered | 42 | BR-01, BR-02, BR-05 to BR-14, BR-21, BR-25 to BR-27, BR-45, BR-47, BR-50, BR-57, BR-CO-04, BR-DEC-09 ... BR-DEC-23, BR-CL-03/04/14/16/17/18/23, UBL-SR-24/26/42/48/50, UBL-DT-01, BR-S-05 |
+| only schema-invalid documents | 11 | BR-03, BR-15, BR-24, BR-46, BR-49 (UBL requires the element, and empty is no valid date or amount), UBL-SR-09/11/12/15/16/27 (UBL allows the element once) |
+| not reachable | 119 | the rules of the VAT categories other than `S`, allowances and charges, payee, ... - not in this invoice |
+| not supported | 810 | the 698 `UBL-CR-*` warnings (`not(p)`), arithmetic (BR-CO-10, BR-CO-13 to BR-CO-17, BR-S-08/09), compound tests (BR-CL-01 with `self::`) |
+| not confirmed | 0 | |
+
+The result has 314 declarations and 1283 documents; `check` with the XSD and the Schematron meets all
+expectations. Claims on mutations of the schema coverage are written by splitting the declaration, e.g.
+
+```xml
+<?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-01" id="coverage-1a"?>
+<?xmlperm mutator="occurrence" min="0" max="1" variants="count 2" id="coverage-1b"?>
+```
+
+and the other mutations are new declarations, e.g.
+`<?xmlperm mutator="empty" schematron-invalid="BR-02" description="[BR-02]-An Invoice shall have an Invoice number (BT-1)." id="sch-coverage-7"?>`.
+
+### Compared with the hand annotation
+
+The rules that must fire, by rule ID (the hand annotation of step 3 against the generated `example1-covered.xml`):
+
+| | Rules | Why |
+|-|-------|-----|
+| Both | BR-01, BR-02, BR-06, BR-07, BR-09, BR-11, BR-21, BR-25, BR-27, BR-57, BR-CL-04, BR-CL-14, BR-CL-16, BR-CL-23, BR-DEC-14, BR-DEC-23, BR-S-05, UBL-DT-01, UBL-SR-50 (19) | The simple forms: presence, code lists, decimals, comparisons, counts |
+| Only by hand | BR-49 | The claim is on a schema-invalid document (`PaymentMeansCode` is required by UBL) - the generator claims nothing for those, the Schematron is not checked for them |
+| | BR-CL-01, BR-CL-10 | Compound tests: code lists for invoice and credit note (`self::`), two code lists combined with `or` and an `ancestor::` condition |
+| | BR-CO-09 | A code list over `substring(cbc:CompanyID, 1, 2)`, not over the value |
+| | BR-CO-10, BR-CO-13 to BR-CO-17, BR-S-08, BR-S-09 | Sums and rounding - only the hand annotation derives them (e.g. that the negated VAT subtotal passes BR-S-09) |
+| Only generated | BR-05, BR-08, BR-10, BR-12, BR-13, BR-14, BR-26, BR-45, BR-47, BR-50, BR-CL-03, BR-CL-17, BR-CL-18, BR-CO-04, BR-DEC-09, BR-DEC-12, BR-DEC-18, BR-DEC-19, BR-DEC-20, UBL-SR-24, UBL-SR-26, UBL-SR-42, UBL-SR-48 (23) | Simple rules the hand annotation left out |
+
+The rules that must not fire overlap less: both state valid codes (BR-CL-04), but the hand annotation mainly
+states value-preserving changes (`char-ref`, `split-text`, other encodings, the lexical forms of a total, the
+rounding of BR-CO-10), the generator the valid codes of every code list and the values at the limits of
+comparisons. So the two complement each other: the generator covers the
+simple rules completely, the hand annotation the business logic of the sums and the rules the analysis does not
+understand.
+
+### `example2-bad.xml` - a bad example
+
+The input itself breaks EN 16931: no `cbc:CustomizationID` and the currency `EURO`. The coverage reports
+
+```
+[warn] ... The input fires the Schematron rule(s) [BR-01, BR-CO-15, BR-CL-04] - they cannot be covered
+Schematron coverage of 982 rule(s): covered 40, no id 0, fires on base 3, not reachable 119, unsupported 809, schema invalid 11, not confirmed 0
+```
+
+These three rules get the status "fires on base" and no claim - a claim that a rule fires proves nothing if it
+fires anyway. All other rules are covered as for `example1.xml` (40 instead of 42: BR-01 and BR-CL-04 are among
+the three). The run meets all 1260 expectations. The report shows the three rules under `baseDocument` -
+`schematron` - `fired`, and in the 445 schema-valid documents too - except where a mutation removes the cause: the
+document without `cbc:DocumentCurrencyCode` (`occurrence`, count 0) fires neither BR-CL-04 nor BR-CO-15.
 
 ## Findings
 
@@ -155,7 +227,10 @@ With the default `--sch-converter schxslt2`, every document in which a rule fire
   `../ph-schematron/docs/ISSUE-schxslt2-svrl-extensions.md` (also `ruleId`, `successful-report` and
   `schematronEdition` on `svrl:schematron-output` are affected).
 
-### F2 - Schematron runtime errors do not fail the run
+### F2 - Schematron runtime errors do not fail the run (fixed 2026-11-22)
+
+Fixed: the command line client checks the Schematron only for documents that are not invalid against the XML
+Schema, and a Schematron that cannot be applied to a checked document fails it. The original finding:
 
 Running the 1148 documents of the schema coverage (see below) through the Schematron: 312 documents make the
 EN 16931 Schematron itself abort with dynamic errors, e.g. `FORG0001: '1,5' is not a valid xs:decimal` or
@@ -176,6 +251,9 @@ so the declarations above list five representative IDs - a guess at what could b
 
 ### F4 - Schematron expectations are per declaration, not per variant
 
+Addressed (2026-11-22) by the common key `variants`, which selects variants by name, so a declaration can be split
+into parts with different claims - the Schematron coverage does that. The original finding:
+
 `vat-subtotal-wrong` (`number mode="relative"` on 375.00): BR-S-09 and BR-CO-17 fire for 376, 374, 3750 and
 0, but not for the negated value -375, because both tests use `abs()`. So only BR-CO-14 can be claimed for
 the whole declaration. Mutators derive schema expectations per variant (`isKnownInvalid`), but there is no
@@ -192,7 +270,7 @@ rules (BR-CO-15, BR-CO-16) as not firing.
 
 ### F6 - Schema coverage works on real UBL
 
-`annotate.sh` runs `coverage` on the unannotated invoice (with the five XSDs). It created 245 declarations (`occurrence` 125,
+`coverage` with only the five XSDs (without `--sch`) on the unannotated invoice created 245 declarations (`occurrence` 125,
 `xsi-type` 79, `number` 23, `remove` 15, `datetime` 3) and 1148 documents: 820 expected and confirmed invalid,
 328 without expectation and valid - all 1148 meet their expectations. Through the Schematron (for information),
 210 of these documents fire EN 16931 rules; the most frequent are BR-S-08, BR-CO-17, BR-S-09, BR-CO-10,

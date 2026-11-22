@@ -43,6 +43,7 @@ Each generated document contains exactly one mutation and none of the declaratio
 * **`ph-xmlperm-core`** - the declaration parser, the target resolution, all built-in mutators and the engine (`XmlPermEngine`).
 * **`ph-xmlperm-xsd`** - optional XML Schema validation of the generated documents against their declared expectations, with the native XSD 1.0/1.1 validator of [phoxtrot](https://github.com/phax/phoxtrot) (`XmlPermXsdValidator`), and the schema types of the targets for mutators such as `number` (`XmlPermXsdTypeSource`).
 * **`ph-xmlperm-coverage`** - creates the mutation declarations that cover the checks of an XML Schema for an instance (`XmlPermCoverageGenerator`, see "Schema coverage").
+* **`ph-xmlperm-schematron-coverage`** - adds the rules of Schematrons to the schema coverage: declarations with the IDs of the rules their documents must fire or must not fire, each confirmed by running the Schematron, and the coverage of every rule (`XmlPermSchematronCoverageGenerator`, see "Schematron coverage").
 * **`ph-xmlperm-schematron`** - optional Schematron validation of the generated documents against their declared rule expectations (`XmlPermSchematronValidator`). It depends only on the ph-schematron API: the application chooses the conversion and the XSLT processor (see "Schematron validation").
 * **`ph-xmlperm-genericode`** - genericode 1.0 code lists for the `enumeration` mutator, read with [ph-genericode](https://github.com/phax/ph-genericode) (`GenericodeCodeListLoader`). It needs a JAXB runtime (e.g. `com.sun.xml.bind:jaxb-impl`), which the application provides.
 * **`ph-xmlperm-report`** - the report of a run (settings, seeds, declarations, documents, expectations, validation results) and its JSON and XML writers (`XmlPermReport`, XML Schema `schemas/xmlperm-report-1.xsd`).
@@ -367,6 +368,51 @@ java -jar ph-xmlperm-cli-x.y.z-shaded.jar coverage --xsd invoice.xsd -o invoice-
 java -jar ph-xmlperm-cli-x.y.z-shaded.jar check --xsd invoice.xsd invoice-covered.xml
 ```
 
+### Schematron coverage
+
+`ph-xmlperm-schematron-coverage` adds the rules of Schematrons (`coverage --xsd ... --sch ...`). An XML
+Schema is required: the Schematron expects schema-valid input, and mutations the schema coverage already
+creates are not created a second time. The input must not fire any rule of the Schematron; a rule that
+fires for it is reported and not covered.
+
+1. The Schematron is read with the ph-schematron object model and preprocessed; for every assertion
+   the context of its rule is evaluated on the instance (XPath 3.1 with phoxtrot; only the first
+   matching rule of a pattern counts).
+2. From the test, mutations are derived at the first context node - for these forms:
+
+   | Test | Mutations | Claim |
+   |------|-----------|-------|
+   | `exists(p)`, `p` | `remove` of the node and of its ancestors below the context | fires |
+   | `normalize-space(p) != ''` | as above, and `empty` | fires |
+   | `count(p) <= n` (`<`, `=`) | `duplicate` to one more than allowed (`=`: also one less) | fires |
+   | `contains(' A B ', concat(' ', normalize-space(p), ' '))` (with or without the guard `not(contains(normalize-space(p), ' '))`) | `values` with codes of the list; `values` with values derived from the current code that are not in the list, and `empty` | must not fire / fires |
+   | `string-length(substring-after(p, '.')) <= n` | the value with one decimal too many (trailing zeros) | fires |
+   | `p >= n` (`>`, `<=`, `<`) | the value beyond the limit / at the limit | fires / must not fire |
+
+   The forms are recognised in the test text; other tests, reports and tests with variables are
+   reported as not supported.
+3. Every document of these mutations is created and validated. A schema-invalid document gets no
+   Schematron claim; a claim is only written if the Schematron confirms it. So a test that only looks
+   like one of the forms creates no wrong claim.
+4. A confirmed document that is byte-identical to a document of the schema coverage becomes a claim of
+   that declaration: if its variants differ, the declaration is split with `variants`, e.g.
+   `<?xmlperm mutator="occurrence" min="0" max="1" variants="count 0" schematron-invalid="BR-01" id="coverage-1a"?>`.
+   The other documents become new declarations `sch-coverage-1`, ..., described with the message of
+   the rule.
+
+The result lists the coverage of every assertion and report: covered (with the number of documents),
+no ID, fires for the input, not reachable (the context matches no node, or an earlier rule of the
+pattern does), not supported, only schema-invalid documents, not confirmed (a gap of the analysis or of
+the rule). The command line client prints the counts, and every rule with `-v`.
+
+```bash
+java -jar ph-xmlperm-cli-x.y.z-shaded.jar coverage --xsd invoice.xsd --sch rules.sch -o invoice-covered.xml invoice.xml
+java -jar ph-xmlperm-cli-x.y.z-shaded.jar check --xsd invoice.xsd --sch rules.sch invoice-covered.xml
+```
+
+With ph-schematron 11.0.0 use `--sch-converter iso`: the SVRL that SchXslt2 writes for a fired rule with an
+`id` on its rule or pattern cannot be read yet.
+
 ## Schematron validation
 
 `schematron-invalid` lists the IDs of the Schematron rules (assertions or reports) that must fire for a
@@ -411,7 +457,7 @@ java -jar ph-xmlperm-cli-x.y.z-shaded.jar <command> [options]
 | `generate -o DIR FILE...` | Create the documents of all inputs in `DIR` (created if needed, existing files are overwritten) together with the report `xmlperm-report.json` (see `--report-format`). Inputs must have different base names |
 | `check FILE...` | Check the declarations and list them with their variant counts, without writing anything. With `--xsd` the documents are created in memory and validated |
 | `mutators [NAME...]` | List all or the named mutators with their targets and parameters |
-| `coverage --xsd FILE -o FILE FILE` | Write the input with the declarations that cover the checks of the XML Schema (see "Schema coverage") |
+| `coverage --xsd FILE [--sch FILE] -o FILE FILE` | Write the input with the declarations that cover the checks of the XML Schema and, with `--sch`, the rules of the Schematron (see "Schema coverage") |
 | `help [COMMAND]` | Show the help of a command |
 | `generate-completion` | Create a bash/zsh completion script |
 

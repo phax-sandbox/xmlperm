@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Doc xmlns="urn:t">
+  <ID>1</ID>
+  <Code>A</Code>
+  <Amount>10.50</Amount>
+  <Line>
+    <Qty>1</Qty>
+  </Line>
+  <Note>x</Note>
+</Doc>

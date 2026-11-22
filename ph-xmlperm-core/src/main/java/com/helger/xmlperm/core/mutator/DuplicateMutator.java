@@ -46,7 +46,8 @@ public final class DuplicateMutator extends AbstractMutator
   /** Mutator name */
   public static final String NAME = "duplicate";
 
-  private static final String PARAM_COUNT = "count";
+  /** The key <code>count</code> */
+  public static final String PARAM_COUNT = "count";
 
   /**
    * Constructor

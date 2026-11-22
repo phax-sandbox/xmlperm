@@ -1,0 +1,1024 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.schematron.coverage;
+
+import java.math.BigDecimal;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.w3c.dom.Attr;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.ProcessingInstruction;
+import org.w3c.dom.Text;
+
+import com.helger.annotation.concurrent.ThreadSafe;
+import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.location.SimpleLocation;
+import com.helger.base.string.StringHex;
+import com.helger.base.string.StringImplode;
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.CommonsHashSet;
+import com.helger.collection.commons.CommonsLinkedHashMap;
+import com.helger.collection.commons.CommonsLinkedHashSet;
+import com.helger.collection.commons.ICommonsList;
+import com.helger.collection.commons.ICommonsMap;
+import com.helger.collection.commons.ICommonsOrderedMap;
+import com.helger.collection.commons.ICommonsOrderedSet;
+import com.helger.collection.commons.ICommonsSet;
+import com.helger.diagnostics.error.SingleError;
+import com.helger.diagnostics.error.list.ErrorList;
+import com.helger.phoxtrot.xsd.XsdSchema;
+import com.helger.schematron.model.PSAssertReport;
+import com.helger.schematron.model.PSNS;
+import com.helger.schematron.model.PSPattern;
+import com.helger.schematron.model.PSRule;
+import com.helger.schematron.model.PSSchema;
+import com.helger.xmlperm.api.IXPathDocumentEvaluator;
+import com.helger.xmlperm.api.MutationParameters;
+import com.helger.xmlperm.core.CXmlPerm;
+import com.helger.xmlperm.core.DeclarationParser;
+import com.helger.xmlperm.core.MutationDeclaration;
+import com.helger.xmlperm.core.MutationResult;
+import com.helger.xmlperm.core.XmlPermAnalysis;
+import com.helger.xmlperm.core.XmlPermDomHelper;
+import com.helger.xmlperm.core.XmlPermEngine;
+import com.helger.xmlperm.core.XmlPermSerializer;
+import com.helger.xmlperm.core.XmlPermSettings;
+import com.helger.xmlperm.core.mutator.DuplicateMutator;
+import com.helger.xmlperm.core.mutator.EmptyMutator;
+import com.helger.xmlperm.core.mutator.RemoveMutator;
+import com.helger.xmlperm.core.mutator.ValuesMutator;
+import com.helger.xmlperm.coverage.XmlPermCoverageGenerator;
+import com.helger.xmlperm.coverage.XmlPermCoverageResult;
+import com.helger.xmlperm.schematron.SchematronCheckResult;
+import com.helger.xmlperm.schematron.XmlPermSchematronValidator;
+import com.helger.xmlperm.xsd.EXsdVerdict;
+import com.helger.xmlperm.xsd.XmlPermXPath31Evaluator;
+import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
+import com.helger.xmlperm.xsd.XmlPermXsdValidator;
+
+/**
+ * Creates the mutation declarations that cover the rules of a Schematron for an instance, on top of
+ * the XML Schema coverage ({@link XmlPermCoverageGenerator}). An XML Schema is required: the
+ * Schematron expects schema-valid input, and mutations that the XML Schema coverage already creates
+ * are not created a second time.
+ * <ol>
+ * <li>The XML Schema coverage of the instance is created.</li>
+ * <li>The Schematron is applied to the instance; rules that already fire are not claimed.</li>
+ * <li>For every assertion whose rule context matches a node of the instance and whose test has one of
+ * the supported forms ({@link SchematronTestShape}), mutations are derived that must fire it (or, for
+ * the valid codes of a code list, must not fire it).</li>
+ * <li>Every document of these mutations is created and validated: a schema-invalid document gets no
+ * Schematron claim, and a claim is only kept if the Schematron confirms it.</li>
+ * <li>A confirmed document that is byte-identical to a document of the XML Schema coverage becomes a
+ * claim of that declaration (split with <code>variants</code> where its variants differ); the others
+ * become new declarations <code>sch-coverage-n</code>.</li>
+ * </ol>
+ * The result names the coverage of every assertion, including the gaps.
+ *
+ * @author Philip Helger
+ */
+@ThreadSafe
+public final class XmlPermSchematronCoverageGenerator
+{
+  /**
+   * A claim about a document.
+   *
+   * @param id
+   *        The rule ID.
+   * @param fire
+   *        <code>true</code> if the rule must fire, <code>false</code> if it must not fire.
+   */
+  private record Claim (@NonNull String id, boolean fire)
+  {}
+
+  /**
+   * A key with a value of a declaration.
+   *
+   * @param key
+   *        The key.
+   * @param value
+   *        The value.
+   */
+  private record Param (@NonNull String key, @NonNull String value)
+  {}
+
+  /**
+   * A mutation derived from an assertion.
+   *
+   * @param index
+   *        The 0-based index, also used in the temporary ID.
+   * @param assertIndex
+   *        The index of the assertion in the result list.
+   * @param claim
+   *        What the Schematron must say about its documents.
+   * @param anchor
+   *        The element the declaration is placed before.
+   * @param data
+   *        The declaration without ID.
+   */
+  private record Candidate (int index, int assertIndex, @NonNull Claim claim, @NonNull Element anchor, @NonNull String data)
+  {}
+
+  /**
+   * A created document.
+   *
+   * @param variantName
+   *        The name of the variant.
+   * @param hash
+   *        The hash of the bytes.
+   * @param valid
+   *        <code>false</code> if the XML Schema rejects it.
+   * @param fired
+   *        The fired rule IDs, <code>null</code> if not checked.
+   */
+  private record Outcome (@NonNull String variantName, @NonNull String hash, boolean valid, @Nullable ICommonsSet <String> fired)
+  {}
+
+  /**
+   * An assertion while it is analysed.
+   */
+  private static final class AssertState
+  {
+    private final PSAssertReport m_aAssert;
+    private final String m_sContext;
+    private ESchematronCoverageStatus m_eStatus;
+    private String m_sDetail;
+    private int m_nDocuments;
+    private boolean m_bAnyValid;
+
+    AssertState (@NonNull final PSAssertReport aAssert, @NonNull final String sContext)
+    {
+      m_aAssert = aAssert;
+      m_sContext = sContext;
+    }
+  }
+
+  private static final String TEMP_ID_PREFIX = "sch-candidate-";
+  private static final int MAX_CODES = 10;
+  private static final String ID_PREFIX = "sch-coverage-";
+  private static final String XSD_COVERAGE_ID_PREFIX = "coverage-";
+  private static final Pattern ID_KEY = Pattern.compile ("(^|\\s)id\\s*=\\s*(\"[^\"]*\"|'[^']*')");
+
+  private final XsdSchema m_aSchema;
+  private final XmlPermCoverageGenerator m_aXsdGenerator;
+  private final ICommonsList <PSSchema> m_aRules;
+  private final XmlPermSchematronValidator m_aSchValidator;
+
+  /**
+   * Constructor
+   *
+   * @param aSchema
+   *        The compiled XML Schema, compiled with the documentation kept. May not be
+   *        <code>null</code>.
+   * @param aSchemaNames
+   *        The names of the schema files for the <code>generated-from</code> key. May not be
+   *        <code>null</code>.
+   * @param aRules
+   *        The preprocessed Schematrons to analyse (see {@link XmlPermSchematronRules}). May neither
+   *        be <code>null</code> nor empty.
+   * @param aSchValidator
+   *        The validator with the same Schematrons, used to confirm the claims. May not be
+   *        <code>null</code>.
+   */
+  public XmlPermSchematronCoverageGenerator (@NonNull final XsdSchema aSchema,
+                                             @NonNull final List <String> aSchemaNames,
+                                             @NonNull final List <PSSchema> aRules,
+                                             @NonNull final XmlPermSchematronValidator aSchValidator)
+  {
+    ValueEnforcer.notNull (aSchema, "Schema");
+    ValueEnforcer.notEmptyNoNullValue (aRules, "Rules");
+    ValueEnforcer.notNull (aSchValidator, "SchValidator");
+    m_aSchema = aSchema;
+    m_aXsdGenerator = new XmlPermCoverageGenerator (aSchema, aSchemaNames);
+    m_aRules = new CommonsArrayList <> (aRules);
+    m_aSchValidator = aSchValidator;
+  }
+
+  private static boolean _isWritable (@NonNull final String sValue)
+  {
+    return !(sValue.indexOf ('"') >= 0 && sValue.indexOf ('\'') >= 0) && !sValue.contains ("?>");
+  }
+
+  private static void _appendKey (@NonNull final StringBuilder aSB, @NonNull final String sKey, @NonNull final String sValue)
+  {
+    final char cQuote = sValue.indexOf ('"') >= 0 ? '\'' : '"';
+    aSB.append (' ').append (sKey).append ('=').append (cQuote).append (sValue).append (cQuote);
+  }
+
+  @NonNull
+  private static String _getHash (final byte @NonNull [] aBytes)
+  {
+    try
+    {
+      return StringHex.getHexEncoded (MessageDigest.getInstance ("SHA-256").digest (aBytes));
+    }
+    catch (final NoSuchAlgorithmException ex)
+    {
+      throw new IllegalStateException ("SHA-256 is not available", ex);
+    }
+  }
+
+  @NonNull
+  private static String _getMessage (@NonNull final PSAssertReport aAssert)
+  {
+    final StringBuilder aSB = new StringBuilder ();
+    for (final Object aContent : aAssert.getAllContentElements ())
+      if (aContent instanceof final String sText)
+        aSB.append (sText);
+    // Also non-breaking and other Unicode spaces
+    return aSB.toString ().replaceAll ("[\\s\\p{Z}]+", " ").trim ();
+  }
+
+  /**
+   * @return <code>true</code> if the attribute name can be resolved at a declaration directly before
+   *         its element.
+   */
+  private static boolean _isAttributeNameResolvable (@NonNull final Attr aAttr)
+  {
+    final String sNamespaceUri = aAttr.getNamespaceURI ();
+    if (sNamespaceUri == null || sNamespaceUri.isEmpty ())
+      return true;
+    final Node aParent = aAttr.getOwnerElement ().getParentNode ();
+    return aParent instanceof final Element aParentElement &&
+           sNamespaceUri.equals (aParentElement.lookupNamespaceURI (aAttr.getPrefix ()));
+  }
+
+  /**
+   * @return The node if it has character content that a value mutator can replace: an attribute or
+   *         an element without child elements; else <code>null</code>.
+   */
+  @Nullable
+  private static Node _getValueTarget (@NonNull final ICommonsList <Node> aNodes)
+  {
+    if (aNodes.size () != 1)
+      return null;
+    final Node aNode = aNodes.getFirstOrNull ();
+    if (aNode instanceof Attr)
+      return aNode;
+    if (aNode instanceof final Element aElement && !XmlPermDomHelper.hasChildElements (aElement))
+      return aElement;
+    return null;
+  }
+
+  @NonNull
+  private static String _getValue (@NonNull final Node aNode)
+  {
+    return aNode.getTextContent ().trim ();
+  }
+
+  /**
+   * Add a candidate for a target node, if a declaration can address it.
+   */
+  private static void _addCandidate (@NonNull final ICommonsList <Candidate> aCandidates,
+                                     final int nAssertIndex,
+                                     @NonNull final Claim aClaim,
+                                     @NonNull final Node aTarget,
+                                     @NonNull final String sMutator,
+                                     @NonNull final ICommonsList <Param> aParams)
+  {
+    final StringBuilder aSB = new StringBuilder ();
+    aSB.append (CXmlPerm.KEY_MUTATOR).append ("=\"").append (sMutator).append ('"');
+    final Element aAnchor;
+    if (aTarget instanceof final Attr aAttr)
+    {
+      if (!_isAttributeNameResolvable (aAttr))
+        return;
+      aAnchor = aAttr.getOwnerElement ();
+      aSB.append (' ').append (CXmlPerm.KEY_ATTRIBUTE).append ("=\"").append (aAttr.getName ()).append ('"');
+    }
+    else
+      if (aTarget instanceof final Element aElement)
+        aAnchor = aElement;
+      else
+        return;
+    for (final Param aParam : aParams)
+    {
+      if (!_isWritable (aParam.value ()))
+        return;
+      _appendKey (aSB, aParam.key (), aParam.value ());
+    }
+    aCandidates.add (new Candidate (aCandidates.size (), nAssertIndex, aClaim, aAnchor, aSB.toString ()));
+  }
+
+  /**
+   * @return The separator for the codes: one that no code contains, <code>null</code> if there is
+   *         none.
+   */
+  @Nullable
+  private static String _getCodeSeparator (@NonNull final ICommonsList <String> aCodes)
+  {
+    for (final String sCandidate : new String [] { ",", "|", ";", "#", "~" })
+      if (aCodes.containsNone (x -> x.contains (sCandidate)))
+        return sCandidate;
+    return null;
+  }
+
+  /**
+   * Derive the candidates of an assertion with a recognised test form at its context node.
+   */
+  private static void _addCandidatesOfShape (@NonNull final ICommonsList <Candidate> aCandidates,
+                                             final int nAssertIndex,
+                                             @NonNull final String sID,
+                                             @NonNull final SchematronTestShape aShape,
+                                             @NonNull final Node aContext,
+                                             @NonNull final ICommonsList <Node> aNodes)
+  {
+    final Claim aFire = new Claim (sID, true);
+    final Claim aNotFire = new Claim (sID, false);
+    final Element aRoot = aContext.getOwnerDocument () == null ? null : aContext.getOwnerDocument ().getDocumentElement ();
+    switch (aShape.kind ())
+    {
+      case EXISTS, NOT_EMPTY:
+      {
+        if (aNodes.size () != 1)
+          break;
+        final Node aTarget = aNodes.getFirstOrNull ();
+        if (aShape.kind () == SchematronTestShape.EKind.NOT_EMPTY && _getValueTarget (aNodes) != null)
+          _addCandidate (aCandidates, nAssertIndex, aFire, aTarget, EmptyMutator.NAME, new CommonsArrayList <> ());
+        // The node or one of its ancestors below the context node removed
+        if (aTarget instanceof Attr)
+          _addCandidate (aCandidates, nAssertIndex, aFire, aTarget, RemoveMutator.NAME, new CommonsArrayList <> ());
+        else
+          for (Node aNode = aTarget; aNode instanceof Element && aNode != aContext && aNode != aRoot; aNode = aNode.getParentNode ())
+            _addCandidate (aCandidates, nAssertIndex, aFire, aNode, RemoveMutator.NAME, new CommonsArrayList <> ());
+        break;
+      }
+      case COUNT:
+      {
+        if (aNodes.isEmpty () || !(aNodes.getFirstOrNull () instanceof final Element aFirst) || aFirst == aRoot)
+          break;
+        final int nCount = aNodes.size ();
+        final int nLimit = Integer.parseInt (aShape.number ());
+        final ICommonsList <Integer> aWanted = new CommonsArrayList <> ();
+        switch (aShape.operator ())
+        {
+          case "<=" -> aWanted.add (Integer.valueOf (nLimit + 1));
+          case "<" -> aWanted.add (Integer.valueOf (nLimit));
+          default ->
+          {
+            aWanted.add (Integer.valueOf (nLimit + 1));
+            if (nLimit > 0)
+              aWanted.add (Integer.valueOf (nLimit - 1));
+          }
+        }
+        for (final Integer aWantedCount : aWanted)
+        {
+          final int nWanted = aWantedCount.intValue ();
+          if (nWanted > nCount)
+            _addCandidate (aCandidates,
+                           nAssertIndex,
+                           aFire,
+                           aFirst,
+                           DuplicateMutator.NAME,
+                           new CommonsArrayList <> (new Param (DuplicateMutator.PARAM_COUNT, Integer.toString (nWanted - nCount))));
+          else
+            if (nWanted == nCount - 1)
+              _addCandidate (aCandidates, nAssertIndex, aFire, aFirst, RemoveMutator.NAME, new CommonsArrayList <> ());
+        }
+        break;
+      }
+      case DECIMALS:
+      {
+        final Node aTarget = _getValueTarget (aNodes);
+        if (aTarget == null)
+          break;
+        final int nWanted = Integer.parseInt (aShape.number ()) + ("<=".equals (aShape.operator ()) ? 1 : 0);
+        final String sValue = _getValue (aTarget);
+        final int nDot = sValue.indexOf ('.');
+        final int nCurrent = nDot < 0 ? 0 : sValue.length () - nDot - 1;
+        if (nWanted <= nCurrent)
+          break;
+        // Trailing zeros: the value stays the same, only the lexical form changes
+        final String sNewValue = (nDot < 0 ? sValue + "." : sValue) + "0".repeat (nWanted - nCurrent);
+        _addCandidate (aCandidates,
+                       nAssertIndex,
+                       aFire,
+                       aTarget,
+                       ValuesMutator.NAME,
+                       new CommonsArrayList <> (new Param (ValuesMutator.PARAM_VALUES, sNewValue)));
+        break;
+      }
+      case COMPARISON:
+      {
+        final Node aTarget = _getValueTarget (aNodes);
+        if (aTarget == null)
+          break;
+        final BigDecimal aLimit = new BigDecimal (aShape.number ());
+        final BigDecimal aViolating;
+        final BigDecimal aBoundary;
+        switch (aShape.operator ())
+        {
+          case ">=" ->
+          {
+            aViolating = aLimit.subtract (BigDecimal.ONE);
+            aBoundary = aLimit;
+          }
+          case ">" ->
+          {
+            aViolating = aLimit;
+            aBoundary = aLimit.add (BigDecimal.ONE);
+          }
+          case "<=" ->
+          {
+            aViolating = aLimit.add (BigDecimal.ONE);
+            aBoundary = aLimit;
+          }
+          default ->
+          {
+            aViolating = aLimit;
+            aBoundary = aLimit.subtract (BigDecimal.ONE);
+          }
+        }
+        _addCandidate (aCandidates,
+                       nAssertIndex,
+                       aFire,
+                       aTarget,
+                       ValuesMutator.NAME,
+                       new CommonsArrayList <> (new Param (ValuesMutator.PARAM_VALUES, aViolating.toPlainString ())));
+        _addCandidate (aCandidates,
+                       nAssertIndex,
+                       aNotFire,
+                       aTarget,
+                       ValuesMutator.NAME,
+                       new CommonsArrayList <> (new Param (ValuesMutator.PARAM_VALUES, aBoundary.toPlainString ())));
+        break;
+      }
+      case CODE_LIST:
+      {
+        final Node aTarget = _getValueTarget (aNodes);
+        if (aTarget == null)
+          break;
+        // The code list comes from the Schematron, not from the XML Schema: the values mutator, which
+        // claims nothing about the XML Schema
+        final String sCurrent = _getValue (aTarget);
+        final ICommonsList <String> aCodes = aShape.codes ();
+        final ICommonsOrderedSet <String> aValid = new CommonsLinkedHashSet <> ();
+        // The first, the last and codes in between, at most MAX_CODES
+        final int nStep = Math.max (1, (aCodes.size () + MAX_CODES - 1) / MAX_CODES);
+        for (int i = 0; i < aCodes.size (); i += nStep)
+          aValid.add (aCodes.get (i));
+        aValid.add (aCodes.getLastOrNull ());
+        aValid.remove (sCurrent);
+        final ICommonsOrderedSet <String> aInvalid = new CommonsLinkedHashSet <> ();
+        final String sBase = aCodes.contains (sCurrent) || aCodes.isEmpty () ? sCurrent : aCodes.getFirstOrNull ();
+        if (!sBase.isEmpty ())
+        {
+          aInvalid.add (sBase.toLowerCase (Locale.ROOT));
+          aInvalid.add (sBase.toUpperCase (Locale.ROOT));
+          aInvalid.add (sBase.substring (0, sBase.length () - 1) + (sBase.charAt (sBase.length () - 1) == 'X' ? 'Y' : 'X'));
+          if (sBase.length () > 1)
+            aInvalid.add (sBase.substring (0, sBase.length () - 1));
+          aInvalid.add (sBase + "X");
+        }
+        aInvalid.add ("XXX-INVALID");
+        aInvalid.removeIf (aCodes::contains);
+        for (final boolean bValid : new boolean [] { true, false })
+        {
+          final ICommonsList <String> aValues = new CommonsArrayList <> (bValid ? aValid : aInvalid);
+          final String sSeparator = _getCodeSeparator (aValues);
+          if (aValues.isEmpty () || sSeparator == null)
+            continue;
+          final ICommonsList <Param> aParams = new CommonsArrayList <> ();
+          aParams.add (new Param (ValuesMutator.PARAM_VALUES, StringImplode.imploder ().source (aValues).separator (sSeparator + " ").build ()));
+          if (!ValuesMutator.DEFAULT_SEPARATOR.equals (sSeparator))
+            aParams.add (new Param (ValuesMutator.PARAM_SEPARATOR, sSeparator));
+          _addCandidate (aCandidates, nAssertIndex, bValid ? aNotFire : aFire, aTarget, ValuesMutator.NAME, aParams);
+        }
+        _addCandidate (aCandidates, nAssertIndex, aFire, aTarget, EmptyMutator.NAME, new CommonsArrayList <> ());
+        break;
+      }
+    }
+  }
+
+  @NonNull
+  private static Map <String, String> _getNamespaces (@NonNull final PSSchema aRules)
+  {
+    final ICommonsMap <String, String> ret = new CommonsHashMap <> ();
+    for (final PSNS aNS : aRules.getAllNSs ())
+      ret.put (aNS.getPrefix (), aNS.getUri ());
+    return ret;
+  }
+
+  /**
+   * Analyse all assertions of the Schematrons against the base document and derive the candidates.
+   */
+  private void _collectCandidates (@NonNull final Document aBase,
+                                   @NonNull final ICommonsSet <String> aFiredOnBase,
+                                   @NonNull final ICommonsList <AssertState> aAsserts,
+                                   @NonNull final ICommonsList <Candidate> aCandidates)
+  {
+    // The evaluator needs the declaration of the variable $pi in the document; Schematron expressions
+    // do not use it, and it is removed again
+    final ProcessingInstruction aDummyPi = aBase.createProcessingInstruction (CXmlPerm.PI_TARGET_XMLPERM, "");
+    aBase.appendChild (aDummyPi);
+    final IXPathDocumentEvaluator aEvaluator = new XmlPermXPath31Evaluator ().createForDocument (aBase);
+    for (final PSSchema aRules : m_aRules)
+    {
+      final Map <String, String> aNamespaces = _getNamespaces (aRules);
+      for (final PSPattern aPattern : aRules.getAllPatterns ())
+      {
+        // Only the first matching rule of a pattern fires for a node
+        final ICommonsSet <Node> aHandled = new CommonsHashSet <> ();
+        for (final PSRule aRule : aPattern.getAllRules ())
+        {
+          final String sContext = aRule.getContext ();
+          final ICommonsList <String> aContextErrors = new CommonsArrayList <> ();
+          final List <Node> aMatched = sContext == null ? null
+                                                        : aEvaluator.selectNodes ("//(" + sContext + ")",
+                                                                                  aBase,
+                                                                                  aDummyPi,
+                                                                                  aNamespaces,
+                                                                                  aContextErrors::add);
+          final ICommonsList <Node> aContextNodes = new CommonsArrayList <> ();
+          if (aMatched != null)
+            for (final Node aNode : aMatched)
+              if (aHandled.add (aNode))
+                aContextNodes.add (aNode);
+
+          for (final PSAssertReport aAssert : aRule.getAllAssertReports ())
+          {
+            final AssertState aState = new AssertState (aAssert, sContext == null ? "" : sContext);
+            final int nAssertIndex = aAsserts.size ();
+            aAsserts.add (aState);
+            final String sID = aAssert.getID ();
+            final String sTest = aAssert.getTest () == null ? "" : aAssert.getTest ();
+            if (sID == null)
+              aState.m_eStatus = ESchematronCoverageStatus.NO_ID;
+            else
+              if (aFiredOnBase.contains (sID))
+                aState.m_eStatus = ESchematronCoverageStatus.FIRES_ON_BASE;
+              else
+                if (aAssert.isReport ())
+                {
+                  aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+                  aState.m_sDetail = "Reports are not supported";
+                }
+                else
+                  if (aMatched == null)
+                  {
+                    aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+                    aState.m_sDetail = "The context cannot be evaluated: " + aContextErrors;
+                  }
+                  else
+                    if (aContextNodes.isEmpty ())
+                      aState.m_eStatus = ESchematronCoverageStatus.NOT_REACHABLE;
+                    else
+                    {
+                      final SchematronTestShape aShape = sTest.indexOf ('$') >= 0 ? null : SchematronTestShape.of (sTest);
+                      if (aShape == null)
+                      {
+                        aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+                        aState.m_sDetail = sTest.indexOf ('$') >= 0 ? "The test uses variables" : "The form of the test is not supported";
+                      }
+                      else
+                      {
+                        // The first context node is enough to cover the assertion
+                        final Node aContext = aContextNodes.getFirstOrNull ();
+                        final ICommonsList <String> aPathErrors = new CommonsArrayList <> ();
+                        final List <Node> aNodes = ".".equals (aShape.path ()) ? List.of (aContext)
+                                                                               : aEvaluator.selectNodes (aShape.path (),
+                                                                                                         aContext,
+                                                                                                         aDummyPi,
+                                                                                                         aNamespaces,
+                                                                                                         aPathErrors::add);
+                        final int nBefore = aCandidates.size ();
+                        if (aNodes != null)
+                          _addCandidatesOfShape (aCandidates, nAssertIndex, sID, aShape, aContext, new CommonsArrayList <> (aNodes));
+                        if (aCandidates.size () == nBefore)
+                        {
+                          aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+                          aState.m_sDetail = aNodes == null ? "The path '" + aShape.path () + "' cannot be evaluated: " + aPathErrors
+                                                            : "No mutation can be derived for the " +
+                                                              aShape.kind () +
+                                                              " test at the first context node";
+                        }
+                      }
+                    }
+          }
+        }
+      }
+    }
+    aBase.removeChild (aDummyPi);
+  }
+
+  /**
+   * Create and validate all documents of a document with declarations.
+   *
+   * @return Per declaration ID the outcomes of its variants, in variant order; <code>null</code> if
+   *         the document has errors.
+   */
+  @Nullable
+  private ICommonsOrderedMap <String, ICommonsList <Outcome>> _runDocument (@NonNull final XmlPermEngine aEngine,
+                                                                          final byte @NonNull [] aXml,
+                                                                          @Nullable final String sResourceID,
+                                                                          final boolean bCheckSchematron,
+                                                                          @NonNull final ErrorList aErrors)
+  {
+    final XmlPermAnalysis aAnalysis = aEngine.analyze (aXml, sResourceID);
+    if (aAnalysis.hasErrors ())
+    {
+      aErrors.addAll (aAnalysis.getErrorList ());
+      return null;
+    }
+    final XmlPermXsdValidator aXsd = new XmlPermXsdValidator (m_aSchema);
+    final ICommonsOrderedMap <String, ICommonsList <Outcome>> ret = new CommonsLinkedHashMap <> ();
+    for (final MutationDeclaration aDecl : aAnalysis.getAllDeclarations ())
+      if (aDecl.getID () != null && aDecl.getAllTargets ().size () == 1)
+        ret.put (aDecl.getID (), new CommonsArrayList <> ());
+    aEngine.generate (aAnalysis, aResult -> {
+      final MutationResult.AppliedMutation aApplied = aResult.getAllAppliedMutations ().getFirstOrNull ();
+      final ICommonsList <Outcome> aOutcomes = ret.get (aApplied.declaration ().getID ());
+      if (aOutcomes == null)
+        return;
+      final byte [] aBytes = aResult.getAsBytes ();
+      final boolean bValid = aXsd.check (aResult).verdict () != EXsdVerdict.INVALID;
+      ICommonsSet <String> aFired = null;
+      if (bCheckSchematron && bValid)
+      {
+        final SchematronCheckResult aCheck = m_aSchValidator.check (aBytes, Set.of (), Set.of ());
+        if (aCheck.error () == null)
+          aFired = aCheck.getFiredRuleIDs ();
+      }
+      aOutcomes.add (new Outcome (aApplied.variantName (), _getHash (aBytes), bValid, aFired));
+    });
+    return ret;
+  }
+
+  private static void _insertBefore (@NonNull final Element aElement, @NonNull final String sTarget, @NonNull final String sData)
+  {
+    final Document aDoc = aElement.getOwnerDocument ();
+    final Node aParent = aElement.getParentNode ();
+    final Text aWs = XmlPermDomHelper.getPrecedingWhitespace (aElement);
+    aParent.insertBefore (aDoc.createProcessingInstruction (sTarget, sData), aElement);
+    // Keep the indentation: the declaration on its own line
+    if (aWs != null)
+      aParent.insertBefore (aDoc.createTextNode (aWs.getData ()), aElement);
+  }
+
+  /**
+   * @return The new declaration, placed after the given one on its own line.
+   */
+  @NonNull
+  private static ProcessingInstruction _insertAfter (@NonNull final ProcessingInstruction aPi, @NonNull final String sData)
+  {
+    final Document aDoc = aPi.getOwnerDocument ();
+    final Node aParent = aPi.getParentNode ();
+    final Node aNext = aPi.getNextSibling ();
+    final Text aWs = XmlPermDomHelper.getPrecedingWhitespace (aPi);
+    if (aWs != null)
+      aParent.insertBefore (aDoc.createTextNode (aWs.getData ()), aNext);
+    final ProcessingInstruction ret = aDoc.createProcessingInstruction (aPi.getTarget (), sData);
+    aParent.insertBefore (ret, aNext);
+    return ret;
+  }
+
+  @NonNull
+  private static String _getPiTarget (@NonNull final Node aNode)
+  {
+    // The target of existing declarations, so that they stay valid
+    for (Node aChild = aNode.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
+      if (XmlPermDomHelper.isDeclarationPi (aChild) && aChild instanceof final ProcessingInstruction aPi)
+        return aPi.getTarget ();
+      else
+        if (aChild instanceof Element)
+        {
+          final String ret = _getPiTarget (aChild);
+          if (!CXmlPerm.PI_TARGET_XMLPERM.equals (ret))
+            return ret;
+        }
+    return CXmlPerm.PI_TARGET_XMLPERM;
+  }
+
+  @NonNull
+  private static String _getClaimKey (@NonNull final ICommonsOrderedSet <Claim> aClaims)
+  {
+    final StringBuilder aSB = new StringBuilder ();
+    for (final Claim aClaim : aClaims)
+      aSB.append (aClaim.fire () ? '+' : '-').append (aClaim.id ()).append (' ');
+    return aSB.toString ();
+  }
+
+  @NonNull
+  private static String _getClaimData (@NonNull final ICommonsOrderedSet <Claim> aClaims)
+  {
+    final ICommonsList <String> aFire = new CommonsArrayList <> ();
+    final ICommonsList <String> aNotFire = new CommonsArrayList <> ();
+    for (final Claim aClaim : aClaims)
+      (aClaim.fire () ? aFire : aNotFire).add (aClaim.id ());
+    final StringBuilder aSB = new StringBuilder ();
+    if (aFire.isNotEmpty ())
+      _appendKey (aSB, CXmlPerm.KEY_SCHEMATRON_INVALID, StringImplode.getImploded (' ', aFire));
+    if (aNotFire.isNotEmpty ())
+      _appendKey (aSB, CXmlPerm.KEY_SCHEMATRON_VALID, StringImplode.getImploded (' ', aNotFire));
+    return aSB.toString ();
+  }
+
+  @NonNull
+  private static String _getVariantsData (@NonNull final ICommonsList <String> aNames)
+  {
+    final StringBuilder aSB = new StringBuilder ();
+    for (final String sName : aNames)
+      _appendKey (aSB, CXmlPerm.KEY_VARIANTS, sName);
+    return aSB.toString ();
+  }
+
+  /**
+   * Group variant names by their claims, in variant order.
+   *
+   * @return Claim key to the names; the claims of a key are in <code>aClaimsOfKey</code>.
+   */
+  @NonNull
+  private static ICommonsOrderedMap <String, ICommonsList <String>> _group (@NonNull final ICommonsList <String> aNames,
+                                                                          @NonNull final Map <String, ICommonsOrderedSet <Claim>> aClaimsOfName,
+                                                                          @NonNull final Map <String, ICommonsOrderedSet <Claim>> aClaimsOfKey)
+  {
+    final ICommonsOrderedMap <String, ICommonsList <String>> ret = new CommonsLinkedHashMap <> ();
+    for (final String sName : aNames)
+    {
+      final ICommonsOrderedSet <Claim> aClaims = aClaimsOfName.getOrDefault (sName, new CommonsLinkedHashSet <> ());
+      final String sKey = _getClaimKey (aClaims);
+      aClaimsOfKey.put (sKey, aClaims);
+      ret.computeIfAbsent (sKey, k -> new CommonsArrayList <> ()).add (sName);
+    }
+    return ret;
+  }
+
+  @Nullable
+  private static ProcessingInstruction _findDeclarationRecursive (@NonNull final Node aNode, @NonNull final String sID)
+  {
+    for (Node aChild = aNode.getFirstChild (); aChild != null; aChild = aChild.getNextSibling ())
+      if (XmlPermDomHelper.isDeclarationPi (aChild) && aChild instanceof final ProcessingInstruction aPi)
+      {
+        final MutationParameters aParams = DeclarationParser.parse (aPi.getData (), x -> {});
+        if (aParams != null && sID.equals (aParams.getFirst (CXmlPerm.KEY_ID)))
+          return aPi;
+      }
+      else
+        if (aChild instanceof Element)
+        {
+          final ProcessingInstruction ret = _findDeclarationRecursive (aChild, sID);
+          if (ret != null)
+            return ret;
+        }
+    return null;
+  }
+
+  @Nullable
+  private static Element _getElementByPath (@NonNull final Document aDoc, @NonNull final List <Integer> aPath)
+  {
+    Node aCurrent = aDoc;
+    for (final Integer aIndex : aPath)
+    {
+      final ICommonsList <Element> aChildren = XmlPermDomHelper.getChildElements (aCurrent);
+      if (aIndex.intValue () >= aChildren.size ())
+        return null;
+      aCurrent = aChildren.get (aIndex.intValue ());
+    }
+    return (Element) aCurrent;
+  }
+
+  /**
+   * Write the claims of a declaration of the XML Schema coverage: appended if all its variants have
+   * the same claims, else the declaration is split with <code>variants</code>.
+   */
+  private static void _writeXsdDeclaration (@NonNull final ProcessingInstruction aPi,
+                                            @NonNull final String sID,
+                                            @NonNull final ICommonsList <String> aNames,
+                                            @NonNull final Map <String, ICommonsOrderedSet <Claim>> aClaimsOfName)
+  {
+    final ICommonsOrderedMap <String, ICommonsOrderedSet <Claim>> aClaimsOfKey = new CommonsLinkedHashMap <> ();
+    final ICommonsOrderedMap <String, ICommonsList <String>> aGroups = _group (aNames, aClaimsOfName, aClaimsOfKey);
+    final String sWithoutID = ID_KEY.matcher (aPi.getData ()).replaceAll ("").trim ();
+    if (aGroups.size () == 1)
+    {
+      aPi.setData (sWithoutID + _getClaimData (aClaimsOfKey.getFirstValue ()) + " " + CXmlPerm.KEY_ID + "=\"" + sID + "\"");
+      return;
+    }
+    if (aNames.containsAny (x -> !_isWritable (x)))
+      return;
+    ProcessingInstruction aLast = null;
+    char cSuffix = 'a';
+    for (final Map.Entry <String, ICommonsList <String>> aEntry : aGroups.entrySet ())
+    {
+      final String sData = sWithoutID +
+                           _getVariantsData (aEntry.getValue ()) +
+                           _getClaimData (aClaimsOfKey.get (aEntry.getKey ())) +
+                           " " +
+                           CXmlPerm.KEY_ID +
+                           "=\"" +
+                           sID +
+                           cSuffix +
+                           "\"";
+      if (aLast == null)
+      {
+        aPi.setData (sData);
+        aLast = aPi;
+      }
+      else
+        aLast = _insertAfter (aLast, sData);
+      cSuffix++;
+    }
+  }
+
+  /**
+   * Create the declarations that cover the XML Schema and the Schematron rules for an instance.
+   *
+   * @param aXml
+   *        The instance. It should be valid against the schema and the Schematron. May not be
+   *        <code>null</code>.
+   * @param sResourceID
+   *        An ID of the instance for error locations. May be <code>null</code>.
+   * @return The result. Never <code>null</code>.
+   */
+  @NonNull
+  public XmlPermSchematronCoverageResult generate (final byte @NonNull [] aXml, @Nullable final String sResourceID)
+  {
+    ValueEnforcer.notNull (aXml, "Xml");
+    final ErrorList aErrors = new ErrorList ();
+    final ICommonsList <AssertState> aAsserts = new CommonsArrayList <> ();
+
+    // The XML Schema coverage first
+    final XmlPermCoverageResult aXsdResult = m_aXsdGenerator.generate (aXml, sResourceID);
+    aErrors.addAll (aXsdResult.errors ());
+    final Document aCovered = aXsdResult.document ();
+    if (aCovered == null)
+      return new XmlPermSchematronCoverageResult (null, new CommonsArrayList <> (), aErrors);
+
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (m_aSchema))
+                                                                           .setXPath31Evaluator (new XmlPermXPath31Evaluator ()));
+    final XmlPermAnalysis aCoveredAnalysis = aEngine.analyze (XmlPermSerializer.getAsBytes (aCovered), sResourceID);
+    if (aCoveredAnalysis.hasErrors ())
+    {
+      aErrors.addAll (aCoveredAnalysis.getErrorList ());
+      return new XmlPermSchematronCoverageResult (null, new CommonsArrayList <> (), aErrors);
+    }
+    // The document without declarations
+    final Document aBase = aCoveredAnalysis.getDocument ();
+    final SchematronCheckResult aBaseCheck = m_aSchValidator.check (XmlPermSerializer.getAsBytes (aBase), Set.of (), Set.of ());
+    if (aBaseCheck.error () != null)
+    {
+      aErrors.add (SingleError.builderError ()
+                              .errorLocation (new SimpleLocation (sResourceID))
+                              .errorText (aBaseCheck.error ())
+                              .build ());
+      return new XmlPermSchematronCoverageResult (null, new CommonsArrayList <> (), aErrors);
+    }
+    if (aBaseCheck.fired ().isNotEmpty ())
+      aErrors.add (SingleError.builderWarn ()
+                              .errorLocation (new SimpleLocation (sResourceID))
+                              .errorText ("The input fires the Schematron rule(s) " +
+                                          aBaseCheck.getFiredRuleIDs () +
+                                          " - they cannot be covered")
+                              .build ());
+
+    // Derive the candidates from the rules
+    final ICommonsList <Candidate> aCandidates = new CommonsArrayList <> ();
+    _collectCandidates (aBase, aBaseCheck.getFiredRuleIDs (), aAsserts, aCandidates);
+
+    // All documents of the XML Schema coverage, before the base document is changed
+    final ICommonsOrderedMap <String, ICommonsList <Outcome>> aXsdOutcomes = _runDocument (aEngine,
+                                                                                         XmlPermSerializer.getAsBytes (aCovered),
+                                                                                         sResourceID,
+                                                                                         false,
+                                                                                         aErrors);
+    // All documents of the candidates, in one document
+    for (final Candidate aCandidate : aCandidates)
+      _insertBefore (aCandidate.anchor (),
+                     CXmlPerm.PI_TARGET_XMLPERM,
+                     aCandidate.data () + " " + CXmlPerm.KEY_ID + "=\"" + TEMP_ID_PREFIX + aCandidate.index () + "\"");
+    final ICommonsOrderedMap <String, ICommonsList <Outcome>> aCandidateOutcomes = aCandidates.isEmpty () ? new CommonsLinkedHashMap <> ()
+                                                                                                         : _runDocument (aEngine,
+                                                                                                                         XmlPermSerializer.getAsBytes (aBase),
+                                                                                                                         sResourceID,
+                                                                                                                         true,
+                                                                                                                         aErrors);
+    if (aXsdOutcomes == null || aCandidateOutcomes == null)
+      return new XmlPermSchematronCoverageResult (null, new CommonsArrayList <> (), aErrors);
+
+    // The owner of a document is the first declaration variant that creates it
+    final ICommonsMap <String, String> aOwnerOfHash = new CommonsHashMap <> ();
+    for (final Map.Entry <String, ICommonsList <Outcome>> aEntry : aXsdOutcomes.entrySet ())
+      for (final Outcome aOutcome : aEntry.getValue ())
+        aOwnerOfHash.putIfAbsent (aOutcome.hash (), aEntry.getKey () + "\n" + aOutcome.variantName ());
+    final ICommonsMap <String, ICommonsMap <String, ICommonsOrderedSet <Claim>>> aClaimsOfDecl = new CommonsHashMap <> ();
+    for (final Candidate aCandidate : aCandidates)
+    {
+      final AssertState aState = aAsserts.get (aCandidate.assertIndex ());
+      final String sCandidateID = TEMP_ID_PREFIX + aCandidate.index ();
+      final ICommonsList <Outcome> aOutcomes = aCandidateOutcomes.get (sCandidateID);
+      if (aOutcomes == null)
+        continue;
+      for (final Outcome aOutcome : aOutcomes)
+      {
+        if (!aOutcome.valid () || aOutcome.fired () == null)
+          continue;
+        aState.m_bAnyValid = true;
+        if (aOutcome.fired ().contains (aCandidate.claim ().id ()) != aCandidate.claim ().fire ())
+          continue;
+        aState.m_nDocuments++;
+        final String sOwner = aOwnerOfHash.computeIfAbsent (aOutcome.hash (), k -> sCandidateID + "\n" + aOutcome.variantName ());
+        final int nSep = sOwner.indexOf ('\n');
+        aClaimsOfDecl.computeIfAbsent (sOwner.substring (0, nSep), k -> new CommonsHashMap <> ())
+                     .computeIfAbsent (sOwner.substring (nSep + 1), k -> new CommonsLinkedHashSet <> ())
+                     .add (aCandidate.claim ());
+      }
+    }
+
+    // Claims of the XML Schema coverage declarations
+    for (final Map.Entry <String, ICommonsList <Outcome>> aEntry : aXsdOutcomes.entrySet ())
+    {
+      final ICommonsMap <String, ICommonsOrderedSet <Claim>> aClaims = aClaimsOfDecl.get (aEntry.getKey ());
+      if (aClaims == null || !aEntry.getKey ().startsWith (XSD_COVERAGE_ID_PREFIX))
+        continue;
+      final ProcessingInstruction aPi = _findDeclarationRecursive (aCovered, aEntry.getKey ());
+      if (aPi != null)
+        _writeXsdDeclaration (aPi, aEntry.getKey (), aEntry.getValue ().getAllMapped (Outcome::variantName), aClaims);
+    }
+
+    // New declarations for the candidates with own documents
+    int nIndex = 0;
+    final String sPiTarget = _getPiTarget (aCovered);
+    for (final Candidate aCandidate : aCandidates)
+    {
+      final String sCandidateID = TEMP_ID_PREFIX + aCandidate.index ();
+      final ICommonsMap <String, ICommonsOrderedSet <Claim>> aClaims = aClaimsOfDecl.get (sCandidateID);
+      if (aClaims == null)
+        continue;
+      final ICommonsList <String> aAllNames = aCandidateOutcomes.get (sCandidateID).getAllMapped (Outcome::variantName);
+      final ICommonsList <String> aOwnNames = aAllNames.getAll (aClaims::containsKey);
+      final Element aAnchor = _getElementByPath (aCovered, XmlPermDomHelper.getElementPath (aCandidate.anchor ()));
+      if (aAnchor == null || aOwnNames.containsAny (x -> !_isWritable (x)))
+        continue;
+      final ICommonsOrderedMap <String, ICommonsOrderedSet <Claim>> aClaimsOfKey = new CommonsLinkedHashMap <> ();
+      for (final Map.Entry <String, ICommonsList <String>> aGroup : _group (aOwnNames, aClaims, aClaimsOfKey).entrySet ())
+      {
+        nIndex++;
+        final ICommonsOrderedSet <Claim> aGroupClaims = aClaimsOfKey.get (aGroup.getKey ());
+        final ICommonsList <String> aIDs = new CommonsArrayList <> (aGroupClaims, Claim::id);
+        final AssertState aState = aAsserts.get (aCandidate.assertIndex ());
+        final String sMessage = _getMessage (aState.m_aAssert);
+        // Messages often start with their ID already, like "[BR-01]-..."
+        final String sDescription = aIDs.size () == 1 ? sMessage.startsWith ("[" + aIDs.getFirstOrNull () + "]") ? sMessage
+                                                                                                                : aIDs.getFirstOrNull () +
+                                                                                                                  ": " +
+                                                                                                                  sMessage
+                                                      : StringImplode.getImploded (", ", aIDs);
+        final StringBuilder aSB = new StringBuilder (aCandidate.data ());
+        if (aGroup.getValue ().size () != aAllNames.size ())
+          aSB.append (_getVariantsData (aGroup.getValue ()));
+        aSB.append (_getClaimData (aGroupClaims));
+        if (_isWritable (sDescription))
+          _appendKey (aSB, CXmlPerm.KEY_DESCRIPTION, sDescription);
+        _appendKey (aSB, CXmlPerm.KEY_ID, ID_PREFIX + nIndex);
+        _insertBefore (aAnchor, sPiTarget, aSB.toString ());
+      }
+    }
+
+    // The status of the assertions with candidates
+    final ICommonsList <SchematronAssertCoverage> aResult = new CommonsArrayList <> ();
+    final ICommonsSet <Integer> aWithCandidates = new CommonsHashSet <> ();
+    for (final Candidate aCandidate : aCandidates)
+      aWithCandidates.add (Integer.valueOf (aCandidate.assertIndex ()));
+    for (int i = 0; i < aAsserts.size (); ++i)
+    {
+      final AssertState aState = aAsserts.get (i);
+      if (aWithCandidates.contains (Integer.valueOf (i)))
+        aState.m_eStatus = aState.m_nDocuments > 0 ? ESchematronCoverageStatus.COVERED
+                                                   : aState.m_bAnyValid ? ESchematronCoverageStatus.NOT_CONFIRMED
+                                                                        : ESchematronCoverageStatus.SCHEMA_INVALID;
+      aResult.add (new SchematronAssertCoverage (aState.m_aAssert.getID (),
+                                                 aState.m_sContext,
+                                                 aState.m_aAssert.getTest () == null ? "" : aState.m_aAssert.getTest (),
+                                                 aState.m_aAssert.isReport (),
+                                                 aState.m_eStatus,
+                                                 aState.m_nDocuments,
+                                                 aState.m_sDetail));
+    }
+    return new XmlPermSchematronCoverageResult (aCovered, aResult, aErrors);
+  }
+}

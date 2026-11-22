@@ -81,6 +81,23 @@ final class CliSchematronOptions
   }
 
   /**
+   * @return <code>true</code> if a precompiled XSLT is provided (<code>--sch-xslt</code>).
+   */
+  boolean isXsltProvided ()
+  {
+    return _hasXslt ();
+  }
+
+  /**
+   * @return The Schematron files of <code>--sch</code>. Never <code>null</code> but maybe empty.
+   */
+  @NonNull
+  ICommonsList <File> getAllSchFiles ()
+  {
+    return _hasSch () ? new CommonsArrayList <> (m_aSchFiles) : new CommonsArrayList <> ();
+  }
+
+  /**
    * @return <code>true</code> if at least one Schematron is provided.
    */
   boolean isValidationRequested ()

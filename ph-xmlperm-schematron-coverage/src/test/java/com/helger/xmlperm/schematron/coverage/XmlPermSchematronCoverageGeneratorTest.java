@@ -1,0 +1,132 @@
+/*
+ * Copyright (C) 2026 Philip Helger (www.helger.com)
+ * philip[at]helger[dot]com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.helger.xmlperm.schematron.coverage;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.Test;
+
+import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.CommonsLinkedHashMap;
+import com.helger.collection.commons.ICommonsList;
+import com.helger.collection.commons.ICommonsMap;
+import com.helger.io.resource.FileSystemResource;
+import com.helger.phoxtrot.xpath.context.EXsdVersion;
+import com.helger.schematron.model.PSSchema;
+import com.helger.schematron.sch.SchematronResourceSCH;
+import com.helger.xmlperm.core.XmlPermAnalysis;
+import com.helger.xmlperm.core.XmlPermEngine;
+import com.helger.xmlperm.core.XmlPermSerializer;
+import com.helger.xmlperm.core.XmlPermSettings;
+import com.helger.xmlperm.schematron.SchematronCheckResult;
+import com.helger.xmlperm.schematron.XmlPermSchematronValidator;
+import com.helger.xmlperm.xsd.EXsdVerdict;
+import com.helger.xmlperm.xsd.XmlPermXsdTypeSource;
+import com.helger.xmlperm.xsd.XmlPermXsdValidator;
+import com.helger.xmlperm.xsd.XsdCheckResult;
+
+/**
+ * Test class for class {@link XmlPermSchematronCoverageGenerator}.
+ *
+ * @author Philip Helger
+ */
+public final class XmlPermSchematronCoverageGeneratorTest
+{
+  private static final Path BASE = Path.of ("src/test/resources/external");
+
+  @Test
+  public void testGenerateAndRun () throws Exception
+  {
+    final File aSch = BASE.resolve ("doc.sch").toFile ();
+    final ICommonsList <String> aErrors = new CommonsArrayList <> ();
+    final PSSchema aRules = XmlPermSchematronRules.read (new FileSystemResource (aSch), aErrors::add);
+    assertNotNull (aErrors.toString (), aRules);
+    final XmlPermXsdValidator aXsd = XmlPermXsdValidator.createFromFiles (List.of (BASE.resolve ("doc.xsd")), EXsdVersion.V10);
+    final XmlPermSchematronValidator aSchValidator = new XmlPermSchematronValidator (List.of (SchematronResourceSCH.builderFromFile (aSch)
+                                                                                                                       .build ()));
+    final XmlPermSchematronCoverageResult aResult = new XmlPermSchematronCoverageGenerator (aXsd.getSchema (),
+                                                                                           List.of ("doc.xsd"),
+                                                                                           List.of (aRules),
+                                                                                           aSchValidator).generate (Files.readAllBytes (BASE.resolve ("doc.xml")),
+                                                                                                                    "doc.xml");
+    assertNotNull (aResult.errors ().toString (), aResult.document ());
+    assertFalse (aResult.errors ().toString (), aResult.errors ().containsAtLeastOneError ());
+
+    // The status of every assertion
+    final ICommonsMap <String, ESchematronCoverageStatus> aStatus = new CommonsLinkedHashMap <> ();
+    for (final SchematronAssertCoverage aAssert : aResult.asserts ())
+      aStatus.put (aAssert.id () == null ? "no ID" : aAssert.id (), aAssert.status ());
+    final ICommonsMap <String, ESchematronCoverageStatus> aExpected = new CommonsLinkedHashMap <> ();
+    for (final String s : new String [] { "R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07" })
+      aExpected.put (s, ESchematronCoverageStatus.COVERED);
+    aExpected.put ("R-08", ESchematronCoverageStatus.UNSUPPORTED);
+    aExpected.put ("no ID", ESchematronCoverageStatus.NO_ID);
+    aExpected.put ("R-11", ESchematronCoverageStatus.UNSUPPORTED);
+    aExpected.put ("R-12", ESchematronCoverageStatus.FIRES_ON_BASE);
+    aExpected.put ("R-13", ESchematronCoverageStatus.NOT_REACHABLE);
+    aExpected.put ("R-09", ESchematronCoverageStatus.NOT_REACHABLE);
+    assertEquals (aExpected, aStatus);
+
+    final String sGenerated = XmlPermSerializer.getAsString (aResult.document ());
+    for (final String s : new String [] {
+                                          // The removal of the optional Code is a variant of the XML Schema coverage: split.
+                                          // It also fires R-03, but only R-01 derives the removal
+                                          "<?xmlperm mutator=\"occurrence\" min=\"0\" max=\"1\" variants=\"count 0\" schematron-invalid=\"R-01\" id=\"coverage-2a\"?>",
+                                          "<?xmlperm mutator=\"occurrence\" min=\"0\" max=\"1\" variants=\"count 2\" id=\"coverage-2b\"?>",
+                                          // One note exactly: the removal is merged, the second note is schema-invalid
+                                          "<?xmlperm mutator=\"occurrence\" min=\"0\" max=\"1\" variants=\"count 0\" schematron-invalid=\"R-07\" id=\"coverage-8a\"?>",
+                                          // The empty ID is new; removing the required ID is schema-invalid and not claimed
+                                          "<?xmlperm mutator=\"empty\" schematron-invalid=\"R-02\" description=\"R-02: The ID must not be empty\" id=\"sch-coverage-",
+                                          // The code list: valid codes must not fire, values outside must fire
+                                          "<?xmlperm mutator=\"values\" values=\"B, C\" schematron-valid=\"R-03\"",
+                                          "<?xmlperm mutator=\"values\" values=\"a, X, AX, XXX-INVALID\" schematron-invalid=\"R-03\"",
+                                          "<?xmlperm mutator=\"values\" values=\"10.500\" schematron-invalid=\"R-04\"",
+                                          "<?xmlperm mutator=\"values\" values=\"-1\" schematron-invalid=\"R-05\"",
+                                          "<?xmlperm mutator=\"values\" values=\"0\" schematron-valid=\"R-05\"",
+                                          "<?xmlperm mutator=\"duplicate\" count=\"2\" schematron-invalid=\"R-06\"",
+                                          "<?xmlperm generated-from=\"doc.xsd\"?>" })
+      assertTrue (s + " in " + sGenerated, sGenerated.contains (s));
+
+    // Every expectation of the generated document is met; the Schematron is only checked for
+    // schema-valid documents
+    final XmlPermEngine aEngine = new XmlPermEngine (new XmlPermSettings ().setSchemaTypeSource (new XmlPermXsdTypeSource (aXsd.getSchema ())));
+    final XmlPermAnalysis aAnalysis = aEngine.analyze (sGenerated.getBytes (StandardCharsets.UTF_8), "generated.xml");
+    assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
+    final ICommonsList <String> aNotMet = new CommonsArrayList <> ();
+    aEngine.generate (aAnalysis, x -> {
+      final XsdCheckResult aCheck = aXsd.check (x);
+      if (!aCheck.isExpectationMet ())
+        aNotMet.add (x.getSuggestedFilename ("doc") + ": " + aCheck);
+      if (aCheck.verdict () != EXsdVerdict.INVALID)
+      {
+        final SchematronCheckResult aSchCheck = aSchValidator.check (x, x.getAsBytes ());
+        if (!aSchCheck.isExpectationMet ())
+          aNotMet.add (x.getSuggestedFilename ("doc") + ": " + aSchCheck);
+      }
+    });
+    assertTrue (aNotMet.toString (), aNotMet.isEmpty ());
+  }
+}

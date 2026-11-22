@@ -63,4 +63,36 @@ public final class CoverageCommandTest
 
     assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("coverage", "-o", aOut.getPath (), PLAIN_XML).exitCode ());
   }
+
+  @Test
+  public void testCoverageSchematron () throws Exception
+  {
+    final String sSch = "src/test/resources/external/coverage.sch";
+    final File aOut = new File (m_aTempFolder.getRoot (), "covered-sch.xml");
+    final CliResult aResult = CliRunner.run ("coverage",
+                                             "--xsd",
+                                             SIMPLE_XSD,
+                                             "--sch",
+                                             sSch,
+                                             "--sch-converter",
+                                             "iso",
+                                             "-o",
+                                             aOut.getPath (),
+                                             PLAIN_XML);
+    assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
+    assertTrue (aResult.out (), aResult.out ().contains ("Schematron coverage of 3 rule(s): covered 2,"));
+    assertTrue (aResult.out (), aResult.out ().contains ("unsupported 1,"));
+    final String sCovered = Files.readString (aOut.toPath (), StandardCharsets.UTF_8);
+    // The removal of the optional note is a variant of the XML Schema coverage
+    assertTrue (sCovered, sCovered.contains ("variants=\"count 0\" schematron-invalid=\"DOC-01\""));
+    assertTrue (sCovered, sCovered.contains ("<?xmlperm mutator=\"values\" values=\"-1\" schematron-invalid=\"DOC-02\""));
+
+    // Every expectation of the covered document is met
+    final CliResult aCheck = CliRunner.run ("check", "--xsd", SIMPLE_XSD, "--sch", sSch, "--sch-converter", "iso", aOut.getPath ());
+    assertEquals (aCheck.out () + aCheck.err (), XmlPermCli.EXIT_OK, aCheck.exitCode ());
+
+    // The rules are analysed, so precompiled XSLT cannot be used
+    assertEquals (XmlPermCli.EXIT_USAGE,
+                  CliRunner.run ("coverage", "--xsd", SIMPLE_XSD, "--sch-xslt", sSch, "-o", aOut.getPath (), PLAIN_XML).exitCode ());
+  }
 }
