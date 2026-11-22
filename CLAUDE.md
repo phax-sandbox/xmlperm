@@ -166,7 +166,10 @@ with `insert` in content model order (or the missing attribute). Equations (`Sch
 `or` branch with `and` guards, no variables; `_addEquationCandidates`): the branch that holds, the first numeric leaf whose
 +1 changes the expression (evaluated on copies), `values` +1 plain (fires) and with `recompute-xpath`/`-value` (absolute
 paths, Schematron prefixes rewritten to EQNames where the instance binds them differently; must not fire); the documents get
-`xpath-version="3.1"`. Backlog: rules with variables or tolerances.
+`xpath-version="3.1"`. Compound tests (`_addCompoundCandidates`, `SchematronTestShape.getBranches`): the `or` branches are
+evaluated on the base, if exactly one holds its `and` parts with a known form go through `_addShapeCandidates`; such
+claims are guesses (`AssertState.m_bFromCompound`) - none confirmed is "unsupported", not "not confirmed". Backlog: rules
+with variables or tolerances.
 
 ### ph-xmlperm-genericode
 `GenericodeCodeListLoader` implements the api `ICodeListLoaderSpi` (ServiceLoader, format `genericode` = key of the

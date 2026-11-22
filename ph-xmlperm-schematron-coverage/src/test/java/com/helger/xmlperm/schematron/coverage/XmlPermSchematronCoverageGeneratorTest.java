@@ -114,6 +114,32 @@ public final class XmlPermSchematronCoverageGeneratorTest
   }
 
   @Test
+  public void testCompound () throws Exception
+  {
+    final XmlPermSchematronCoverageResult aResult = _generate ("compound.sch", "doc.xsd", "doc.xml");
+    final ICommonsList <String> aStatus = new CommonsArrayList <> ();
+    for (final SchematronAssertCoverage aAssert : aResult.asserts ())
+      aStatus.add (aAssert.id () + " " + aAssert.status () + (aAssert.detail () == null ? "" : " - " + aAssert.detail ()));
+    assertEquals (List.of (
+                           // The first branch holds: removing the code makes both false
+                           "C-01 COVERED",
+                           "C-02 UNSUPPORTED - No part of the branch that holds has a supported form",
+                           // Breaking either part of the conjunction
+                           "C-03 COVERED",
+                           // The code list of the branch whose guard holds
+                           "C-04 COVERED",
+                           // Every change of a part makes another branch hold
+                           "C-05 UNSUPPORTED - No change of a part of the branch that holds makes the test false - another branch holds then",
+                           "C-06 UNSUPPORTED - More than one branch of the test holds for the instance"),
+                  aStatus);
+    final String sGenerated = XmlPermSerializer.getAsString (aResult.document ());
+    for (final String s : new String [] { "<?xmlperm mutator=\"values\" values=\"B\" schematron-valid=\"C-04\"",
+                                          "<?xmlperm mutator=\"values\" values=\"a, X, AX, XXX-INVALID\" schematron-invalid=\"C-04\"" })
+      assertTrue (s + " in " + sGenerated, sGenerated.contains (s));
+    _assertAllExpectationsMet (sGenerated, "compound.sch", "doc.xsd");
+  }
+
+  @Test
   public void testEquations () throws Exception
   {
     final XmlPermSchematronCoverageResult aResult = _generate ("sum.sch", "sum.xsd", "sum.xml");
@@ -124,7 +150,8 @@ public final class XmlPermSchematronCoverageGeneratorTest
                            // The second branch holds: there is no charge
                            "S-02 COVERED",
                            "S-03 UNSUPPORTED - The test uses variables",
-                           "S-04 UNSUPPORTED - No equation of the test holds for the instance",
+                           // No equation holds; as compound test the removal of the required total is schema-invalid
+                           "S-04 SCHEMA_INVALID",
                            "S-05 UNSUPPORTED - No value was found whose change changes the expression '30'"),
                   aStatus);
 

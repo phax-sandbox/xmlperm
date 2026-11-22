@@ -185,6 +185,8 @@ public final class XmlPermSchematronCoverageGenerator
     private String m_sDetail;
     private int m_nDocuments;
     private boolean m_bAnyValid;
+    /** <code>true</code> if the candidates are derived from a part of a compound test - a guess */
+    private boolean m_bFromCompound;
 
     AssertState (@NonNull final PSAssertReport aAssert, @NonNull final String sContext)
     {
@@ -1081,6 +1083,94 @@ public final class XmlPermSchematronCoverageGenerator
   }
 
   /**
+   * Derive the candidates of a test (or of a part of a compound test) with a recognised form at the
+   * first context node.
+   *
+   * @return <code>null</code> if candidates were added, else the reason why not.
+   */
+  @Nullable
+  private String _addShapeCandidates (@NonNull final ICommonsList <Candidate> aCandidates,
+                                      final int nAssertIndex,
+                                      @NonNull final String sID,
+                                      @NonNull final SchematronTestShape aShape,
+                                      @NonNull final Node aContext,
+                                      @NonNull final IXPathDocumentEvaluator aEvaluator,
+                                      @NonNull final ProcessingInstruction aDummyPi,
+                                      @NonNull final Map <String, String> aNamespaces,
+                                      @Nullable final Map <List <Integer>, IXsdTypeDefinitionView> aTypes)
+  {
+    if (_isLimitTooLarge (aShape))
+      return "The limit " + aShape.number () + " of the " + aShape.kind () + " test is larger than " + _getMaxLimit (aShape.kind ());
+    if (aShape.kind () == SchematronTestShape.EKind.ABSENT)
+      return _addAbsenceCandidates (aCandidates, nAssertIndex, sID, aShape.path (), aContext, aEvaluator, aDummyPi, aNamespaces, aTypes);
+
+    final ICommonsList <String> aPathErrors = new CommonsArrayList <> ();
+    final List <Node> aNodes = ".".equals (aShape.path ()) ? List.of (aContext)
+                                                           : aEvaluator.selectNodes (aShape.path (),
+                                                                                     aContext,
+                                                                                     aDummyPi,
+                                                                                     aNamespaces,
+                                                                                     aPathErrors::add);
+    if (aNodes == null)
+      return "The path '" + aShape.path () + "' cannot be evaluated: " + aPathErrors;
+    final int nBefore = aCandidates.size ();
+    _addCandidatesOfShape (aCandidates, nAssertIndex, sID, aShape, aContext, new CommonsArrayList <> (aNodes));
+    return aCandidates.size () > nBefore ? null : "No mutation can be derived for the " + aShape.kind () + " test at the first context node";
+  }
+
+  /**
+   * Derive the candidates of a compound test: the branches of a top-level <code>or</code> are
+   * evaluated for the instance; if exactly one holds, the candidates of its parts (joined with
+   * <code>and</code>) with a recognised form are derived - breaking such a part makes the whole test
+   * false, keeping it true keeps the test true. The claims are confirmed like all others.
+   *
+   * @return <code>null</code> if candidates were added, else the reason why not.
+   */
+  @Nullable
+  private String _addCompoundCandidates (@NonNull final ICommonsList <Candidate> aCandidates,
+                                         final int nAssertIndex,
+                                         @NonNull final String sID,
+                                         @NonNull final String sTest,
+                                         @NonNull final Node aContext,
+                                         @NonNull final IXPathDocumentEvaluator aEvaluator,
+                                         @NonNull final ProcessingInstruction aDummyPi,
+                                         @NonNull final Map <String, String> aNamespaces,
+                                         @Nullable final Map <List <Integer>, IXsdTypeDefinitionView> aTypes)
+  {
+    final ICommonsList <ICommonsList <String>> aBranches = SchematronTestShape.getBranches (sTest);
+    if (aBranches.size () == 1 && aBranches.getFirstOrNull ().size () == 1)
+      return "The form of the test is not supported";
+
+    // The branch that holds for the instance
+    ICommonsList <String> aActive = null;
+    int nActive = 0;
+    for (final ICommonsList <String> aBranch : aBranches)
+    {
+      final ICommonsList <String> aErrors = new CommonsArrayList <> ();
+      final String sBranch = "(" + StringImplode.imploder ().source (aBranch).separator (") and (").build () + ")";
+      final String sValue = aEvaluator.evaluateString ("boolean(" + sBranch + ")", aContext, aDummyPi, aNamespaces, aErrors::add);
+      if (sValue == null)
+        return "A branch of the test cannot be evaluated: " + aErrors.getFirstOrNull ();
+      if ("true".equals (sValue))
+      {
+        nActive++;
+        aActive = aBranch;
+      }
+    }
+    if (nActive != 1)
+      return nActive == 0 ? "No branch of the test holds for the instance" : "More than one branch of the test holds for the instance";
+
+    final int nBefore = aCandidates.size ();
+    for (final String sPart : aActive)
+    {
+      final SchematronTestShape aPartShape = SchematronTestShape.of (sPart);
+      if (aPartShape != null)
+        _addShapeCandidates (aCandidates, nAssertIndex, sID, aPartShape, aContext, aEvaluator, aDummyPi, aNamespaces, aTypes);
+    }
+    return aCandidates.size () > nBefore ? null : "No part of the branch that holds has a supported form";
+  }
+
+  /**
    * Analyse all assertions of the Schematrons against the base document and derive the candidates.
    */
   private void _collectCandidates (@NonNull final Document aBase,
@@ -1146,82 +1236,63 @@ public final class XmlPermSchematronCoverageGenerator
                       aState.m_eStatus = ESchematronCoverageStatus.NOT_REACHABLE;
                     else
                     {
+                      final Node aContext = aContextNodes.getFirstOrNull ();
                       final SchematronTestShape aShape = sTest.indexOf ('$') >= 0 ? null : SchematronTestShape.of (sTest);
-                      if (aShape == null)
-                      {
-                        // Arithmetic rules: an equation p = expression
-                        final ICommonsList <SchematronEquation> aEquations = SchematronEquation.getAll (sTest);
-                        final String sReason = aEquations.isEmpty () ? null
-                                                                     : _addEquationCandidates (aCandidates,
-                                                                                               nAssertIndex,
-                                                                                               sID,
-                                                                                               aEquations,
-                                                                                               aContextNodes.getFirstOrNull (),
-                                                                                               aBase,
-                                                                                               aEvaluator,
-                                                                                               aDummyPi,
-                                                                                               aNamespaces);
-                        if (aEquations.isEmpty () || sReason != null)
-                        {
-                          aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
-                          aState.m_sDetail = sReason != null ? sReason
-                                                             : sTest.indexOf ('$') >= 0 ? "The test uses variables"
-                                                                                        : "The form of the test is not supported";
-                        }
-                      }
+                      String sReason;
+                      if (sTest.indexOf ('$') >= 0)
+                        sReason = "The test uses variables";
                       else
-                        if (_isLimitTooLarge (aShape))
-                        {
-                          aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
-                          aState.m_sDetail = "The limit " +
-                                             aShape.number () +
-                                             " of the " +
-                                             aShape.kind () +
-                                             " test is larger than " +
-                                             _getMaxLimit (aShape.kind ());
-                        }
+                        if (aShape != null)
+                          sReason = _addShapeCandidates (aCandidates,
+                                                         nAssertIndex,
+                                                         sID,
+                                                         aShape,
+                                                         aContext,
+                                                         aEvaluator,
+                                                         aDummyPi,
+                                                         aNamespaces,
+                                                         aTypes);
                         else
-                          if (aShape.kind () == SchematronTestShape.EKind.ABSENT)
-                          {
-                            // The first context node is enough to cover the assertion
-                            final String sReason = _addAbsenceCandidates (aCandidates,
-                                                                          nAssertIndex,
-                                                                          sID,
-                                                                          aShape.path (),
-                                                                          aContextNodes.getFirstOrNull (),
-                                                                          aEvaluator,
-                                                                          aDummyPi,
-                                                                          aNamespaces,
-                                                                          aTypes);
-                            if (sReason != null)
-                            {
-                              aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
-                              aState.m_sDetail = sReason;
-                            }
-                          }
-                          else
                         {
-                          // The first context node is enough to cover the assertion
-                          final Node aContext = aContextNodes.getFirstOrNull ();
-                          final ICommonsList <String> aPathErrors = new CommonsArrayList <> ();
-                          final List <Node> aNodes = ".".equals (aShape.path ()) ? List.of (aContext)
-                                                                                 : aEvaluator.selectNodes (aShape.path (),
-                                                                                                           aContext,
-                                                                                                           aDummyPi,
-                                                                                                           aNamespaces,
-                                                                                                           aPathErrors::add);
-                          final int nBefore = aCandidates.size ();
-                          if (aNodes != null)
-                            _addCandidatesOfShape (aCandidates, nAssertIndex, sID, aShape, aContext, new CommonsArrayList <> (aNodes));
-                          if (aCandidates.size () == nBefore)
+                          // Arithmetic rules: an equation p = expression
+                          final ICommonsList <SchematronEquation> aEquations = SchematronEquation.getAll (sTest);
+                          sReason = aEquations.isEmpty () ? null
+                                                          : _addEquationCandidates (aCandidates,
+                                                                                    nAssertIndex,
+                                                                                    sID,
+                                                                                    aEquations,
+                                                                                    aContext,
+                                                                                    aBase,
+                                                                                    aEvaluator,
+                                                                                    aDummyPi,
+                                                                                    aNamespaces);
+                          if (aEquations.isEmpty () || sReason != null)
                           {
-                            aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
-                            aState.m_sDetail = aNodes == null ? "The path '" + aShape.path () + "' cannot be evaluated: " + aPathErrors
-                                                              : "No mutation can be derived for the " +
-                                                                aShape.kind () +
-                                                                " test at the first context node";
+                            // Compound tests: the parts of the branch that holds
+                            final String sCompoundReason = _addCompoundCandidates (aCandidates,
+                                                                                   nAssertIndex,
+                                                                                   sID,
+                                                                                   sTest,
+                                                                                   aContext,
+                                                                                   aEvaluator,
+                                                                                   aDummyPi,
+                                                                                   aNamespaces,
+                                                                                   aTypes);
+                            if (sCompoundReason == null)
+                            {
+                              sReason = null;
+                              aState.m_bFromCompound = true;
+                            }
+                            else
+                              if (aEquations.isEmpty ())
+                                sReason = sCompoundReason;
                           }
                         }
+                      if (sReason != null)
+                      {
+                        aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+                        aState.m_sDetail = sReason;
+                      }
                     }
           }
         }
@@ -1644,9 +1715,18 @@ public final class XmlPermSchematronCoverageGenerator
     {
       final AssertState aState = aAsserts.get (i);
       if (aWithCandidates.contains (Integer.valueOf (i)))
+      {
         aState.m_eStatus = aState.m_nDocuments > 0 ? ESchematronCoverageStatus.COVERED
                                                    : aState.m_bAnyValid ? ESchematronCoverageStatus.NOT_CONFIRMED
                                                                         : ESchematronCoverageStatus.SCHEMA_INVALID;
+        // A part of a compound test is a guess: the change can make another branch hold - that is a limit of
+        // the analysis, not a sign of a wrong rule
+        if (aState.m_eStatus == ESchematronCoverageStatus.NOT_CONFIRMED && aState.m_bFromCompound)
+        {
+          aState.m_eStatus = ESchematronCoverageStatus.UNSUPPORTED;
+          aState.m_sDetail = "No change of a part of the branch that holds makes the test false - another branch holds then";
+        }
+      }
       aResult.add (new SchematronAssertCoverage (aState.m_aAssert.getID (),
                                                  aState.m_sContext,
                                                  aState.m_aAssert.getTest () == null ? "" : aState.m_aAssert.getTest (),

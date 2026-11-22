@@ -45,59 +45,6 @@ record SchematronEquation (@NonNull String path, @NonNull String expression)
   private static final Pattern DECIMAL_OF_PATH = Pattern.compile ("xs:decimal\\((" + CHILD_STEP + "(?:/" + CHILD_STEP + ")*)\\)");
 
   /**
-   * Split a text at a keyword (with a space on each side) outside of parentheses and string
-   * literals.
-   */
-  @NonNull
-  private static ICommonsList <String> _splitTopLevel (@NonNull final String sText, @NonNull final String sKeyword)
-  {
-    final String sSeparator = " " + sKeyword + " ";
-    final ICommonsList <String> ret = new CommonsArrayList <> ();
-    int nDepth = 0;
-    char cQuote = 0;
-    int nStart = 0;
-    for (int i = 0; i < sText.length (); ++i)
-    {
-      final char c = sText.charAt (i);
-      if (cQuote != 0)
-      {
-        if (c == cQuote)
-          cQuote = 0;
-      }
-      else
-        if (c == '\'' || c == '"')
-          cQuote = c;
-        else
-          if (c == '(' || c == '[')
-            nDepth++;
-          else
-            if (c == ')' || c == ']')
-              nDepth--;
-            else
-              if (nDepth == 0 && sText.startsWith (sSeparator, i))
-              {
-                ret.add (sText.substring (nStart, i).trim ());
-                nStart = i + sSeparator.length ();
-                i = nStart - 1;
-              }
-    }
-    ret.add (sText.substring (nStart).trim ());
-    return ret;
-  }
-
-  @NonNull
-  private static String _getWithoutEnclosingParentheses (@NonNull final String sText)
-  {
-    String ret = sText.trim ();
-    while (ret.length () > 1 &&
-           ret.charAt (0) == '(' &&
-           ret.charAt (ret.length () - 1) == ')' &&
-           SchematronTestShape.isBalanced (ret.substring (1, ret.length () - 1)))
-      ret = ret.substring (1, ret.length () - 1).trim ();
-    return ret;
-  }
-
-  /**
    * @return The position of the top-level general comparison <code>=</code> (not part of
    *         <code>!=</code>, <code>&lt;=</code> or <code>&gt;=</code>), or of <code> eq </code>, -1
    *         if there is none. The length of the operator is in the second element.
@@ -142,7 +89,7 @@ record SchematronEquation (@NonNull String path, @NonNull String expression)
   @Nullable
   private static String _getPath (@NonNull final String sLeft)
   {
-    final String sText = _getWithoutEnclosingParentheses (sLeft);
+    final String sText = SchematronTestShape.getWithoutEnclosingParentheses (sLeft);
     final Matcher aMatcher = DECIMAL_OF_PATH.matcher (sText);
     final String sPath;
     if (aMatcher.matches ())
@@ -158,7 +105,7 @@ record SchematronEquation (@NonNull String path, @NonNull String expression)
   @Nullable
   private static SchematronEquation _getEquation (@NonNull final String sConjunct)
   {
-    final String sText = _getWithoutEnclosingParentheses (sConjunct);
+    final String sText = SchematronTestShape.getWithoutEnclosingParentheses (sConjunct);
     final int [] aEquals = _findEquals (sText);
     if (aEquals[0] < 0)
       return null;
@@ -184,8 +131,8 @@ record SchematronEquation (@NonNull String path, @NonNull String expression)
     final ICommonsList <SchematronEquation> ret = new CommonsArrayList <> ();
     if (sTest.indexOf ('$') >= 0)
       return ret;
-    for (final String sBranch : _splitTopLevel (SchematronTestShape.getNormalized (sTest), "or"))
-      for (final String sConjunct : _splitTopLevel (_getWithoutEnclosingParentheses (sBranch), "and"))
+    for (final String sBranch : SchematronTestShape.splitTopLevel (SchematronTestShape.getNormalized (sTest), "or"))
+      for (final String sConjunct : SchematronTestShape.splitTopLevel (SchematronTestShape.getWithoutEnclosingParentheses (sBranch), "and"))
       {
         final SchematronEquation aEquation = _getEquation (sConjunct);
         if (aEquation != null)

@@ -225,6 +225,94 @@ record SchematronTestShape (@NonNull EKind kind,
   }
 
   /**
+   * Split a text at a keyword (with a space on each side) outside of parentheses and string
+   * literals.
+   */
+  @NonNull
+  static ICommonsList <String> splitTopLevel (@NonNull final String sText, @NonNull final String sKeyword)
+  {
+    final String sSeparator = " " + sKeyword + " ";
+    final ICommonsList <String> ret = new CommonsArrayList <> ();
+    int nDepth = 0;
+    char cQuote = 0;
+    int nStart = 0;
+    for (int i = 0; i < sText.length (); ++i)
+    {
+      final char c = sText.charAt (i);
+      if (cQuote != 0)
+      {
+        if (c == cQuote)
+          cQuote = 0;
+      }
+      else
+        if (c == '\'' || c == '"')
+          cQuote = c;
+        else
+          if (c == '(' || c == '[')
+            nDepth++;
+          else
+            if (c == ')' || c == ']')
+              nDepth--;
+            else
+              if (nDepth == 0 && sText.startsWith (sSeparator, i))
+              {
+                ret.add (sText.substring (nStart, i).trim ());
+                nStart = i + sSeparator.length ();
+                i = nStart - 1;
+              }
+    }
+    ret.add (sText.substring (nStart).trim ());
+    return ret;
+  }
+
+  /**
+   * @return The text without enclosing parentheses that belong together.
+   */
+  @NonNull
+  static String getWithoutEnclosingParentheses (@NonNull final String sText)
+  {
+    String ret = sText.trim ();
+    while (ret.length () > 1 &&
+           ret.charAt (0) == '(' &&
+           ret.charAt (ret.length () - 1) == ')' &&
+           isBalanced (ret.substring (1, ret.length () - 1)))
+      ret = ret.substring (1, ret.length () - 1).trim ();
+    return ret;
+  }
+
+  private static void _addConjunctsRecursive (@NonNull final String sText, @NonNull final ICommonsList <String> aConjuncts)
+  {
+    final String sStripped = getWithoutEnclosingParentheses (sText);
+    final ICommonsList <String> aParts = splitTopLevel (sStripped, "and");
+    if (aParts.size () == 1)
+      aConjuncts.add (sStripped);
+    else
+      for (final String sPart : aParts)
+        _addConjunctsRecursive (sPart, aConjuncts);
+  }
+
+  /**
+   * Split a test into its branches (the parts of a top-level <code>or</code>), and each branch into
+   * its conjuncts (the parts of <code>and</code>, also of nested parentheses).
+   *
+   * @param sTest
+   *        The test. May not be <code>null</code>.
+   * @return The branches with their conjuncts, normalised. Never <code>null</code>.
+   */
+  @NonNull
+  static ICommonsList <ICommonsList <String>> getBranches (@NonNull final String sTest)
+  {
+    final ICommonsList <ICommonsList <String>> ret = new CommonsArrayList <> ();
+    for (final String sBranch : splitTopLevel (getNormalized (sTest), "or"))
+    {
+      final ICommonsList <String> aConjuncts = new CommonsArrayList <> ();
+      _addConjunctsRecursive (sBranch, aConjuncts);
+      ret.add (aConjuncts);
+    }
+    return ret;
+  }
+
+  /**
    * Recognise the form of a test.
    *
    * @param sTest
