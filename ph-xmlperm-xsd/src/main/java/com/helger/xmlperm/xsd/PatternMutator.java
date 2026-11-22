@@ -54,7 +54,8 @@ public final class PatternMutator extends AbstractCharacterDataMutator
   /** Mutator name */
   public static final String NAME = "pattern";
 
-  private static final String PARAM_PATTERN = "pattern";
+  /** The key <code>pattern</code> */
+  public static final String PARAM_PATTERN = "pattern";
   private static final String PARAM_MODE = "mode";
 
   private static final String MODE_MATCH = "match";

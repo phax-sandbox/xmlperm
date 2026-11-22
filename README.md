@@ -81,9 +81,10 @@ element:
 | `notation` | `xmlperm` or `xmute`. Only declarations with that target are processed; processing instructions with the other target stay unchanged in the generated documents. Without it, both targets are processed, but a document must not use both |
 | `seed` | The seed for random values (an integer). A seed set by the caller (`--seed`, `XmlPermSettings.setSeed`) overrides it |
 | `xpath-version` | The version of the `xpath` expressions of the document: `1.0` (default) or `3.1`. XPath 3.1 is evaluated with phoxtrot (`XmlPermXPath31Evaluator` in `ph-xmlperm-xsd`, always available in the command line client) |
+| `generated-from` | Where the declarations of the document were generated from, e.g. the XML Schema files of the schema coverage (`generated-from="invoice.xsd"`). Information only, no effect on the processing |
 
 * All keys are optional, but at least one is needed - a processing instruction with `notation`,
-  `seed` or `xpath-version` is the document declaration. Other keys are not allowed.
+  `seed`, `xpath-version` or `generated-from` is the document declaration. Other keys are not allowed.
 * It must be placed before the root element and appear at most once. It is removed from the
   generated documents.
 
@@ -180,7 +181,7 @@ attribute, or the data of a text node, CDATA section or comment.
 | `move` | element | `position` (`first`, `last`, `before-previous`, `after-next`; default all applicable) | The element moved among its sibling elements |
 | `reorder` | element | `mode` (`all` default, `reverse`, `random`), `max` (default 100), `count` (default 10) | Permutations of the child elements, never the original order |
 | `namespace` | element | - | The namespace written differently without changing the expanded name: another prefix, the default namespace instead of a prefix (or a prefix instead of the default namespace), the declaration moved to the root element; and as counterpart another namespace (URI with trailing `/`, or `urn:xmlperm:other`). The serialiser declares namespaces as needed, so all other names keep their namespaces |
-| `xsi-type` | element | `types` (qualified names; default: from the schema type hierarchy - the global derived types, and the base types and abstract derived types, which are known to be invalid) | `xsi:type` set to each given type and to an unknown type (known to be invalid for an element the schema declares), and an existing `xsi:type` removed. Prefixes are declared on the element if needed |
+| `xsi-type` | element | `types` (qualified names; default: from the schema type hierarchy - the global derived types, and the base types and abstract derived types, which are known to be invalid) | `xsi:type` set to each given type and to an unknown type (known to be invalid for an element the schema declares), and an existing `xsi:type` removed. Prefixes are declared on the element if needed. Needs an XML Schema for the type hierarchy and for any derived expectation; with `types` only, no variant is known to be invalid |
 | `attribute-order` | element | - | The attributes written in reverse and in a random order (meaningless in XML, but relevant for signatures and comparisons); namespace declarations keep their place |
 | `xml-attributes` | element | `attributes` (`lang`, `space`, `base`, `id`; default all) | `xml:lang`, `xml:space`, `xml:base` and `xml:id` added (or removed if present) - allowed by XML on every element, often not by strict schemas |
 | `rename` | element, attribute | `name`, `namespace`, `no-namespace` | One per name, per namespace, and one without namespace |
@@ -345,7 +346,17 @@ what the schema says about it:
 
 The value mutators apply to the simple content of an element and to every attribute. The generated
 declarations carry an `id` (`coverage-1`, ...) and use the processing instruction target of existing
-declarations (`xmlperm` if there are none), so existing declarations stay valid. The result can be run
+declarations (`xmlperm` if there are none), so existing declarations stay valid.
+
+What the schema says is written into the declarations as parameters - `min`/`max` of `occurrence`,
+`nillable`, `fixed`/`default`, `type`, bounds and digits of `number` and `datetime`, `kind` of `id-ref`,
+`min-length`/`max-length`, the `codes` of an enumeration and the `pattern`s - and the `description`
+names the schema type. So the document shows what is tested, and it creates the same documents with
+the same expectations when it is run without the schema. Where a parameter cannot state it, the
+description ends with "needs the schema": `xsi-type` (base and abstract types are only known to be
+invalid from the schema), patterns of more than one restriction step, enumerations of non-string
+types, and a nillable element with a fixed value. The schema files are named in the document
+declaration (`<?xmlperm generated-from="invoice.xsd"?>`). The result can be run
 directly with the same schema: the mutators derive which variants are invalid, and the validation
 confirms them. Attributes whose namespace prefix is declared on the element itself cannot be addressed
 by a declaration before it and are reported as not covered.

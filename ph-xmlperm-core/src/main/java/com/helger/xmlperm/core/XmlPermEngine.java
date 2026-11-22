@@ -236,8 +236,10 @@ public final class XmlPermEngine
                               CXmlPerm.KEY_NOTATION +
                               "', '" +
                               CXmlPerm.KEY_SEED +
-                              "' and '" +
+                              "', '" +
                               CXmlPerm.KEY_XPATH_VERSION +
+                              "' and '" +
+                              CXmlPerm.KEY_GENERATED_FROM +
                               "', each once");
         return null;
       }

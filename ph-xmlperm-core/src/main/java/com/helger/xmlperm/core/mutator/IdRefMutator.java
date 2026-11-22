@@ -55,10 +55,13 @@ public final class IdRefMutator extends AbstractCharacterDataMutator
   /** The value of a dangling reference */
   public static final String DANGLING_REFERENCE = "xmlperm-missing-id";
 
-  private static final String PARAM_KIND = "kind";
+  /** The key <code>kind</code> */
+  public static final String PARAM_KIND = "kind";
 
-  private static final String KIND_ID = "id";
-  private static final String KIND_IDREF = "idref";
+  /** The value <code>id</code> */
+  public static final String KIND_ID = "id";
+  /** The value <code>idref</code> */
+  public static final String KIND_IDREF = "idref";
 
   /**
    * Constructor

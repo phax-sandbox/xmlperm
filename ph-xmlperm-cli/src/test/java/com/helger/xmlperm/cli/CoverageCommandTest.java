@@ -49,13 +49,17 @@ public final class CoverageCommandTest
     final CliResult aResult = CliRunner.run ("coverage", "--xsd", SIMPLE_XSD, "-o", aOut.getPath (), PLAIN_XML);
     assertEquals (aResult.err (), XmlPermCli.EXIT_OK, aResult.exitCode ());
     final String sCovered = Files.readString (aOut.toPath (), StandardCharsets.UTF_8);
-    assertTrue (sCovered, sCovered.contains ("<?xmlperm mutator=\"number\" id=\"coverage-"));
-    assertTrue (sCovered, sCovered.contains ("<?xmlperm mutator=\"enumeration\" attribute=\"currencyID\""));
+    assertTrue (sCovered, sCovered.contains ("<?xmlperm generated-from=\"simple.xsd\"?>"));
+    assertTrue (sCovered, sCovered.contains ("<?xmlperm mutator=\"number\" type=\"decimal\" description=\"schema type decimal (xs:decimal)\" id=\"coverage-"));
+    assertTrue (sCovered, sCovered.contains ("<?xmlperm mutator=\"enumeration\" attribute=\"currencyID\" codes=\"EUR, USD\""));
     assertTrue (sCovered, sCovered.contains ("<?xmlperm mutator=\"remove\" attribute=\"currencyID\" schema-invalid"));
 
     // Every expectation of the covered document is met
     final CliResult aCheck = CliRunner.run ("check", "--xsd", SIMPLE_XSD, aOut.getPath ());
     assertEquals (aCheck.out () + aCheck.err (), XmlPermCli.EXIT_OK, aCheck.exitCode ());
+    // The declarations state the schema, so they also work without it
+    final CliResult aCheckWithout = CliRunner.run ("check", aOut.getPath ());
+    assertEquals (aCheckWithout.out () + aCheckWithout.err (), XmlPermCli.EXIT_OK, aCheckWithout.exitCode ());
 
     assertEquals (XmlPermCli.EXIT_USAGE, CliRunner.run ("coverage", "-o", aOut.getPath (), PLAIN_XML).exitCode ());
   }

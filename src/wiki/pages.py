@@ -151,6 +151,26 @@ OVERVIEW_GOALS = """
 
 "Same content written differently" means: every XML processor sees the same information, so the XML Schema verdict
 does not change - a consumer that reacts differently has a bug.
+
+## Mutators and the XML Schema
+
+Most mutators do not use an XML Schema at all. Those that do take from it what their parameters leave open, and
+everything they take can also be stated as a parameter - except the cases in this table. The
+[[Schema Coverage]] writes all other schema information as parameters, so its documents also work without the
+schema.
+
+| Mutator | Needs the schema for |
+|---------|----------------------|
+| [`xsi-type`](Mutators-Namespaces-and-Attributes#xsi-type) | Its main purpose: the types of the hierarchy (derived, base and abstract types) and every derived expectation. Without a schema only given `types` and an unknown type are set, none known to be invalid |
+| [`pattern`](Mutators-Values#pattern) | Patterns of more than one restriction step |
+| [`enumeration`](Mutators-Values#enumeration) | Code lists of types that are not string based (numbers, dates, ...): stated codes are treated as strings |
+| [`nil`](Mutators-Namespaces-and-Attributes#nil) | The fixed value of a nillable element, which makes the nilled empty element invalid |
+
+Fully stated by parameters: [`occurrence`](Mutators-Structure#occurrence) (`min`, `max`),
+[`fixed-default`](Mutators-Values#fixed-default) (`fixed`, `default`), [`number`](Mutators-Values#number) and
+[`datetime`](Mutators-Values#datetime) (`type`, bounds, digits, `explicit-timezone`),
+[`length`](Mutators-Values#length) (`min-length`, `max-length`), [`id-ref`](Mutators-Values#id-ref) (`kind`); the
+[`boolean`](Mutators-Values#boolean) mutator needs nothing from the schema.
 """
 
 def overview ():

@@ -87,6 +87,10 @@ are not in the list.""",
 * `invalid` creates values derived from the current code that are not in the list: other case, one character
   changed, truncated, extended, empty and a placeholder. They are known to be invalid for string based types,
   whose enumerations compare the characters exactly.
+* Stated codes (`codes`, `genericode`) are always treated as codes of a string based type. Use them only for
+  string based types; for an enumeration of numbers, dates or other types that compare by value (where e.g. `1.`
+  equals `1.0`), take the codes from the schema - only then the mutator knows that it cannot prove the invalid
+  values.
 * The genericode file is resolved like every file referenced by a declaration: relative to the folder of the
   input or to a configured resource folder, never outside of them (see
   [Declaration Notation](Declaration-Notation#files-referenced-by-declarations)). The column is selected by its
@@ -103,6 +107,8 @@ and values that violate the pattern facets.""",
 * Several `pattern` keys are alternatives, like the patterns of one XSD restriction step; without the key, the
   pattern facets of the schema type of the target are used (all restriction steps). The schema must be compiled
   with the documentation kept, which the XMLPerm XSD classes and the command line client do.
+* Patterns of more than one restriction step (a type that restricts another type with a pattern) can only come
+  from the schema - all steps must match, while the `pattern` keys state the alternatives of one step.
 * Every value is verified with the XSD pattern matcher of phoxtrot, so violating values are known to be invalid -
   except values that whitespace normalisation could change.
 * Unicode categories and blocks are approximated; a pattern whose characters cannot be found creates fewer
@@ -348,6 +354,8 @@ counterpart, moves it into another namespace.""",
 """* `true` with content is always invalid - a nilled element must be empty.
 * Whether the element is nillable comes from `nillable` or the schema. For a non-nillable element every variant
   is known to be invalid, for a nillable one with a fixed value the nilled empty element too.
+* The fixed value is only known from the schema - without it, the nilled empty element of a nillable element with
+  a fixed value is not known to be invalid.
 * The `xsi` namespace is declared if needed.""",
 [("nil", "A nillable and a non-nillable element:")]),
 
@@ -359,7 +367,11 @@ counterpart, moves it into another namespace.""",
 * Without `types`, the types come from the schema type hierarchy of the declared element type: the global derived
   types, and the base types and abstract derived types, which are known to be invalid. Built-in base types such
   as `xs:anyType` are not listed.
-* The unknown type is known to be invalid for an element the schema declares.""",
+* The unknown type is known to be invalid for an element the schema declares.
+* **Needs an XML Schema** for its main purpose: without a schema there is no type hierarchy, so only the given
+  `types` and the unknown type are created, and none of them is known to be invalid. No parameter can state the
+  base and abstract types instead. With `types` the mutator works without a schema, but derives no expectation -
+  declare it with `schema-valid` / `schema-invalid`.""",
 [("xsi-type", "The types come from the schema - `TaxParty` extends `Party`, `AbstractParty` is abstract:"),
  ("xsi-type-params", "Given types, without a schema:")]),
 

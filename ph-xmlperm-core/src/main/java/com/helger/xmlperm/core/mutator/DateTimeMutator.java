@@ -59,12 +59,18 @@ public final class DateTimeMutator extends AbstractCharacterDataMutator
   public static final String NAME = "datetime";
 
   private static final String PARAM_MODE = "mode";
-  private static final String PARAM_TYPE = "type";
-  private static final String PARAM_MIN_INCLUSIVE = "min-inclusive";
-  private static final String PARAM_MAX_INCLUSIVE = "max-inclusive";
-  private static final String PARAM_MIN_EXCLUSIVE = "min-exclusive";
-  private static final String PARAM_MAX_EXCLUSIVE = "max-exclusive";
-  private static final String PARAM_EXPLICIT_TIMEZONE = "explicit-timezone";
+  /** The key <code>type</code> */
+  public static final String PARAM_TYPE = "type";
+  /** The key <code>min-inclusive</code> */
+  public static final String PARAM_MIN_INCLUSIVE = "min-inclusive";
+  /** The key <code>max-inclusive</code> */
+  public static final String PARAM_MAX_INCLUSIVE = "max-inclusive";
+  /** The key <code>min-exclusive</code> */
+  public static final String PARAM_MIN_EXCLUSIVE = "min-exclusive";
+  /** The key <code>max-exclusive</code> */
+  public static final String PARAM_MAX_EXCLUSIVE = "max-exclusive";
+  /** The key <code>explicit-timezone</code> */
+  public static final String PARAM_EXPLICIT_TIMEZONE = "explicit-timezone";
 
   private static final String TZ_REQUIRED = "required";
   private static final String TZ_PROHIBITED = "prohibited";

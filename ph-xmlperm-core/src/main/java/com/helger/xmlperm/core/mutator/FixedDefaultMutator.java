@@ -52,8 +52,10 @@ public final class FixedDefaultMutator extends AbstractMutator
   /** Mutator name */
   public static final String NAME = "fixed-default";
 
-  private static final String PARAM_FIXED = "fixed";
-  private static final String PARAM_DEFAULT = "default";
+  /** The key <code>fixed</code> */
+  public static final String PARAM_FIXED = "fixed";
+  /** The key <code>default</code> */
+  public static final String PARAM_DEFAULT = "default";
 
   /**
    * Constructor

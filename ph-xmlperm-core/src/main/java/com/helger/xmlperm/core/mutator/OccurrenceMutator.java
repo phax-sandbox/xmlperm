@@ -57,11 +57,14 @@ public final class OccurrenceMutator extends AbstractMutator
   /** Mutator name */
   public static final String NAME = "occurrence";
 
-  private static final String PARAM_MIN = "min";
-  private static final String PARAM_MAX = "max";
+  /** The key <code>min</code> */
+  public static final String PARAM_MIN = "min";
+  /** The key <code>max</code> */
+  public static final String PARAM_MAX = "max";
   private static final String PARAM_COUNTS = "counts";
 
-  private static final String UNBOUNDED = "unbounded";
+  /** The value <code>unbounded</code> */
+  public static final String UNBOUNDED = "unbounded";
 
   /** The largest count that is created, to keep the documents reasonable */
   private static final int MAX_COUNT = 1000;

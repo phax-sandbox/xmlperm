@@ -54,8 +54,10 @@ public final class EnumerationMutator extends AbstractCharacterDataMutator
   /** Mutator name */
   public static final String NAME = "enumeration";
 
-  private static final String PARAM_CODES = "codes";
-  private static final String PARAM_SEPARATOR = "separator";
+  /** The key <code>codes</code> */
+  public static final String PARAM_CODES = "codes";
+  /** The key <code>separator</code> */
+  public static final String PARAM_SEPARATOR = "separator";
   private static final String PARAM_MODE = "mode";
   private static final String PARAM_MAX = "max";
   private static final String PARAM_GENERICODE = "genericode";

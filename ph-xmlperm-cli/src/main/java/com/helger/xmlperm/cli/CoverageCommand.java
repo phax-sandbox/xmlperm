@@ -99,7 +99,9 @@ public final class CoverageCommand implements Callable <Integer>
       return Integer.valueOf (XmlPermCli.EXIT_ERROR);
     }
 
-    final XmlPermCoverageResult aResult = new XmlPermCoverageGenerator (aValidator.getSchema ()).generate (Files.readAllBytes (m_aInputFile.toPath ()),
+    final XmlPermCoverageResult aResult = new XmlPermCoverageGenerator (aValidator.getSchema (),
+                                                                             m_aXsdOptions.getAllXsdFiles ()
+                                                                                          .getAllMapped (File::getName)).generate (Files.readAllBytes (m_aInputFile.toPath ()),
                                                                                                            m_aInputFile.getPath ());
     CliHelper.logErrors (aLog, aResult.errors ());
     if (aResult.document () == null)

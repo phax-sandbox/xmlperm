@@ -37,8 +37,8 @@ Model and SPI: `IMutatorSpi` (ServiceLoader), `IMutationTarget`, `IMutationVaria
 ### ph-xmlperm-core
 - `XmlPermEngine.analyze` parses the input once (`XmlPermDomReader`: namespace aware, no coalescing, comments
   kept, DOCTYPE disallowed), finds `xmute`/`xmlperm` PIs in document order (an optional document declaration
-  before the root, a PI with only the keys `notation`/`seed`: `notation` selects one target and the other target's
-  PIs stay in the output, without it mixing both targets is an error; `seed` is used unless
+  before the root, a PI with only the keys `notation`/`seed`/`xpath-version`/`generated-from` (the last is
+  information only): `notation` selects one target and the other target's PIs stay in the output, without it mixing both targets is an error; `seed` is used unless
   `XmlPermSettings.isSeedExplicit` - the CLI `--seed` has no default for that reason; the effective seed is
   `XmlPermAnalysis.getSeed`), parses them (`DeclarationParser`),
   validates keys against `CXmlPerm` common keys and the mutator's `MutatorParam`s, resolves targets
@@ -118,7 +118,12 @@ mutator must keep working without a schema. The CLI sets the source whenever `--
 insertion) and inserts declarations before each element: `occurrence` (once per same-named sibling group, only if the
 occurrence is known), `nil`, `fixed-default`, the value mutators by built-in type / facets (`_getValueMutators`), and
 `remove ... schema-invalid` for required attributes. It only adds declarations whose variants are proven by the
-mutators themselves - never add explicit `schema-valid` claims. The test runs the generated document through the engine
+mutators themselves - never add explicit `schema-valid` claims. The schema facts are written as mutator parameters (and the type into
+`description`), so the covered document works without the schema too; what a parameter cannot state ends the
+description with "needs the schema" (`xsi-type`, multi-step patterns, non-string enumerations). The test runs the
+covered document with and without the schema and requires identical documents and expectations for all other
+declarations - keep that when adding mappings. The CLI names the schema files in `generated-from` of the document
+declaration. The test runs the generated document through the engine
 and validates every result with phoxtrot; keep that end-to-end check when adding mappings. CLI command `coverage`.
 
 ### ph-xmlperm-schematron
@@ -160,6 +165,15 @@ json|xml|both`, `--no-report`). Exit codes in `XmlPermCli` (0 ok,
 ### Tests
 Mutator tests use inline documents and exact expected output via `XmlPermTestHelper.assertResults` (XML
 declaration and final newline stripped). Expectations are derived from the rules, not snapshotted.
+
+## Examples
+
+`examples/` holds real world use cases, not part of the Maven build. `examples/en16931-ubl` annotates an EN 16931
+example invoice and validates the documents with the UBL 2.1 XSD and the EN 16931 Schematron; all inputs (XSDs,
+Schematrons, invoice) are copied into the folder; `run.sh` (hand annotated invoice) and `annotate.sh` (schema coverage
+of `xml/*.xml` into `covered/`) share `common.sh` and only need the CLI JAR, and its `README.md` documents the
+derivation of every expectation and the findings. Expectations there are derived from the rule tests, like in the
+mutator tests.
 
 ## Documentation
 

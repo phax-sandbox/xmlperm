@@ -60,6 +60,12 @@ public final class CXmlPerm
    * <code>xpath</code> expressions of the document, <code>1.0</code> (default) or <code>3.1</code>.
    */
   public static final String KEY_XPATH_VERSION = "xpath-version";
+  /**
+   * Key of the optional document declaration before the root element: information where the
+   * declarations of the document were generated from, e.g. the XML Schema files of the schema
+   * coverage. It has no effect on the processing.
+   */
+  public static final String KEY_GENERATED_FROM = "generated-from";
 
   /** The required key with the name of the mutator */
   public static final String KEY_MUTATOR = "mutator";
@@ -123,12 +129,15 @@ public final class CXmlPerm
    *
    * @param sKey
    *        The lower case key. May be <code>null</code>.
-   * @return <code>true</code> if it is {@value #KEY_NOTATION}, {@value #KEY_SEED} or
-   *         {@value #KEY_XPATH_VERSION}.
+   * @return <code>true</code> if it is {@value #KEY_NOTATION}, {@value #KEY_SEED},
+   *         {@value #KEY_XPATH_VERSION} or {@value #KEY_GENERATED_FROM}.
    */
   public static boolean isDocumentKey (@Nullable final String sKey)
   {
-    return KEY_NOTATION.equals (sKey) || KEY_SEED.equals (sKey) || KEY_XPATH_VERSION.equals (sKey);
+    return KEY_NOTATION.equals (sKey) ||
+           KEY_SEED.equals (sKey) ||
+           KEY_XPATH_VERSION.equals (sKey) ||
+           KEY_GENERATED_FROM.equals (sKey);
   }
 
   /**

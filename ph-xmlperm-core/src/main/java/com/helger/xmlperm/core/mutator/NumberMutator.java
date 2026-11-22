@@ -55,13 +55,20 @@ public final class NumberMutator extends AbstractCharacterDataMutator
   public static final String NAME = "number";
 
   private static final String PARAM_MODE = "mode";
-  private static final String PARAM_TYPE = "type";
-  private static final String PARAM_MIN_INCLUSIVE = "min-inclusive";
-  private static final String PARAM_MAX_INCLUSIVE = "max-inclusive";
-  private static final String PARAM_MIN_EXCLUSIVE = "min-exclusive";
-  private static final String PARAM_MAX_EXCLUSIVE = "max-exclusive";
-  private static final String PARAM_TOTAL_DIGITS = "total-digits";
-  private static final String PARAM_FRACTION_DIGITS = "fraction-digits";
+  /** The key <code>type</code> */
+  public static final String PARAM_TYPE = "type";
+  /** The key <code>min-inclusive</code> */
+  public static final String PARAM_MIN_INCLUSIVE = "min-inclusive";
+  /** The key <code>max-inclusive</code> */
+  public static final String PARAM_MAX_INCLUSIVE = "max-inclusive";
+  /** The key <code>min-exclusive</code> */
+  public static final String PARAM_MIN_EXCLUSIVE = "min-exclusive";
+  /** The key <code>max-exclusive</code> */
+  public static final String PARAM_MAX_EXCLUSIVE = "max-exclusive";
+  /** The key <code>total-digits</code> */
+  public static final String PARAM_TOTAL_DIGITS = "total-digits";
+  /** The key <code>fraction-digits</code> */
+  public static final String PARAM_FRACTION_DIGITS = "fraction-digits";
 
   private static final String MODE_BOUNDARY = "boundary";
   private static final String MODE_PRECISION = "precision";
@@ -74,9 +81,12 @@ public final class NumberMutator extends AbstractCharacterDataMutator
                                                                                  MODE_INVALID,
                                                                                  MODE_RELATIVE);
 
-  private static final String TYPE_DECIMAL = "decimal";
-  private static final String TYPE_INTEGER = "integer";
-  private static final String TYPE_DOUBLE = "double";
+  /** The value <code>decimal</code> */
+  public static final String TYPE_DECIMAL = "decimal";
+  /** The value <code>integer</code> */
+  public static final String TYPE_INTEGER = "integer";
+  /** The value <code>double</code> */
+  public static final String TYPE_DOUBLE = "double";
 
   private static final int MAX_ABS_SCALE = 1100;
 

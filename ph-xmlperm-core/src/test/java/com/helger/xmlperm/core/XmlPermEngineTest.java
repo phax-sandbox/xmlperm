@@ -260,10 +260,15 @@ public final class XmlPermEngineTest
     assertSingleError ("<?xmlperm notation=\"xmute\"?><?xmlperm notation=\"xmute\"?>" + sDecl,
                        "Only one document declaration is allowed");
     assertSingleError ("<?xmlperm notation=\"xmute\" mutator=\"remove\"?>" + sDecl,
-                       "may only contain the keys 'notation', 'seed' and 'xpath-version', each once");
+                       "may only contain the keys 'notation', 'seed', 'xpath-version' and 'generated-from', each once");
     assertSingleError ("<?xmlperm notation=\"xmute\" notation=\"xmute\"?>" + sDecl, "each once");
     assertSingleError ("<?xmlperm notation=\"foo\"?>" + sDecl,
                        "Invalid value 'foo' of key 'notation'. Allowed are 'xmute' and 'xmlperm'");
+    // The information where the declarations come from has no effect and is not written
+    XmlPermTestHelper.assertResults ("<?xmlperm generated-from=\"a.xsd, b.xsd\"?>\n" + sDecl, "<r/>");
+    XmlPermTestHelper.assertResults ("<?xmlperm notation=\"xmute\" generated-from=\"a.xsd\"?>\n" + sBody,
+                                     "<r>\n  <?xmlperm mutator=\"remove\"?>\n  <b/>\n</r>");
+    assertSingleError ("<?xmlperm generated-from?>" + sDecl, "The key 'generated-from' of the document declaration requires a value");
   }
 
   @Test

@@ -51,7 +51,8 @@ public final class NilMutator extends AbstractMutator
   /** Mutator name */
   public static final String NAME = "nil";
 
-  private static final String PARAM_NILLABLE = "nillable";
+  /** The key <code>nillable</code> */
+  public static final String PARAM_NILLABLE = "nillable";
 
   private static final String ATTR_NIL = "nil";
   private static final String DEFAULT_PREFIX = "xsi";

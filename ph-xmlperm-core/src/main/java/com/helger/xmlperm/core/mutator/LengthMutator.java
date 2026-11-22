@@ -50,8 +50,10 @@ public final class LengthMutator extends AbstractCharacterDataMutator
   public static final String NAME = "length";
 
   private static final String PARAM_LENGTHS = "lengths";
-  private static final String PARAM_MIN_LENGTH = "min-length";
-  private static final String PARAM_MAX_LENGTH = "max-length";
+  /** The key <code>min-length</code> */
+  public static final String PARAM_MIN_LENGTH = "min-length";
+  /** The key <code>max-length</code> */
+  public static final String PARAM_MAX_LENGTH = "max-length";
   private static final String PARAM_CHARSET = "charset";
 
   private static final String CHARSET_ALPHA = "alpha";
