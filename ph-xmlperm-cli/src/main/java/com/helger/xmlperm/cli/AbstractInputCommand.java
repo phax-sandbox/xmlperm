@@ -26,9 +26,9 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.base.log.ILogHandler;
-import com.helger.io.file.FilenameHelper;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.io.file.FilenameHelper;
 import com.helger.phoxtrot.xsd.XsdInvalidException;
 import com.helger.phoxtrot.xsd.XsdUnsupportedException;
 import com.helger.xmlperm.core.XmlPermEngine;
@@ -47,8 +47,8 @@ import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
 /**
- * Base class of the commands that process input documents: analyse each input, create its
- * documents if they are written or validated, and log the findings.
+ * Base class of the commands that process input documents: analyse each input, create its documents
+ * if they are written or validated, and log the findings.
  *
  * @author Philip Helger
  */
@@ -91,8 +91,8 @@ abstract class AbstractInputCommand implements Callable <Integer>
   /**
    * @param aFile
    *        The input file. May not be <code>null</code>.
-   * @return The base name of the documents created from the input: its file name without
-   *         extension. Never <code>null</code>.
+   * @return The base name of the documents created from the input: its file name without extension.
+   *         Never <code>null</code>.
    */
   @NonNull
   static String getBaseName (@NonNull final File aFile)
@@ -183,35 +183,40 @@ abstract class AbstractInputCommand implements Callable <Integer>
     if (aValidator != null)
       aSettings.setSchemaTypeSource (new XmlPermXsdTypeSource (aValidator.getSchema ()));
 
-    final InputProcessor aProcessor = new InputProcessor (aLog,
-                                                          new XmlPermEngine (aSettings),
-                                                          aValidator,
-                                                          aSchValidator,
-                                                          prepareOutputDir (aLog),
-                                                          isListDeclarations (),
-                                                          m_nThreads);
-    final XmlPermReport.Schema aSchema;
-    if (m_aXsdOptions.isValidationRequested ())
+    try (final InputProcessor aProcessor = new InputProcessor (aLog,
+                                                               new XmlPermEngine (aSettings),
+                                                               aValidator,
+                                                               aSchValidator,
+                                                               prepareOutputDir (aLog),
+                                                               isListDeclarations (),
+                                                               m_nThreads))
     {
-      final ICommonsList <String> aXsdFiles = new CommonsArrayList <> ();
-      for (final File aXsdFile : m_aXsdOptions.getAllXsdFiles ())
-        aXsdFiles.add (aXsdFile.getPath ());
-      aSchema = new XmlPermReport.Schema (aXsdFiles, m_aXsdOptions.m_sXsdVersion);
-    }
-    else
-      aSchema = null;
-    final XmlPermReport aReport = new XmlPermReport (XmlPermReport.Settings.of (aSettings, aSchema, m_aSchOptions.getReportSettings ()));
-    try
-    {
-      for (final File aFile : m_aFiles)
-        aReport.addInput (aProcessor.process (aFile, getBaseName (aFile)));
-    }
-    finally
-    {
-      aProcessor.close ();
-    }
+      final XmlPermReport.Schema aSchema;
+      if (m_aXsdOptions.isValidationRequested ())
+      {
+        final ICommonsList <String> aXsdFiles = new CommonsArrayList <> ();
+        for (final File aXsdFile : m_aXsdOptions.getAllXsdFiles ())
+          aXsdFiles.add (aXsdFile.getPath ());
+        aSchema = new XmlPermReport.Schema (aXsdFiles, m_aXsdOptions.m_sXsdVersion);
+      }
+      else
+        aSchema = null;
+      final XmlPermReport aReport = new XmlPermReport (XmlPermReport.Settings.of (aSettings,
+                                                                                  aSchema,
+                                                                                  m_aSchOptions.getReportSettings ()));
+      try
+      {
+        for (final File aFile : m_aFiles)
+          aReport.addInput (aProcessor.process (aFile, getBaseName (aFile)));
+      }
+      finally
+      {
+        // Close before the callback is called
+        aProcessor.close ();
+      }
 
-    onFinished (aLog, aReport);
-    return Integer.valueOf (aProcessor.hasFailures () ? XmlPermCli.EXIT_FAILURE : XmlPermCli.EXIT_OK);
+      onFinished (aLog, aReport);
+      return Integer.valueOf (aProcessor.hasFailures () ? XmlPermCli.EXIT_FAILURE : XmlPermCli.EXIT_OK);
+    }
   }
 }
