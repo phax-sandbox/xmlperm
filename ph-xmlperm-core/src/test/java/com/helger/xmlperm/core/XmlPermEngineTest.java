@@ -52,12 +52,15 @@ public final class XmlPermEngineTest
   @Test
   public void testDeclarationErrors ()
   {
-    assertSingleError ("<r><?xmute mutator=\"remove?><a/></r>", "Declaration 1: The value of key 'mutator' is not terminated");
+    assertSingleError ("<r><?xmute mutator=\"remove?><a/></r>",
+                       "Declaration 1: The value of key 'mutator' is not terminated");
     assertSingleError ("<r><?xmute mutator=\"klingon\"?><a/></r>", "Unknown mutator 'klingon'");
-    assertSingleError ("<r><?xmute description=\"x\"?><a/></r>", "The key 'mutator' with the name of the mutator is missing");
+    assertSingleError ("<r><?xmute description=\"x\"?><a/></r>",
+                       "The key 'mutator' with the name of the mutator is missing");
     assertSingleError ("<r><?xmute mutator=\"remove\" foo=\"bar\"?><a/></r>",
                        "The key 'foo' is not supported by mutator 'remove'");
-    assertSingleError ("<r><?xmute mutator=\"remove\" id=\"1\" id=\"2\"?><a/></r>", "The key 'id' may only be used once");
+    assertSingleError ("<r><?xmute mutator=\"remove\" id=\"1\" id=\"2\"?><a/></r>",
+                       "The key 'id' may only be used once");
     assertSingleError ("<r><?xmute mutator=\"empty\" remove-attributes remove-attributes?><a/></r>",
                        "The key 'remove-attributes' may only be used once");
     assertSingleError ("<r><?xmute mutator=\"remove\" schema-valid=\"true\"?><a/></r>", "is a flag");
@@ -69,12 +72,14 @@ public final class XmlPermEngineTest
   public void testTargetErrors ()
   {
     assertSingleError ("<r><a/><?xmute mutator=\"remove\"?></r>", "not followed by a sibling element node");
-    assertSingleError ("<r><?xmute mutator=\"remove\" node=\"comment\"?><a/></r>", "not followed by a sibling comment node");
+    assertSingleError ("<r><?xmute mutator=\"remove\" node=\"comment\"?><a/></r>",
+                       "not followed by a sibling comment node");
     assertSingleError ("<r><?xmute mutator=\"remove\" node=\"pi\"?><a/></r>", "Invalid value 'pi' of key 'node'");
     assertSingleError ("<r><?xmute mutator=\"remove\" node=\"text\" xpath=\"a\"?><a/></r>", "cannot be combined");
     assertSingleError ("<r><?xmute mutator=\"remove\" node=\"text\" attribute=\"x\"?>t</r>", "requires an element");
     assertSingleError ("<r><?xmute mutator=\"remove\" xpath=\"zz\"?><a/></r>", "does not select any node");
-    assertSingleError ("<r><?xmute mutator=\"remove\" xpath=\"a[\"?><a/></r>", "Failed to evaluate the XPath expression");
+    assertSingleError ("<r><?xmute mutator=\"remove\" xpath=\"a[\"?><a/></r>",
+                       "Failed to evaluate the XPath expression");
     assertSingleError ("<r><?xmute mutator=\"remove\" xpath=\"/\"?><a/></r>", "unsupported node");
     assertSingleError ("<r xmlns:p=\"urn:p\"><?xmute mutator=\"remove\" xpath=\"@xmlns:p\"?><a/></r>",
                        "does not select any node");
@@ -200,11 +205,10 @@ public final class XmlPermEngineTest
     assertEquals (new CommonsArrayList <> ("<r><a>1</a><b/></r>",
                                            "<r><a>1</a><b/></r>",
                                            "<r><a>2</a><b/></r>",
-                                           "<r><a>2</a><b/></r>"),
-                  XmlPermTestHelper.generate (sXML, aSettings));
+                                           "<r><a>2</a><b/></r>"), XmlPermTestHelper.generate (sXML, aSettings));
 
     final ICommonsList <MutationResult> aResults = new XmlPermEngine (aSettings).generateAll (sXML.getBytes (StandardCharsets.UTF_8),
-                                                                                             null);
+                                                                                              null);
     assertEquals (4, aResults.size ());
     final MutationResult aLast = aResults.getLastOrNull ();
     assertTrue (aLast.isCombined ());
@@ -219,8 +223,9 @@ public final class XmlPermEngineTest
                                               aSettings));
 
     // Limit
-    final XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze (sXML, new XmlPermSettings ().setCombine (true)
-                                                                                             .setMaxCombinations (3));
+    final XmlPermAnalysis aAnalysis = XmlPermTestHelper.analyze (sXML,
+                                                                 new XmlPermSettings ().setCombine (true)
+                                                                                       .setMaxCombinations (3));
     assertTrue (aAnalysis.hasErrors ());
     assertTrue (aAnalysis.getErrorList ()
                          .getFirstOrNull ()
@@ -253,7 +258,8 @@ public final class XmlPermEngineTest
     // All variants of the mutator
     XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"case\"?>\n  <a>Ab</a>\n</r>", sUpper, sLower);
     // Only the selected ones, in the order of the mutator
-    XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"case\" variants=\"lower case\"?>\n  <a>Ab</a>\n</r>", sLower);
+    XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"case\" variants=\"lower case\"?>\n  <a>Ab</a>\n</r>",
+                                     sLower);
     XmlPermTestHelper.assertResults ("<r>\n  <?xmlperm mutator=\"case\" variants=\"lower case\" variants=\"upper case\"?>\n  <a>Ab</a>\n</r>",
                                      sUpper,
                                      sLower);
@@ -275,8 +281,10 @@ public final class XmlPermEngineTest
     XmlPermTestHelper.assertResults (sChain,
                                      "<r>\n  <l>5</l>\n  <l>2</l>\n  <sum>7</sum>\n  <total>14</total>\n</r>",
                                      "<r>\n  <l>7</l>\n  <l>2</l>\n  <sum>9</sum>\n  <total>18</total>\n</r>");
-    final ICommonsList <MutationResult> aResults = new XmlPermEngine ().generateAll (sChain.getBytes (StandardCharsets.UTF_8), null);
-    assertEquals (new CommonsArrayList <> ("sum = '7'", "total = '14'"), aResults.get (0).getAllAppliedMutations ().get (0).recomputed ());
+    final ICommonsList <MutationResult> aResults = new XmlPermEngine ().generateAll (sChain.getBytes (StandardCharsets.UTF_8),
+                                                                                     null);
+    assertEquals (new CommonsArrayList <> ("sum = '7'", "total = '14'"),
+                  aResults.get (0).getAllAppliedMutations ().get (0).recomputed ());
     // The variant name is not changed, so that 'variants' can select it
     assertEquals ("value '5'", aResults.get (0).getAllAppliedMutations ().get (0).variantName ());
 
@@ -300,8 +308,11 @@ public final class XmlPermEngineTest
     // Equal counts are not enough: the second xpath comes before the first value
     final ICommonsList <String> aSwapped = XmlPermTestHelper.getErrors ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\"sum\" recompute-xpath=\"sum\" recompute-value=\"1\" recompute-value=\"2\"?><l>1</l><sum>1</sum></r>");
     assertEquals (aSwapped.toString (), 2, aSwapped.size ());
-    assertTrue (aSwapped.get (0), aSwapped.get (0).contains ("The key 'recompute-xpath' of pair 1 must be followed directly by 'recompute-value', not by 'recompute-xpath'"));
-    assertTrue (aSwapped.get (1), aSwapped.get (1).contains ("The key 'recompute-value' must follow directly after a 'recompute-xpath'"));
+    assertTrue (aSwapped.get (0),
+                aSwapped.get (0)
+                        .contains ("The key 'recompute-xpath' of pair 1 must be followed directly by 'recompute-value', not by 'recompute-xpath'"));
+    assertTrue (aSwapped.get (1),
+                aSwapped.get (1).contains ("The key 'recompute-value' must follow directly after a 'recompute-xpath'"));
     assertSingleError ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\"sum\" recompute-value?><l>1</l><sum>1</sum></r>",
                        "The key 'recompute-value' requires a value");
     assertSingleError ("<r><?xmlperm mutator=\"remove\" recompute-xpath=\" \" recompute-value=\"1\"?><l>1</l><sum>1</sum></r>",
@@ -342,7 +353,8 @@ public final class XmlPermEngineTest
     XmlPermTestHelper.assertResults ("<?xmlperm generated-from=\"a.xsd, b.xsd\"?>\n" + sDecl, "<r/>");
     XmlPermTestHelper.assertResults ("<?xmlperm notation=\"xmute\" generated-from=\"a.xsd\"?>\n" + sBody,
                                      "<r>\n  <?xmlperm mutator=\"remove\"?>\n  <b/>\n</r>");
-    assertSingleError ("<?xmlperm generated-from?>" + sDecl, "The key 'generated-from' of the document declaration requires a value");
+    assertSingleError ("<?xmlperm generated-from?>" + sDecl,
+                       "The key 'generated-from' of the document declaration requires a value");
   }
 
   @Test
@@ -426,7 +438,13 @@ public final class XmlPermEngineTest
                                                                  aSettings);
     assertFalse (aAnalysis.getErrorList ().toString (), aAnalysis.hasErrors ());
     assertEquals (1, aCalls.get ());
-    assertEquals ("element 'b'", aAnalysis.getAllDeclarations ().get (1).getAllTargets ().getFirstOrNull ().getTarget ().getDisplayName ());
+    assertEquals ("element 'b'",
+                  aAnalysis.getAllDeclarations ()
+                           .get (1)
+                           .getAllTargets ()
+                           .getFirstOrNull ()
+                           .getTarget ()
+                           .getDisplayName ());
   }
 
   @Test
@@ -447,7 +465,8 @@ public final class XmlPermEngineTest
     final ICommonsList <MutationResult> aResults = new CommonsArrayList <> ();
     new XmlPermEngine (aCombine).generate (aAnalysis, aResults::add);
     assertEquals (1, aResults.size ());
-    // Joined; BR-1 is expected to fire by the first declaration, so it is not expected to stay silent
+    // Joined; BR-1 is expected to fire by the first declaration, so it is not expected to stay
+    // silent
     assertEquals ("[BR-1, BR-2]", aResults.getFirstOrNull ().getSchematronRuleIDsToFire ().toString ());
     assertEquals ("[BR-3, BR-4]", aResults.getFirstOrNull ().getSchematronRuleIDsNotToFire ().toString ());
   }
@@ -469,7 +488,7 @@ public final class XmlPermEngineTest
     // The variants of char-ref, then the one of values
     assertTrue (aResults.size () > 2);
     for (final MutationResult aResult : aResults)
-      assertEquals (aResult != aResults.getLastOrNull (), aResult.isSchematronUnchanged ());
+      assertTrue ((aResult != aResults.getLastOrNull ()) == aResult.isSchematronUnchanged ());
 
     // Combined with a mutation without the flag, it adds no expectation
     final XmlPermSettings aCombine = new XmlPermSettings ().setCombine (true);
@@ -535,10 +554,9 @@ public final class XmlPermEngineTest
                                  new XmlPermSettings ()));
     // Lexically invalid values only with a stated type
     assertTrue (_expectations ("<r><?xmute mutator=\"number\" mode=\"invalid\"?><a>5</a></r>", new XmlPermSettings ())
-                  .containsOnly ("unspecified/-"::equals));
+                                                                                                                      .containsOnly ("unspecified/-"::equals));
     assertTrue (_expectations ("<r><?xmute mutator=\"number\" mode=\"invalid\" type=\"decimal\"?><a>5</a></r>",
-                               new XmlPermSettings ())
-                  .containsOnly ("invalid/d"::equals));
+                               new XmlPermSettings ()).containsOnly ("invalid/d"::equals));
     // Too many digits
     assertEquals (new CommonsArrayList <> ("unspecified/-", "invalid/d", "unspecified/-", "invalid/d"),
                   _expectations ("<r><?xmute mutator=\"number\" mode=\"precision\" total-digits=\"4\" fraction-digits=\"1\"?><a>5</a></r>",
@@ -583,8 +601,7 @@ public final class XmlPermEngineTest
     assertEquals (new CommonsArrayList <> (EExpectedValidity.VALID,
                                            EExpectedValidity.VALID,
                                            EExpectedValidity.INVALID,
-                                           EExpectedValidity.UNSPECIFIED),
-                  aExpected);
+                                           EExpectedValidity.UNSPECIFIED), aExpected);
 
     // Combine mode: one "invalid" makes the document invalid
     aExpected.clear ();
