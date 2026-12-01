@@ -210,10 +210,11 @@ hundreds); `mutators` lists the registry. `generate` writes the report (`--repor
 json|xml|both`, `--no-report`), `check` with `--report-dir` (both via `CliHelper.writeReport`). Exit codes in `XmlPermCli` (0 ok,
 1 failure, 2 usage, 3 technical). Tests run in-process via `CliRunner`.
 Docker (copied from `../ph-schematron`): `ph-xmlperm-cli/Dockerfile` (Temurin 25 JRE, `WORKDIR /data`, the CVE-2026-114938
-JVM flag) copies the one shaded JAR from `target/` (`.dockerignore` keeps the context to it); image `phelger/xmlperm`
-(`IMAGE` overrides), built with `docker/build.sh snapshot [--push] [--mvn]` (tags `<version>`, `snapshot`; local build for
-this machine + smoke test unless `--push`) or `release [--mvn]` (amd64 + arm64, pushed, `<version>`, `latest`); version from
-the root `pom.xml`. No CI; pushing is done by the user.
+JVM flag) downloads the shaded JAR of the build argument `VERSION` (required) from the GitHub release of the tag
+`ph-xmlperm-parent-pom-<version>` - never from `target/`, so that no local files end up in the image (`.dockerignore`
+excludes the whole context); image `phelger/xmlperm`, built with `docker/build.sh [version]` (default is a constant in the script - bump it on release;
+released versions only: amd64 + arm64, pushed, `<version>`, `latest`). The asset
+`ph-xmlperm-cli-<version>-shaded.jar` must be attached to every GitHub release. The image build has a training run for the JDK 25 AOT cache (`-XX:AOTCacheOutput`, used via `-XX:AOTCache` in the `ENTRYPOINT`; its JVM options must stay identical to those of the `ENTRYPOINT`), with `examples/basic1/order.xsd`, `order.sch` and `order.xml` downloaded from the release tag on GitHub - moving or renaming them breaks the image build. No CI; pushing is done by the user.
 
 ### Tests
 Mutator tests use inline documents and exact expected output via `XmlPermTestHelper.assertResults` (XML

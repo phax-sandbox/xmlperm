@@ -545,16 +545,12 @@ declarations (e.g. code lists) must be inside it too. The exit code of the clien
 container. On Linux add `--user "$(id -u):$(id -g)"`, so that the files written to `/data` (documents, reports)
 belong to you and not to root.
 
-`docker/build.sh` builds the image from `ph-xmlperm-cli/Dockerfile`:
-
-| Command | Result |
-|---------|--------|
-| `docker/build.sh snapshot [--mvn]` | The current `-SNAPSHOT` version for this machine, loaded into the local Docker, tagged `<version>` and `snapshot`, smoke tested |
-| `docker/build.sh snapshot --push [--mvn]` | The same for linux/amd64 and linux/arm64, pushed |
-| `docker/build.sh release [--mvn]` | A released version for linux/amd64 and linux/arm64, pushed, tagged `<version>` and `latest` |
-
-`--mvn` builds the shaded JAR first; without it, `ph-xmlperm-cli/target` must contain exactly the JAR of the version
-in `pom.xml`. `IMAGE` overrides the image name. Pushing needs a `docker login` first.
+`docker/build.sh [version]` (run from `docker/`) builds the image `phelger/xmlperm` of a released version from
+`ph-xmlperm-cli/Dockerfile` for linux/amd64 and linux/arm64 and pushes it, tagged `<version>` and `latest`; without the
+parameter, the version set in the script is used. The `Dockerfile` (build argument `VERSION`, required) always downloads
+`ph-xmlperm-cli-<version>-shaded.jar` from the GitHub release of the tag `ph-xmlperm-parent-pom-<version>`. A local build
+is never used, so that no local files end up in the image. Pushing needs a `docker login` first. The image contains an AOT cache of JDK 25 (classes loaded and linked ahead of time), created when the image is built
+by a training run (a check of `examples/basic1` of the release) - every run starts considerably faster.
 
 ### Report
 
