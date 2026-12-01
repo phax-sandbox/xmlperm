@@ -545,7 +545,7 @@ declarations (e.g. code lists) must be inside it too. The exit code of the clien
 container. On Linux add `--user "$(id -u):$(id -g)"`, so that the files written to `/data` (documents, reports)
 belong to you and not to root.
 
-`docker/build.sh [version]` (run from `docker/`) builds the image `phelger/xmlperm` of a released version from
+`docker/build-all.sh [version]` (run from `docker/`) builds the image `phelger/xmlperm` of a released version from
 `ph-xmlperm-cli/Dockerfile` for linux/amd64 and linux/arm64 and pushes it, tagged `<version>` and `latest`; without the
 parameter, the version set in the script is used. The `Dockerfile` (build argument `VERSION`, required) always downloads
 `ph-xmlperm-cli-<version>-shaded.jar` from the GitHub release of the tag `ph-xmlperm-parent-pom-<version>`. A local build
