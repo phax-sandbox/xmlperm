@@ -442,7 +442,7 @@ java -jar ph-xmlperm-cli-x.y.z-shaded.jar check --xsd invoice.xsd --sch rules.sc
 ```
 
 With ph-schematron 11.0.0 the SVRL that SchXslt2 writes for a fired rule with an `id` on its rule or pattern could
-not be read (use `--sch-converter iso` there); XMLPerm uses 11.1.0, where this is fixed.
+not be read (use `--sch-converter iso` there); XMLPerm uses 11.2.1, where this is fixed.
 
 ## Schematron validation
 
