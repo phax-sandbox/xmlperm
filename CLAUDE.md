@@ -176,6 +176,11 @@ paths, Schematron prefixes rewritten to EQNames where the instance binds them di
 evaluated on the base, if exactly one holds its `and` parts with a known form go through `_addShapeCandidates`; such
 claims are guesses (`AssertState.m_bFromCompound`) - none confirmed is "unsupported", not "not confirmed". Backlog: rules
 with variables or tolerances.
+`XmlPermSchematronMutantGenerator` (same module) does coverage + `XmlPermEngine.generate` in one step for tools that
+need failing variants without the declarations (used by schopti): keeps schema-valid documents only (declared invalid
+skipped, then `XmlPermXsdValidator`), one per distinct set of rule IDs to fire, failing ones first, then the ones with
+changed values; `setMaxMutants` takes each group evenly spread. Mutants are kept as bytes (`XmlPermMutant`), never as
+DOMs - thousands per instance are normal.
 
 ### ph-xmlperm-genericode
 `GenericodeCodeListLoader` implements the api `ICodeListLoaderSpi` (ServiceLoader, format `genericode` = key of the
