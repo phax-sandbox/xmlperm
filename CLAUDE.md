@@ -120,6 +120,10 @@ come from `SchemaTypeInfo.patterns` (one list per restriction step), which needs
 and particles, first buildable choice alternative, values checked with `XsdSimpleTypeView.isValidValue`, substitution
 member for abstract elements, `urn:xmlperm:wildcard` element for required lax wildcards) with an optional forced path;
 its unsupported features are listed in its Javadoc and on the wiki page Schema-Coverage - keep both in sync.
+`XmlPermRepeatableElements` (used by schopti to measure how validation cost grows) finds the element groups of a
+document (by name path from the root) whose maxOccurs is unbounded or above a limit (`SchemaElementInfo` of
+`XmlPermXsdTypeSource`), and creates a copy with one group repeated by a factor (copies of the same-named siblings,
+cyclically, after the last one, capped by maxOccurs); business rules and identity constraints are not maintained.
 `XmlPermXsdTypeSource` implements the api `ISchemaTypeSource`: the engine passes the analysed document (serialised,
 declarations still in) once per input to `assess`, which calls phoxtrot `XsdSchema.assessText` (governing types per
 node, `xsi:type` etc. resolved) and maps each simple type (or simple content) to `SchemaTypeInfo` with
