@@ -96,5 +96,24 @@ public final class XmlPermSchematronMutantGeneratorTest
     final XmlPermMutantsResult aOne = aGenerator.setMaxMutants (1).generate (aXml, "doc.xml");
     assertEquals (1, aOne.mutants ().size ());
     assertTrue (aOne.mutants ().getFirstOrNull ().isFailing ());
+    // Only a part is kept in memory, but all are counted
+    assertEquals (aAll.failingCount (), aOne.failingCount ());
+    assertEquals (aAll.otherCount (), aOne.otherCount ());
+    assertTrue (aNames.contains (aOne.mutants ().getFirstOrNull ().filename ()));
+
+    // Thinned more than once, still spread over the instance and taken from all mutants
+    final int nMax = 2;
+    assertTrue (Integer.toString (aAll.otherCount ()), aAll.otherCount () > 4 * nMax);
+    final XmlPermMutantsResult aOther = aGenerator.setMaxMutants (aAll.failingCount () + nMax).generate (aXml, "doc.xml");
+    assertEquals (aAll.failingCount () + nMax, aOther.mutants ().size ());
+    final ICommonsList <XmlPermMutant> aOtherMutants = aOther.mutants ().getAll (x -> !x.isFailing ());
+    assertEquals (nMax, aOtherMutants.size ());
+    for (final XmlPermMutant aMutant : aOtherMutants)
+      assertTrue (aMutant.filename (), aNames.contains (aMutant.filename ()));
+    // The first one is the first of all, the second one from the second half
+    final ICommonsList <XmlPermMutant> aAllOther = aAll.mutants ().getAll (x -> !x.isFailing ());
+    assertEquals (aAllOther.getFirstOrNull ().filename (), aOtherMutants.getFirstOrNull ().filename ());
+    final String sLast = aOtherMutants.getLastOrNull ().filename ();
+    assertTrue (sLast, aAllOther.findFirstIndex (x -> x.filename ().equals (sLast)) >= aAllOther.size () / 2 - 1);
   }
 }

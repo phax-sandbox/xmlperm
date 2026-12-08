@@ -184,7 +184,8 @@ with variables or tolerances.
 need failing variants without the declarations (used by schopti): keeps schema-valid documents only (declared invalid
 skipped, then `XmlPermXsdValidator`), one per distinct set of rule IDs to fire, failing ones first, then the ones with
 changed values; `setMaxMutants` takes each group evenly spread. Mutants are kept as bytes (`XmlPermMutant`), never as
-DOMs - thousands per instance are normal.
+DOMs - thousands per instance are normal. With a maximum only a spread part is kept while generating (at most twice the
+maximum per group, thinned by doubling the stride), all are counted: a 1.6 MB instance ran out of 8 GB heap otherwise.
 
 ### ph-xmlperm-genericode
 `GenericodeCodeListLoader` implements the api `ICodeListLoaderSpi` (ServiceLoader, format `genericode` = key of the

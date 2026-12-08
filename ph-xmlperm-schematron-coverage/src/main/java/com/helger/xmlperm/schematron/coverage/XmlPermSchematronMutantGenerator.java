@@ -17,6 +17,7 @@
 package com.helger.xmlperm.schematron.coverage;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -112,6 +113,55 @@ public final class XmlPermSchematronMutantGenerator
   }
 
   /**
+   * Keeps an evenly spread part of the mutants passed in, with memory bound by the maximum instead
+   * of the number of mutants: the n-th mutant is kept if n is a multiple of the stride, and when
+   * more than twice the maximum are kept, every second one is dropped and the stride doubles. A
+   * mutant that is not kept is never serialised.
+   */
+  private static final class SpreadCollector
+  {
+    private final long m_nLimit;
+    private final ICommonsList <XmlPermMutant> m_aKept = new CommonsArrayList <> ();
+    private long m_nStride = 1;
+    private int m_nCount;
+
+    SpreadCollector (final int nMax)
+    {
+      m_nLimit = 2L * nMax;
+    }
+
+    /**
+     * Count a mutant and keep it if it is on the stride.
+     */
+    void add (@NonNull final Supplier <XmlPermMutant> aMutant)
+    {
+      final long nIndex = m_nCount++;
+      if (nIndex % m_nStride != 0)
+        return;
+      m_aKept.add (aMutant.get ());
+      if (m_aKept.size () > m_nLimit)
+      {
+        final ICommonsList <XmlPermMutant> aThinned = new CommonsArrayList <> ();
+        for (int i = 0; i < m_aKept.size (); i += 2)
+          aThinned.add (m_aKept.get (i));
+        m_aKept.setAll (aThinned);
+        m_nStride *= 2;
+      }
+    }
+
+    int getCount ()
+    {
+      return m_nCount;
+    }
+
+    @NonNull
+    ICommonsList <XmlPermMutant> getKept ()
+    {
+      return m_aKept;
+    }
+  }
+
+  /**
    * Take up to <code>nMax</code> entries, evenly spread over the list.
    */
   @NonNull
@@ -160,10 +210,11 @@ public final class XmlPermSchematronMutantGenerator
       sBaseName = DEFAULT_BASE_NAME;
     final String sFinalBaseName = sBaseName;
 
-    // Kept as bytes: a DOM per mutant would need too much memory
+    // Kept as bytes: a DOM per mutant would need too much memory. Only a spread part is kept, so
+    // that large instances with many mutants do not need memory per mutant.
     final XmlPermXsdValidator aXsd = new XmlPermXsdValidator (m_aSchema);
-    final ICommonsList <XmlPermMutant> aFailing = new CommonsArrayList <> ();
-    final ICommonsList <XmlPermMutant> aOther = new CommonsArrayList <> ();
+    final SpreadCollector aFailing = new SpreadCollector (m_nMaxMutants);
+    final SpreadCollector aOther = new SpreadCollector (m_nMaxMutants);
     final ICommonsSet <String> aSeen = new CommonsHashSet <> ();
     aEngine.generate (aAnalysis, x -> {
       if (x.getSchemaExpectation () == EExpectedValidity.INVALID)
@@ -171,14 +222,18 @@ public final class XmlPermSchematronMutantGenerator
       if (x.getSchematronRuleIDsToFire ().isNotEmpty ())
       {
         if (aSeen.add (x.getSchematronRuleIDsToFire ().toString ()) && aXsd.check (x).verdict () == EXsdVerdict.VALID)
-          aFailing.add (new XmlPermMutant (x.getSuggestedFilename (sFinalBaseName), x.getAsBytes (), x.getSchematronRuleIDsToFire ()));
+          aFailing.add ( () -> new XmlPermMutant (x.getSuggestedFilename (sFinalBaseName),
+                                                  x.getAsBytes (),
+                                                  x.getSchematronRuleIDsToFire ()));
       }
       else
         if (aXsd.check (x).verdict () == EXsdVerdict.VALID)
-          aOther.add (new XmlPermMutant (x.getSuggestedFilename (sFinalBaseName), x.getAsBytes (), x.getSchematronRuleIDsToFire ()));
+          aOther.add ( () -> new XmlPermMutant (x.getSuggestedFilename (sFinalBaseName),
+                                                x.getAsBytes (),
+                                                x.getSchematronRuleIDsToFire ()));
     });
-    final ICommonsList <XmlPermMutant> aSelected = _getSpread (aFailing, m_nMaxMutants);
-    aSelected.addAll (_getSpread (aOther, m_nMaxMutants - aSelected.size ()));
-    return new XmlPermMutantsResult (aSelected, aFailing.size (), aOther.size (), aErrors);
+    final ICommonsList <XmlPermMutant> aSelected = _getSpread (aFailing.getKept (), m_nMaxMutants);
+    aSelected.addAll (_getSpread (aOther.getKept (), m_nMaxMutants - aSelected.size ()));
+    return new XmlPermMutantsResult (aSelected, aFailing.getCount (), aOther.getCount (), aErrors);
   }
 }
