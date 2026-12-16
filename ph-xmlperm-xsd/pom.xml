@@ -22,7 +22,7 @@
   <parent>
     <groupId>com.helger.xmlperm</groupId>
     <artifactId>ph-xmlperm-parent-pom</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>0.0.1</version>
   </parent>
   <artifactId>ph-xmlperm-xsd</artifactId>
   <packaging>jar</packaging>
