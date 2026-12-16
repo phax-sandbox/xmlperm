@@ -564,7 +564,7 @@ a run over the test file `ph-xmlperm-cli/src/test/resources/external/simple.xml`
 
 ```json
 {
-  "xmlperm": "1.0.0",
+  "xmlperm": "0.0.1",
   "settings": { "combine": false, "xsd": [ "simple.xsd" ], "xsdVersion": "1.0",
                 "mutators": [ { "name": "alternative" }, ..., { "name": "identity", "aliases": [ "noop" ] }, ... ] },
   "inputs": [ {
@@ -629,7 +629,7 @@ errors are element content. It is described by the XML Schema `schemas/xmlperm-r
 `ph-xmlperm-report`:
 
 ```xml
-<report xmlns="urn:fdc:helger.com:2026:xmlperm:report:1" xmlperm="1.0.0">
+<report xmlns="urn:fdc:helger.com:2026:xmlperm:report:1" xmlperm="0.0.1">
   <settings combine="false" xsdVersion="1.0">
     <xsd>simple.xsd</xsd>
     <mutator name="alternative" />

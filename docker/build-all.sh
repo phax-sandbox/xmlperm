@@ -21,12 +21,12 @@
 # The Dockerfile downloads the released version from the GitHub release - a local build is never used.
 
 # Usage: build-all.sh [version]
-#   version  The released version to build - default: 1.0.0
+#   version  The released version to build - default: 0.0.1
 if [ $# -gt 1 ]; then
   echo "Usage: $0 [version]" >&2
   exit 2
 fi
-version=${1:-1.0.0}
+version=${1:-0.0.1}
 
 #echo Docker login
 #echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
@@ -37,4 +37,4 @@ echo Starting buildx
 docker buildx rm xmlperm || true
 docker buildx create --name xmlperm --driver docker-container
 
-docker buildx build --builder xmlperm --platform=linux/amd64,linux/arm64 --push --pull --build-arg VERSION=$version -t phelger/xmlperm:$version -t phelger/xmlperm:latest -f ../ph-xmlperm-cli/Dockerfile ../ph-xmlperm-cli
+docker buildx build --builder xmlperm --platform=linux/amd64,linux/arm64 --push --pull --build-arg VERSION="$version" -t "phelger/xmlperm:$version" -t phelger/xmlperm:latest -f ../ph-xmlperm-cli/Dockerfile ../ph-xmlperm-cli

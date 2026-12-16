@@ -7,7 +7,7 @@
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 
-CLI_JAR="${CLI_JAR:-$ROOT/ph-xmlperm-cli/target/ph-xmlperm-cli-1.0.0-SNAPSHOT-shaded.jar}"
+CLI_JAR="${CLI_JAR:-$ROOT/ph-xmlperm-cli/target/ph-xmlperm-cli-0.0.1-SNAPSHOT-shaded.jar}"
 if [ ! -f "$CLI_JAR" ]; then
   echo "The CLI JAR '$CLI_JAR' does not exist - run 'mvn install' in '$ROOT' or set CLI_JAR" >&2
   exit 3
