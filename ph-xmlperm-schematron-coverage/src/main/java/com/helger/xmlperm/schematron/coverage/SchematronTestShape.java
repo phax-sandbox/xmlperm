@@ -27,8 +27,8 @@ import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 
 /**
- * A test of a Schematron assertion in one of the forms the coverage derives mutations for. The forms
- * are recognised in the test text (whitespace normalised); a recognised form only proposes a
+ * A test of a Schematron assertion in one of the forms the coverage derives mutations for. The
+ * forms are recognised in the test text (whitespace normalised); a recognised form only proposes a
  * mutation - every claim is confirmed by running the Schematron, so a test that looks like a form
  * but means something else creates no wrong claim.
  *
@@ -55,24 +55,34 @@ record SchematronTestShape (@NonNull EKind kind,
   enum EKind
   {
     /** <code>exists(p)</code> or <code>p</code> */
+    @SuppressWarnings ("hiding")
     EXISTS,
     /** <code>normalize-space(p) != ''</code> */
+    @SuppressWarnings ("hiding")
     NOT_EMPTY,
     /** <code>count(p) &lt;= n</code>, <code>&lt;</code> or <code>=</code> */
+    @SuppressWarnings ("hiding")
     COUNT,
-    /** <code>contains(' A B ', concat(' ', normalize-space(p), ' '))</code>, optionally with a guard */
+    /**
+     * <code>contains(' A B ', concat(' ', normalize-space(p), ' '))</code>, optionally with a guard
+     */
+    @SuppressWarnings ("hiding")
     CODE_LIST,
     /** <code>string-length(substring-after(p, '.')) &lt;= n</code> */
+    @SuppressWarnings ("hiding")
     DECIMALS,
     /**
      * <code>p &gt;= n</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&lt;</code>, also as
      * <code>xs:decimal(p) &gt;= n</code>
      */
+    @SuppressWarnings ("hiding")
     COMPARISON,
     /**
      * <code>not(p)</code> with a path of child element steps (the first one may start with
-     * <code>//</code>, a step may be a union <code>(a|b)</code>), optionally ending with an attribute
+     * <code>//</code>, a step may be a union <code>(a|b)</code>), optionally ending with an
+     * attribute
      */
+    @SuppressWarnings ("hiding")
     ABSENT
   }
 
@@ -95,8 +105,13 @@ record SchematronTestShape (@NonNull EKind kind,
   private static final Pattern EXISTS = Pattern.compile ("(?:exists\\()?\\(?(" + PATH + ")\\)?\\)?");
   private static final Pattern NOT_EMPTY = Pattern.compile ("normalize-space\\((" + PATH + ")\\) ?!= ?''");
   private static final Pattern COUNT = Pattern.compile ("count\\((" + PATH + ")\\) ?(<=|<|=|le|lt|eq) ?(\\d+)");
-  private static final Pattern DECIMALS = Pattern.compile ("string-length\\(substring-after\\((" + PATH + "), ?'\\.'\\)\\) ?(<=|<|le|lt) ?(\\d+)");
-  private static final Pattern COMPARISON = Pattern.compile ("(?:xs:decimal\\()?\\(?(" + PATH + ")\\)?\\)? ?(>=|>|<=|<|ge|gt|le|lt) ?" + NUMBER);
+  private static final Pattern DECIMALS = Pattern.compile ("string-length\\(substring-after\\((" +
+                                                           PATH +
+                                                           "), ?'\\.'\\)\\) ?(<=|<|le|lt) ?(\\d+)");
+  private static final Pattern COMPARISON = Pattern.compile ("(?:xs:decimal\\()?\\(?(" +
+                                                             PATH +
+                                                             ")\\)?\\)? ?(>=|>|<=|<|ge|gt|le|lt) ?" +
+                                                             NUMBER);
   private static final Pattern CODE_LIST = Pattern.compile ("contains\\(' ((?:[^' ]+ )+)', ?concat\\(' ', ?normalize-space\\((" +
                                                             PATH +
                                                             ")\\), ?' '\\)\\)");
@@ -280,7 +295,8 @@ record SchematronTestShape (@NonNull EKind kind,
     return ret;
   }
 
-  private static void _addConjunctsRecursive (@NonNull final String sText, @NonNull final ICommonsList <String> aConjuncts)
+  private static void _addConjunctsRecursive (@NonNull final String sText,
+                                              @NonNull final ICommonsList <String> aConjuncts)
   {
     final String sStripped = getWithoutEnclosingParentheses (sText);
     final ICommonsList <String> aParts = splitTopLevel (sStripped, "and");
